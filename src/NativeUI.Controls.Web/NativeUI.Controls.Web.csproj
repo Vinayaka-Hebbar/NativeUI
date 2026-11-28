@@ -17,11 +17,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <CssReference Include="base.css" />
     <EmbeddedResource Include="Shaders\Scene.wgsl" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\NativeUI.Build\NativeUI.Build.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\NativeUI.Css.Compiler\NativeUI.Css.Compiler.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\NativeUI.Web.Compiler\NativeUI.Web.Compiler.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />

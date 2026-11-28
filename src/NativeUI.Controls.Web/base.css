@@ -1,0 +1,64 @@
+﻿:where(html, body) { width: 100%; margin: 0; font-family: system-ui, -apple-system, sans-serif; padding: 0; height: 100%; }
+:where(native-ui) { width: 100%; flex-direction: column; display: flex; height: 100%; }
+:where(native-ui, native-ui *) { border: 0 solid; box-sizing: border-box; }
+:where(native-ui) { line-height: 1.25; }
+:where(native-ui, native-ui span, native-ui button, native-ui img, native-ui svg) { display: block; }
+:where(native-ui fieldset, native-ui legend, native-ui form) { font: inherit; margin: 0; padding: 0; min-width: 0; color: inherit; }
+:where(native-ui button) { width: fit-content; font: inherit; margin: 0; user-select: none; background: none; padding: 0; color: inherit; }
+:where(native-ui input) { width: 100%; font: inherit; margin: 0; outline: none; background: none; display: block; padding: 0; color: inherit; }
+:where(native-ui canvas) { width: 100%; display: block; height: 0; }
+:where(native-ui nui-sheet) { display: block; }
+:where(native-ui nui-sheet [data-nui-part="popup"]) { border: 0; box-sizing: border-box; }
+:where(native-ui nui-sheet [data-nui-part="popup"])::backdrop { background: transparent; }
+:where([data-nui-portal]) { inset: auto; width: fit-content; margin: 0; position: fixed; overflow: visible; max-width: none; background: none; padding: 0; z-index: 1000; max-height: none; color: inherit; }
+:where([data-nui-progress]) { position: relative; overflow: hidden; height: 8px; }
+:where(native-ui dialog) { border: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+:where(native-ui dialog)::backdrop { background: rgb(0 0 0 / 0.5); }
+:where([data-nui-scroll-view]) { overflow: auto; }
+:where(native-ui, native-ui *)::-webkit-scrollbar { width: 10px; height: 10px; }
+:where(native-ui, native-ui *)::-webkit-scrollbar-track { background: transparent; }
+:where(native-ui, native-ui *)::-webkit-scrollbar-corner { background: transparent; }
+:where(native-ui, native-ui *)::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 5px; background-clip: padding-box; }
+:where(native-ui[data-theme="light"], native-ui[data-theme="light"] *)::-webkit-scrollbar-thumb { background-color: rgb(0 0 0 / 0.35); }
+:where(native-ui[data-theme="dark"], native-ui[data-theme="dark"] *)::-webkit-scrollbar-thumb { background-color: rgb(255 255 255 / 0.35); }
+:where(native-ui[data-theme="light"]) { color-scheme: light; }
+:where(native-ui[data-theme="dark"]) { color-scheme: dark; }
+@media (prefers-reduced-motion: reduce) { :where(native-ui, native-ui *) { animation-iteration-count: 1 !important; animation-duration: 0s !important; transition-duration: 0s !important; } }
+:where(native-ui nui-switch, native-ui nui-toggle) { width: fit-content; user-select: none; cursor: pointer; display: block; }
+:where(native-ui nui-checkbox) { width: fit-content; align-items: flex-start; user-select: none; flex-direction: row; cursor: pointer; display: flex; }
+:where(native-ui nui-radiobutton) { width: fit-content; align-items: flex-start; user-select: none; flex-direction: row; cursor: pointer; display: flex; }
+:where(native-ui nui-radiogroupitem) { width: fit-content; align-items: flex-start; user-select: none; flex-direction: row; cursor: pointer; display: flex; }
+:where(native-ui nui-togglegroup) { width: fit-content; align-items: flex-start; flex-direction: row; display: flex; }
+:where(native-ui [data-orientation="horizontal"]) { align-items: flex-start; flex-direction: row; display: flex; }
+:where(native-ui [data-orientation="vertical"]) { align-items: stretch; flex-direction: column; display: flex; }
+:where(native-ui nui-list) { flex-direction: column; display: flex; overflow-y: auto; }
+:where(native-ui nui-virtualizedlist) { display: block; overflow-y: auto; }
+:where(native-ui nui-table, native-ui nui-virtualizedtable) { overflow: auto; display: block; }
+:where(native-ui nui-listitem, native-ui nui-tablecell) { display: block; min-width: 0; }
+:where(native-ui nui-tablerow) { position: relative; }
+:where(native-ui nui-separator, native-ui nui-resizablepanel, native-ui nui-splitview, native-ui nav, native-ui nui-navitem, native-ui nui-navitem-header, native-ui nui-menuseparator, native-ui nui-menugroup) { display: block; }
+:where(native-ui nui-splitview, native-ui nav) { width: 100%; height: 100%; }
+:where(native-ui nui-navitem) { width: 100%; user-select: none; cursor: pointer; display: block; box-sizing: border-box; }
+:where(native-ui nui-resizable) { width: 100%; overflow: hidden; display: flex; height: 100%; }
+:where(native-ui nui-resizable[data-orientation="horizontal"]) { flex-direction: row; }
+:where(native-ui nui-resizable[data-orientation="vertical"]) { flex-direction: column; }
+:where(native-ui nui-resizablepanel) { position: relative; overflow: auto; display: block; box-sizing: border-box; }
+:where(native-ui nui-resizablehandle) { flex: 0 0 auto; user-select: none; touch-action: none; display: block; align-self: stretch; }
+:where(native-ui nui-resizablehandle[data-orientation="horizontal"]) { width: 6px; cursor: col-resize; }
+:where(native-ui nui-resizablehandle[data-orientation="vertical"]) { cursor: row-resize; height: 6px; }
+:where(native-ui .navigation-pane-root, native-ui .navigation-pane-grid, native-ui .navigation-content-area, native-ui .navigation-content-host) { height: 100%; box-sizing: border-box; }
+:where(native-ui nui-badge) { width: fit-content; display: block; }
+:where(native-ui nui-avatar) { position: relative; overflow: hidden; display: block; }
+:where(native-ui nui-breadcrumb, native-ui nui-breadcrumbitem, native-ui nui-buttongroup) { width: fit-content; align-items: flex-start; flex-direction: row; display: flex; }
+:where(native-ui nui-breadcrumbitem) { user-select: none; }
+:where(native-ui nui-select, native-ui nui-popover, native-ui nui-tooltip, native-ui nui-dropdownmenu, native-ui nui-contextmenu) { width: fit-content; display: block; }
+:where(native-ui nui-menuitem) { width: 100%; align-items: center; user-select: none; flex-direction: row; cursor: pointer; display: flex; box-sizing: border-box; }
+:where(native-ui nui-menuitem [data-nui-part="icon"]) { justify-content: center; align-items: center; margin-right: 8px; flex-shrink: 0; display: inline-flex; }
+:where(native-ui nui-menuitem [data-nui-part="label"]) { flex: 1 1 auto; }
+:where(native-ui nui-menuitem [data-nui-part="shortcut"]) { margin-left: auto; }
+:where([data-nui-portal][popover]) { overflow: visible; }
+:where(native-ui a) { text-decoration: none; }
+:where(native-ui a:hover) { text-decoration: underline; }
+:where(native-ui a:focus-visible) { text-decoration: underline; }
+:where(native-ui span) { overflow-wrap: anywhere; flex-shrink: 0; }
+:where(native-ui nui-tabcontrol, native-ui nui-tabitem) { display: block; }

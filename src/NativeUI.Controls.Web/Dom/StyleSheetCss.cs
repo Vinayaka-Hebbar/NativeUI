@@ -29,22 +29,22 @@ internal static class StyleSheetCss
     /// <summary>
     /// The attribute marking the element of a <see cref="ScrollView"/>, whose default overflow the base stylesheet sets.
     /// </summary>
-    public const string ScrollViewAttribute = BaseCssStyleSheet.ScrollViewAttribute;
+    public const string ScrollViewAttribute = "data-nui-scroll-view";
 
     /// <summary>
     /// The attribute marking the element of a <see cref="ProgressBar"/>, whose default box the base stylesheet sets.
     /// </summary>
-    public const string ProgressBarAttribute = BaseCssStyleSheet.ProgressBarAttribute;
+    public const string ProgressBarAttribute = "data-nui-progress";
 
     /// <summary>
     /// The attribute marking the element of a <see cref="Portal"/>, which the base stylesheet takes out of the page flow.
     /// </summary>
-    public const string PortalAttribute = BaseCssStyleSheet.PortalAttribute;
+    public const string PortalAttribute = "data-nui-portal";
 
     /// <summary>
     /// The attribute carrying <see cref="UIElement.PartName"/>, which <c>::part()</c> selectors match.
     /// </summary>
-    public const string PartAttribute = BaseCssStyleSheet.PartAttribute;
+    public const string PartAttribute = "data-nui-part";
 
     /// <summary>
     /// The base style shared by all <c>native-ui</c> elements, matching desktop rendering where CSS allows: border-box
@@ -58,7 +58,7 @@ internal static class StyleSheetCss
     /// Text breaks inside a word that does not fit its line, as on desktop.
     /// <c>:where</c> keeps every declaration at zero specificity.
     /// </summary>
-    public static CssStyleSheet BaseStyleSheet { get; } = new BaseCssStyleSheet();
+    public static CssStyleSheet BaseStyleSheet { get; } = new BaseStyleSheet();
 
     /// <summary>
     /// Writes the rules of <paramref name="styleSheet"/> in order, scoped to the <c>native-ui</c> element with <paramref name="scopeId"/>.

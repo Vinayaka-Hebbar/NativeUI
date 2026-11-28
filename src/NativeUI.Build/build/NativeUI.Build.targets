@@ -4,6 +4,12 @@
     <AdditionalFiles Include="**\*.xaml.css" Exclude="bin\**;obj\**;wwwroot\**" />
   </ItemGroup>
 
+  <Target Name="IncludeNativeUICssReferences" BeforeTargets="GenerateMSBuildEditorConfigFileCore;CoreCompile" Condition="'@(CssReference)' != ''">
+    <ItemGroup>
+      <AdditionalFiles Include="@(CssReference)" CssReference="true" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="FilterNativeUIPairedCssFiles" BeforeTargets="CoreCompile">
     <ItemGroup>
       <AdditionalFiles Remove="@(AdditionalFiles)"
@@ -47,7 +53,7 @@
           Returns="$(_NativeUIViewsAssembly)">
     <MakeDir Directories="$(_NativeUIViewsDir)" />
     <WriteLinesToFile File="$(_NativeUIViewsEditorConfig)"
-                      Lines="is_global = true;build_property.NativeUIViewsDirectory = $(_NativeUIViewsDir)"
+                      Lines="is_global = true;build_property.NativeUIViewsDirectory = $(_NativeUIViewsDir);build_property.MSBuildProjectDirectory = $(MSBuildProjectDirectory);build_property.IntermediateOutputPath = $(IntermediateOutputPath)"
                       Overwrite="true"
                       WriteOnlyWhenDifferent="true" />
     <PropertyGroup>

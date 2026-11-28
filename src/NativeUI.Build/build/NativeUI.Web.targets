@@ -15,6 +15,16 @@
     <_NativeUIScript Include="wwwroot/**/*.js" />
   </ItemGroup>
 
+  <ItemGroup>
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="CssReference" />
+  </ItemGroup>
+
+  <Target Name="IncludeNativeUIWebCssReferences" BeforeTargets="GenerateMSBuildEditorConfigFileCore;CoreCompile" Condition="'@(CssReference)' != ''">
+    <ItemGroup>
+      <AdditionalFiles Include="@(CssReference)" CssReference="true" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="MinifyNativeUIScripts"
           Condition="'$(NativeUIMinifyScripts)' == 'true'"
           Inputs="@(_NativeUIScript)"

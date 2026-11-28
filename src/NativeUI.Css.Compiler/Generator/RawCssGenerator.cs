@@ -1,0 +1,136 @@
+using System;
+using System.IO;
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
+using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
+
+namespace NativeUI.Css.Compiler;
+
+/// <summary>
+/// Generates <c>CssStyleSheet</c> classes and assembly stylesheet metadata for standalone <c>.css</c> files
+/// (such as <c>&lt;CssReference Include="..." /&gt;</c>).
+/// </summary>
+[Generator(LanguageNames.CSharp)]
+public sealed class RawCssGenerator : IIncrementalGenerator
+{
+    /// <inheritdoc />
+    public void Initialize(IncrementalGeneratorInitializationContext context)
+    {
+        IncrementalValuesProvider<(string FilePath, string Content, string Namespace)> cssFiles = context
+            .AdditionalTextsProvider
+            .Combine(context.AnalyzerConfigOptionsProvider)
+            .Where(static pair =>
+                pair.Right.GetOptions(pair.Left).TryGetValue("build_metadata.AdditionalFiles.CssReference", out string? isRef) &&
+                string.Equals(isRef, "true", StringComparison.OrdinalIgnoreCase))
+            .Combine(context.CompilationProvider)
+            .Select(static (tuple, ct) =>
+            {
+                AdditionalText file = tuple.Left.Left;
+                Compilation compilation = tuple.Right;
+                tuple.Left.Right.GlobalOptions.TryGetValue("build_property.RootNamespace", out string? rootNs);
+                string ns = !string.IsNullOrWhiteSpace(rootNs)
+                    ? rootNs!
+                    : (!string.IsNullOrWhiteSpace(compilation.AssemblyName) ? compilation.AssemblyName! : "NativeUI");
+                return (file.Path, file.GetText(ct)?.ToString() ?? string.Empty, ns);
+            });
+
+        context.RegisterSourceOutput(cssFiles, static (spc, item) =>
+        {
+            string baseName = ToPascalIdentifier(Path.GetFileNameWithoutExtension(item.FilePath));
+            string className = baseName + "StyleSheet";
+            string styleId = $"NativeUI.{baseName}";
+            string code = EmitStyleSheet(className, styleId, item.Namespace, item.FilePath, item.Content);
+            spc.AddSource($"{className}.g.cs", SourceText.From(code, Encoding.UTF8));
+        });
+    }
+
+    private static string EmitStyleSheet(
+        string className,
+        string styleId,
+        string targetNamespace,
+        string filePath,
+        string rawCss)
+    {
+        AttributeListSyntax assemblyAttr = AttributeList(SingletonSeparatedList(
+            Attribute(IdentifierName("CssStyleSheet"))
+                .WithArgumentList(AttributeArgumentList(SeparatedList([
+                    AttributeArgument(StringLiteral(styleId)),
+                    AttributeArgument(StringLiteral(filePath))
+                ])))))
+            .WithTarget(AttributeTargetSpecifier(Token(SyntaxKind.AssemblyKeyword)));
+
+        FieldDeclarationSyntax rawCssField = FieldDeclaration(
+                VariableDeclaration(PredefinedType(Token(SyntaxKind.StringKeyword)))
+                    .WithVariables(SingletonSeparatedList(VariableDeclarator(Identifier("RawCssText"))
+                        .WithInitializer(EqualsValueClause(StringLiteral(rawCss))))))
+            .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword), Token(SyntaxKind.ConstKeyword)));
+
+        ConstructorDeclarationSyntax ctor = ConstructorDeclaration(className)
+            .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword)))
+            .WithInitializer(ConstructorInitializer(
+                SyntaxKind.BaseConstructorInitializer,
+                ArgumentList(SeparatedList([
+                    Argument(StringLiteral(styleId)),
+                    Argument(IdentifierName("RawCssText")),
+                    Argument(CollectionExpression())
+                ]))))
+            .WithBody(Block());
+
+        MethodDeclarationSyntax createMethod = MethodDeclaration(IdentifierName("CssStyleSheet"), Identifier("Create"))
+            .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
+            .WithExpressionBody(ArrowExpressionClause(
+                ObjectCreationExpression(IdentifierName(className)).WithArgumentList(ArgumentList())))
+            .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
+
+        ClassDeclarationSyntax classDecl = ClassDeclaration(className)
+            .WithModifiers(TokenList(Token(SyntaxKind.InternalKeyword), Token(SyntaxKind.SealedKeyword)))
+            .WithBaseList(BaseList(SingletonSeparatedList<BaseTypeSyntax>(SimpleBaseType(IdentifierName("CssStyleSheet")))))
+            .WithMembers(List<MemberDeclarationSyntax>([rawCssField, ctor, createMethod]));
+
+        FileScopedNamespaceDeclarationSyntax nsDecl = FileScopedNamespaceDeclaration(ParseName(targetNamespace))
+            .WithMembers(SingletonList<MemberDeclarationSyntax>(classDecl));
+
+        SyntaxTriviaList trivia = TriviaList(
+            Comment("// <auto-generated />"),
+            Trivia(NullableDirectiveTrivia(Token(SyntaxKind.EnableKeyword), true)),
+            Trivia(PragmaWarningDirectiveTrivia(
+                Token(SyntaxKind.DisableKeyword),
+                SeparatedList<ExpressionSyntax>([IdentifierName("CS1591")]),
+                true)));
+
+        CompilationUnitSyntax unit = CompilationUnit()
+            .WithUsings(SingletonList(UsingDirective(ParseName("NativeUI.Css"))))
+            .WithAttributeLists(SingletonList(assemblyAttr))
+            .WithMembers(SingletonList<MemberDeclarationSyntax>(nsDecl))
+            .WithLeadingTrivia(trivia);
+
+        return unit.NormalizeWhitespace().ToFullString();
+    }
+
+    private static string ToPascalIdentifier(string name)
+    {
+        StringBuilder sb = new();
+        bool upperNext = true;
+        foreach (char c in name)
+        {
+            if (!char.IsLetterOrDigit(c))
+            {
+                upperNext = true;
+                continue;
+            }
+
+            sb.Append(upperNext ? char.ToUpperInvariant(c) : c);
+            upperNext = false;
+        }
+
+        return sb.Length > 0 ? sb.ToString() : "Custom";
+    }
+
+    private static LiteralExpressionSyntax StringLiteral(string value)
+    {
+        return LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(value));
+    }
+}

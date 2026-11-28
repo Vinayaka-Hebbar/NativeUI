@@ -20,32 +20,42 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        IncrementalValueProvider<string?> viewsDir = context.AnalyzerConfigOptionsProvider
+        IncrementalValueProvider<(string? OutputDir, string? CssDir)> config = context.AnalyzerConfigOptionsProvider
             .Select(static (provider, _) =>
-                provider.GlobalOptions.TryGetValue("build_property.NativeUIViewsDirectory", out string? dir) &&
-                !string.IsNullOrWhiteSpace(dir)
-                    ? dir
-                    : null);
+            {
+                provider.GlobalOptions.TryGetValue("build_property.NativeUIViewsDirectory", out string? dir);
+                provider.GlobalOptions.TryGetValue("build_property.MSBuildProjectDirectory", out string? projectDir);
+                provider.GlobalOptions.TryGetValue("build_property.IntermediateOutputPath", out string? intermediateDir);
+                string? cssDir = !string.IsNullOrWhiteSpace(projectDir) && !string.IsNullOrWhiteSpace(intermediateDir)
+                    ? Path.GetFullPath(Path.Combine(projectDir, intermediateDir, "css"))
+                    : null;
+                return (string.IsNullOrWhiteSpace(dir) ? null : dir, cssDir);
+            });
 
         IncrementalValueProvider<ImmutableArray<AdditionalText>> xamlFiles = context.AdditionalTextsProvider
             .Where(static file => file.Path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
             .Collect();
 
-        var combined = viewsDir.Combine(xamlFiles).Combine(context.CompilationProvider);
+        var combined = config.Combine(xamlFiles).Combine(context.CompilationProvider);
 
         context.RegisterSourceOutput(combined, static (spc, data) =>
         {
-            string? outputDir = data.Left.Left;
+            string? outputDir = data.Left.Left.OutputDir;
             if (string.IsNullOrWhiteSpace(outputDir))
             {
                 return;
             }
 
-            GenerateViews(spc, outputDir!, data.Left.Right, data.Right);
+            GenerateViews(spc, outputDir!, data.Left.Left.CssDir, data.Left.Right, data.Right);
         });
     }
 
-    private static void GenerateViews(SourceProductionContext spc, string outputDir, ImmutableArray<AdditionalText> files, Compilation compilation)
+    private static void GenerateViews(
+        SourceProductionContext spc,
+        string outputDir,
+        string? cssDir,
+        ImmutableArray<AdditionalText> files,
+        Compilation compilation)
     {
         Directory.CreateDirectory(outputDir);
         foreach (string existing in Directory.GetFiles(outputDir, "*.g.cs"))
@@ -99,17 +109,25 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
 
         ServerViewEmitter.EmitModelsAndEnums(outputDir, models.Values, enums.Values);
 
-        List<string> cssChunks = CollectAssemblyCss(compilation);
+        List<string> cssChunks = CollectAssemblyCss(compilation, cssDir);
         File.WriteAllText(Path.Combine(outputDir, "nativeui.css"), string.Join(Environment.NewLine, cssChunks), Encoding.UTF8);
     }
 
-    private static List<string> CollectAssemblyCss(Compilation compilation)
+    private static List<string> CollectAssemblyCss(Compilation compilation, string? cssDir)
     {
         List<string> result = [];
         CollectFromAssembly(compilation.Assembly, result);
         foreach (IAssemblySymbol asm in compilation.SourceModule.ReferencedAssemblySymbols)
         {
             CollectFromAssembly(asm, result);
+        }
+
+        if (!string.IsNullOrWhiteSpace(cssDir) && Directory.Exists(cssDir))
+        {
+            foreach (string file in Directory.GetFiles(cssDir, "*.xaml.g.css"))
+            {
+                result.Add(File.ReadAllText(file, Encoding.UTF8));
+            }
         }
 
         return result;
