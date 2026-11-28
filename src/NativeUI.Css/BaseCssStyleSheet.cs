@@ -1,16 +1,34 @@
-namespace NativeUI.Controls.Web;
+namespace NativeUI.Css;
 
 using System.Collections.Generic;
 using System.Text;
-using NativeUI.Css;
 using NativeUI.Core;
 using NativeUI.Styling;
 
 /// <summary>
 /// Defines the base CSS rules and browser stylesheet applied across all <c>native-ui</c> elements on Web.
 /// </summary>
-internal sealed class BaseCssStyleSheet : CssStyleSheet
+public sealed class BaseCssStyleSheet : CssStyleSheet
 {
+    /// <summary>
+    /// The attribute marking the element of a scroll view, whose default overflow the base stylesheet sets.
+    /// </summary>
+    public const string ScrollViewAttribute = "data-nui-scroll-view";
+
+    /// <summary>
+    /// The attribute marking the element of a progress bar, whose default box the base stylesheet sets.
+    /// </summary>
+    public const string ProgressBarAttribute = "data-nui-progress";
+
+    /// <summary>
+    /// The attribute marking the element of a portal, which the base stylesheet takes out of the page flow.
+    /// </summary>
+    public const string PortalAttribute = "data-nui-portal";
+
+    /// <summary>
+    /// The attribute carrying <c>UIElement.PartName</c>, which <c>::part()</c> selectors match.
+    /// </summary>
+    public const string PartAttribute = "data-nui-part";
     /// <summary>
     /// Initializes a new instance of the <see cref="BaseCssStyleSheet"/> class.
     /// </summary>
@@ -206,7 +224,7 @@ internal sealed class BaseCssStyleSheet : CssStyleSheet
         rules.Add(Rule(
             CssSelector.Where(CssSelector.Descendant(
                 [CssSelector.Type("native-ui"), CssSelector.Type("nui-sheet")],
-                CssSelector.Attribute(StyleSheetCss.PartAttribute, "popup"))),
+                CssSelector.Attribute(BaseCssStyleSheet.PartAttribute, "popup"))),
             new()
             {
                 ["border"] = "0",
@@ -216,14 +234,14 @@ internal sealed class BaseCssStyleSheet : CssStyleSheet
         rules.Add(Rule(
             CssSelector.Where(CssSelector.Descendant(
                 [CssSelector.Type("native-ui"), CssSelector.Type("nui-sheet")],
-                CssSelector.Attribute(StyleSheetCss.PartAttribute, "popup"))).PseudoElement("backdrop"),
+                CssSelector.Attribute(BaseCssStyleSheet.PartAttribute, "popup"))).PseudoElement("backdrop"),
             new()
             {
                 ["background"] = "transparent"
             }));
 
         rules.Add(Rule(
-            CssSelector.Where(CssSelector.Attribute(StyleSheetCss.PortalAttribute)),
+            CssSelector.Where(CssSelector.Attribute(BaseCssStyleSheet.PortalAttribute)),
             new()
             {
                 ["position"] = "fixed",
@@ -240,7 +258,7 @@ internal sealed class BaseCssStyleSheet : CssStyleSheet
             }));
 
         rules.Add(Rule(
-            CssSelector.Where(CssSelector.Attribute(StyleSheetCss.ProgressBarAttribute)),
+            CssSelector.Where(CssSelector.Attribute(BaseCssStyleSheet.ProgressBarAttribute)),
             new()
             {
                 ["position"] = "relative",
@@ -263,7 +281,7 @@ internal sealed class BaseCssStyleSheet : CssStyleSheet
             }));
 
         rules.Add(Rule(
-            CssSelector.Where(CssSelector.Attribute(StyleSheetCss.ScrollViewAttribute)),
+            CssSelector.Where(CssSelector.Attribute(BaseCssStyleSheet.ScrollViewAttribute)),
             new()
             {
                 ["overflow"] = "auto"
@@ -701,7 +719,7 @@ internal sealed class BaseCssStyleSheet : CssStyleSheet
         rules.Add(Rule(
             CssSelector.Where(CssSelector.Descendant(
                 [CssSelector.Type("native-ui"), CssSelector.Type("nui-menuitem")],
-                CssSelector.Attribute(StyleSheetCss.PartAttribute, "icon"))),
+                CssSelector.Attribute(BaseCssStyleSheet.PartAttribute, "icon"))),
             new()
             {
                 ["display"] = "inline-flex",
@@ -714,7 +732,7 @@ internal sealed class BaseCssStyleSheet : CssStyleSheet
         rules.Add(Rule(
             CssSelector.Where(CssSelector.Descendant(
                 [CssSelector.Type("native-ui"), CssSelector.Type("nui-menuitem")],
-                CssSelector.Attribute(StyleSheetCss.PartAttribute, "label"))),
+                CssSelector.Attribute(BaseCssStyleSheet.PartAttribute, "label"))),
             new()
             {
                 ["flex"] = "1 1 auto"
@@ -723,7 +741,7 @@ internal sealed class BaseCssStyleSheet : CssStyleSheet
         rules.Add(Rule(
             CssSelector.Where(CssSelector.Descendant(
                 [CssSelector.Type("native-ui"), CssSelector.Type("nui-menuitem")],
-                CssSelector.Attribute(StyleSheetCss.PartAttribute, "shortcut"))),
+                CssSelector.Attribute(BaseCssStyleSheet.PartAttribute, "shortcut"))),
             new()
             {
                 ["margin-left"] = "auto"
@@ -731,7 +749,7 @@ internal sealed class BaseCssStyleSheet : CssStyleSheet
 
         // The user agent stylesheet makes a popover element scroll its content.
         rules.Add(Rule(
-            CssSelector.Where(CssSelector.Attribute(StyleSheetCss.PortalAttribute).Attribute("popover")),
+            CssSelector.Where(CssSelector.Attribute(BaseCssStyleSheet.PortalAttribute).Attribute("popover")),
             new()
             {
                 ["overflow"] = "visible"

@@ -29,22 +29,22 @@ internal static class StyleSheetCss
     /// <summary>
     /// The attribute marking the element of a <see cref="ScrollView"/>, whose default overflow the base stylesheet sets.
     /// </summary>
-    public const string ScrollViewAttribute = "data-nui-scroll-view";
+    public const string ScrollViewAttribute = BaseCssStyleSheet.ScrollViewAttribute;
 
     /// <summary>
     /// The attribute marking the element of a <see cref="ProgressBar"/>, whose default box the base stylesheet sets.
     /// </summary>
-    public const string ProgressBarAttribute = "data-nui-progress";
+    public const string ProgressBarAttribute = BaseCssStyleSheet.ProgressBarAttribute;
 
     /// <summary>
     /// The attribute marking the element of a <see cref="Portal"/>, which the base stylesheet takes out of the page flow.
     /// </summary>
-    public const string PortalAttribute = "data-nui-portal";
+    public const string PortalAttribute = BaseCssStyleSheet.PortalAttribute;
 
     /// <summary>
     /// The attribute carrying <see cref="UIElement.PartName"/>, which <c>::part()</c> selectors match.
     /// </summary>
-    public const string PartAttribute = "data-nui-part";
+    public const string PartAttribute = BaseCssStyleSheet.PartAttribute;
 
     /// <summary>
     /// The base style shared by all <c>native-ui</c> elements, matching desktop rendering where CSS allows: border-box

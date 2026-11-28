@@ -28,9 +28,7 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
                     : null);
 
         IncrementalValueProvider<ImmutableArray<AdditionalText>> xamlFiles = context.AdditionalTextsProvider
-            .Where(static file =>
-                file.Path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase) ||
-                file.Path.EndsWith(".xaml.css", StringComparison.OrdinalIgnoreCase))
+            .Where(static file => file.Path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
             .Collect();
 
         var combined = viewsDir.Combine(xamlFiles).Combine(context.CompilationProvider);
@@ -61,19 +59,12 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
         bool hasServerAssembly = compilation.GetTypeByMetadataName("NativeUI.Controls.Web.Server.IPage") is not null;
 
         ServerViewEmitter.WriteBaseViewAndWriter(outputDir, hasServerAssembly);
-        List<string> cssChunks = [];
 
         foreach (AdditionalText file in files)
         {
             string? text = file.GetText()?.ToString();
             if (string.IsNullOrWhiteSpace(text))
             {
-                continue;
-            }
-
-            if (file.Path.EndsWith(".xaml.css", StringComparison.OrdinalIgnoreCase))
-            {
-                cssChunks.Add(text!);
                 continue;
             }
 
@@ -107,6 +98,35 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
         }
 
         ServerViewEmitter.EmitModelsAndEnums(outputDir, models.Values, enums.Values);
+
+        List<string> cssChunks = CollectAssemblyCss(compilation);
         File.WriteAllText(Path.Combine(outputDir, "nativeui.css"), string.Join(Environment.NewLine, cssChunks), Encoding.UTF8);
+    }
+
+    private static List<string> CollectAssemblyCss(Compilation compilation)
+    {
+        List<string> result = [];
+        CollectFromAssembly(compilation.Assembly, result);
+        foreach (IAssemblySymbol asm in compilation.SourceModule.ReferencedAssemblySymbols)
+        {
+            CollectFromAssembly(asm, result);
+        }
+
+        return result;
+    }
+
+    private static void CollectFromAssembly(IAssemblySymbol asm, List<string> result)
+    {
+        foreach (AttributeData attr in asm.GetAttributes())
+        {
+            if (attr.AttributeClass?.Name == "CssStyleSheetAttribute" &&
+                attr.ConstructorArguments.Length >= 2 &&
+                attr.ConstructorArguments[1].Value is string filePath &&
+                !string.IsNullOrWhiteSpace(filePath) &&
+                File.Exists(filePath))
+            {
+                result.Add(File.ReadAllText(filePath, Encoding.UTF8));
+            }
+        }
     }
 }

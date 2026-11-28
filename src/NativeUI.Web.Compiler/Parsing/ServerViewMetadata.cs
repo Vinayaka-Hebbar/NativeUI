@@ -91,7 +91,7 @@ internal static class ServerViewMetadata
         return new MarkupCatalog(controlsByName, baseAttributes, baseCssProperties);
     }
 
-    public static ControlMarkupSpec ResolveControlMarkup(string localName, ViewBuildContext ctx)
+    public static ControlMarkupSpec ResolveControlMarkup(string localName, XElement element, ViewBuildContext ctx)
     {
         if (ctx.Markup.ControlsByName.TryGetValue(localName, out ControlMarkupSpec? spec))
         {
@@ -99,11 +99,20 @@ internal static class ServerViewMetadata
         }
 
         ControlMarkupSpec fallback = new("nui-" + localName.ToLowerInvariant(), null, false);
-        INamedTypeSymbol? symbol = FindControlSymbol(localName, ctx.Compilation);
+        INamedTypeSymbol? symbol = FindControlSymbol(localName, element, ctx.Compilation);
         for (INamedTypeSymbol? cur = symbol?.BaseType; cur is not null; cur = cur.BaseType)
         {
             if (ctx.Markup.ControlsByName.TryGetValue(cur.Name, out ControlMarkupSpec? baseSpec))
             {
+                if (fallback.TagName.StartsWith("nui-", StringComparison.Ordinal) &&
+                    cur.Name != "View" &&
+                    cur.Name != "UIElement")
+                {
+                    fallback.TagName = baseSpec.TagName;
+                    fallback.Role ??= baseSpec.Role;
+                    fallback.IsVoid = baseSpec.IsVoid;
+                }
+
                 fallback.ContentProperty ??= baseSpec.ContentProperty;
                 fallback.ItemsSourceProperty ??= baseSpec.ItemsSourceProperty;
                 fallback.ItemTemplateProperty ??= baseSpec.ItemTemplateProperty;
@@ -480,8 +489,25 @@ internal static class ServerViewMetadata
         return null;
     }
 
-    private static INamedTypeSymbol? FindControlSymbol(string localName, Compilation compilation)
+    private static INamedTypeSymbol? FindControlSymbol(string localName, XElement element, Compilation compilation)
     {
+        string xmlNs = element.Name.NamespaceName;
+        if (xmlNs.StartsWith("clr-namespace:", StringComparison.Ordinal))
+        {
+            string clrNs = xmlNs.Substring("clr-namespace:".Length);
+            int semi = clrNs.IndexOf(';');
+            if (semi >= 0)
+            {
+                clrNs = clrNs.Substring(0, semi);
+            }
+
+            INamedTypeSymbol? resolved = compilation.GetTypeByMetadataName($"{clrNs}.{localName}");
+            if (resolved is not null)
+            {
+                return resolved;
+            }
+        }
+
         return compilation.GetTypeByMetadataName("NativeUI.Controls." + localName)
             ?? compilation.GetTypeByMetadataName("NativeUI.Core." + localName)
             ?? compilation.GetTypeByMetadataName("NativeUI.Layout." + localName);

@@ -194,26 +194,14 @@ internal sealed class HtmlDomRoot : PresentationSource
         string? stateJson,
         IReadOnlyDictionary<string, string>? routeValues)
     {
-        object target = root.DataContext ?? root;
-        if (!string.IsNullOrWhiteSpace(stateJson))
+        if (root is not IHydratable hydratable)
         {
-            using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(stateJson);
-            if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object)
-            {
-                foreach (System.Text.Json.JsonProperty prop in doc.RootElement.EnumerateObject())
-                {
-                    AssignJsonProperty(target, prop.Name, prop.Value);
-                }
-            }
+            return;
         }
 
-        if (routeValues is not null)
-        {
-            foreach (KeyValuePair<string, string> pair in routeValues)
-            {
-                AssignStringProperty(target, pair.Key, pair.Value);
-            }
-        }
+        string json = string.IsNullOrWhiteSpace(stateJson) ? "{}" : stateJson;
+        using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(json);
+        hydratable.ApplyHydrationState(doc.RootElement, routeValues);
     }
 
     private HtmlDomElement AdoptOrCreatePeer(UIElement element, JSObject parentElement, int childIndex)
@@ -244,36 +232,6 @@ internal sealed class HtmlDomRoot : PresentationSource
         }
 
         return created;
-    }
-
-    private static void AssignJsonProperty(object target, string name, System.Text.Json.JsonElement value)
-    {
-        System.Reflection.PropertyInfo? prop = target.GetType().GetProperty(
-            name,
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase);
-        if (prop is null || !prop.CanWrite)
-        {
-            return;
-        }
-
-        object? converted = System.Text.Json.JsonSerializer.Deserialize(value.GetRawText(), prop.PropertyType);
-        prop.SetValue(target, converted);
-    }
-
-    private static void AssignStringProperty(object target, string name, string value)
-    {
-        System.Reflection.PropertyInfo? prop = target.GetType().GetProperty(
-            name,
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase);
-        if (prop is null || !prop.CanWrite)
-        {
-            return;
-        }
-
-        object? converted = prop.PropertyType == typeof(string)
-            ? value
-            : Convert.ChangeType(value, Nullable.GetUnderlyingType(prop.PropertyType) ?? prop.PropertyType, CultureInfo.InvariantCulture);
-        prop.SetValue(target, converted);
     }
 
     /// <summary>

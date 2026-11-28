@@ -19,12 +19,13 @@ public static class CssEmitter
     public static string Emit(
         ValidatedCssStylesheet stylesheet,
         string targetNamespace,
-        Accessibility accessibility = Accessibility.Public)
+        Accessibility accessibility = Accessibility.Public,
+        string? generatedCssPath = null)
     {
         ArgumentNullException.ThrowIfNull(stylesheet);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetNamespace);
 
-        CompilationUnitSyntax unit = BuildCompilationUnit(stylesheet, targetNamespace, accessibility);
+        CompilationUnitSyntax unit = BuildCompilationUnit(stylesheet, targetNamespace, accessibility, generatedCssPath);
         return unit.NormalizeWhitespace().ToFullString();
     }
 
@@ -34,7 +35,8 @@ public static class CssEmitter
     public static CompilationUnitSyntax BuildCompilationUnit(
         ValidatedCssStylesheet stylesheet,
         string targetNamespace,
-        Accessibility accessibility = Accessibility.Public)
+        Accessibility accessibility = Accessibility.Public,
+        string? generatedCssPath = null)
     {
         ArgumentNullException.ThrowIfNull(stylesheet);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetNamespace);
@@ -107,6 +109,14 @@ public static class CssEmitter
                 SeparatedList<ExpressionSyntax>([IdentifierName("CS1591"), IdentifierName("CA2255")]),
                 true)));
 
+        AttributeListSyntax assemblyCssAttr = AttributeList(SingletonSeparatedList(
+            Attribute(IdentifierName("CssStyleSheet"))
+                .WithArgumentList(AttributeArgumentList(SeparatedList([
+                    AttributeArgument(LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(stylesheet.Id))),
+                    AttributeArgument(LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(generatedCssPath ?? stylesheet.FilePath)))
+                ])))))
+            .WithTarget(AttributeTargetSpecifier(Token(SyntaxKind.AssemblyKeyword)));
+
         return CompilationUnit()
             .WithUsings(List(
             [
@@ -121,6 +131,7 @@ public static class CssEmitter
                 UsingDirective(ParseName("NativeUI.Media.Animation")),
                 UsingDirective(ParseName("NativeUI.Styling"))
             ]))
+            .WithAttributeLists(SingletonList(assemblyCssAttr))
             .WithMembers(SingletonList<MemberDeclarationSyntax>(namespaceDecl))
             .WithLeadingTrivia(leadingTrivia);
     }

@@ -25,7 +25,7 @@ public sealed class CssGenerator : IIncrementalGenerator
             .Collect()
             .Select(static (paths, _) => paths.ToImmutableHashSet(StringComparer.OrdinalIgnoreCase));
 
-        IncrementalValuesProvider<(string FilePath, string Content, string TargetNamespace, Accessibility ViewAccessibility)> cssInputs = context
+        IncrementalValuesProvider<(string FilePath, string Content, string TargetNamespace, Accessibility ViewAccessibility, string? CssOutDir)> cssInputs = context
             .AdditionalTextsProvider
             .Where(static file => file.Path.EndsWith(".xaml.css", StringComparison.OrdinalIgnoreCase))
             .Combine(xamlPathsProvider)
@@ -57,12 +57,19 @@ public sealed class CssGenerator : IIncrementalGenerator
                     ? itemNs
                     : (detectedNs ?? fallbackNs);
 
+                tuple.Left.Right.GlobalOptions.TryGetValue("build_property.MSBuildProjectDirectory", out string? projectDir);
+                tuple.Left.Right.GlobalOptions.TryGetValue("build_property.IntermediateOutputPath", out string? intermediateDir);
+                string? cssOutDir = !string.IsNullOrWhiteSpace(projectDir) && !string.IsNullOrWhiteSpace(intermediateDir)
+                    ? Path.GetFullPath(Path.Combine(projectDir, intermediateDir, "css"))
+                    : null;
+
                 SourceText? sourceText = file.GetText(cancellationToken);
                 return (
                     file.Path,
                     Content: sourceText?.ToString() ?? string.Empty,
                     TargetNamespace: targetNs,
-                    ViewAccessibility: viewAccess);
+                    ViewAccessibility: viewAccess,
+                    CssOutDir: cssOutDir);
             });
 
         context.RegisterSourceOutput(cssInputs, static (productionContext, item) =>
@@ -80,7 +87,15 @@ public sealed class CssGenerator : IIncrementalGenerator
                 return;
             }
 
-            string generatedCSharp = CssEmitter.Emit(validated, item.TargetNamespace, item.ViewAccessibility);
+            string? generatedCssPath = null;
+            if (!string.IsNullOrWhiteSpace(item.CssOutDir) && !string.IsNullOrWhiteSpace(validated.BrowserCss))
+            {
+                Directory.CreateDirectory(item.CssOutDir);
+                generatedCssPath = Path.Combine(item.CssOutDir, $"{validated.Id}.xaml.g.css");
+                File.WriteAllText(generatedCssPath, validated.BrowserCss, Encoding.UTF8);
+            }
+
+            string generatedCSharp = CssEmitter.Emit(validated, item.TargetNamespace, item.ViewAccessibility, generatedCssPath);
             productionContext.AddSource(
                 $"{validated.Id}.Css.g.cs",
                 SourceText.From(generatedCSharp, Encoding.UTF8));

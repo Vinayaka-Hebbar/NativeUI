@@ -14,5 +14,6 @@ public partial class DashboardView
     public DashboardView()
     {
         InitializeComponent();
+        DataContext = new DashboardViewModel();
     }
 }

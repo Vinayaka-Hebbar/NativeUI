@@ -1,4 +1,10 @@
 <Project>
+  <PropertyGroup>
+    <_NativeUIBuildTasks>$(MSBuildThisFileDirectory)NativeUI.Build.dll</_NativeUIBuildTasks>
+    <_NativeUIBuildTasks Condition="!Exists('$(_NativeUIBuildTasks)')">$(MSBuildThisFileDirectory)../bin/$(Configuration)/net10.0/NativeUI.Build.dll</_NativeUIBuildTasks>
+  </PropertyGroup>
+  <UsingTask TaskName="NativeUI.Build.BundleCss" AssemblyFile="$(_NativeUIBuildTasks)" />
+
   <Target Name="ResolveViewsReferences"
           AfterTargets="ResolveProjectReferences"
           BeforeTargets="ResolveAssemblyReferences"
@@ -17,7 +23,19 @@
     <ItemGroup>
       <_NativeUIViewsCss Include="$([System.IO.Path]::GetDirectoryName('%(Reference.Identity)'))/nativeui.css"
                          Condition="'%(Reference.Identity)' != '' and Exists('$([System.IO.Path]::GetDirectoryName(&quot;%(Reference.Identity)&quot;))/nativeui.css')" />
-      <ContentWithTargetPath Include="@(_NativeUIViewsCss)"
+      <_NativeUICssInput Include="$(MSBuildThisFileDirectory)..\..\NativeUI.Css\base.css"
+                         Condition="Exists('$(MSBuildThisFileDirectory)..\..\NativeUI.Css\base.css')" />
+      <_NativeUICssInput Include="@(_NativeUIViewsCss)" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_NativeUICombinedCss>$(IntermediateOutputPath)nativeui.css</_NativeUICombinedCss>
+    </PropertyGroup>
+    <BundleCss Files="@(_NativeUICssInput)"
+               OutputFile="$(_NativeUICombinedCss)"
+               Condition="'@(_NativeUICssInput)' != ''" />
+    <ItemGroup>
+      <ContentWithTargetPath Include="$(_NativeUICombinedCss)"
+                             Condition="Exists('$(_NativeUICombinedCss)')"
                              TargetPath="nativeui.css"
                              CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>

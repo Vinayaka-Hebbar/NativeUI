@@ -269,7 +269,7 @@ internal static class ViewWriter
             return;
         }
 
-        ControlMarkupSpec markup = ServerViewMetadata.ResolveControlMarkup(localName, ctx);
+        ControlMarkupSpec markup = ServerViewMetadata.ResolveControlMarkup(localName, element, ctx);
 
         statements.Add(WriterWriteStatement($"<{markup.TagName}"));
         if (isRoot)
