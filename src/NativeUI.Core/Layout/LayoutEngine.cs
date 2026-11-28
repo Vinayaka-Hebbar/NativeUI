@@ -389,52 +389,60 @@ public sealed partial class LayoutEngine
     }
 
     /// <summary>
-    /// Orders <paramref name="children"/> for CSS painting: negative z-index positioned, in-flow, then non-negative positioned.
+    /// Orders <paramref name="children"/> for CSS painting: positioned children with a negative z-index, children that are
+    /// not positioned, then the remaining positioned children. <c>relative</c>, <c>absolute</c>, and <c>fixed</c> children
+    /// are positioned. Positioned children are ordered by z-index, and keep their tree order within one z-index.
     /// </summary>
     internal static IReadOnlyList<ILayoutNode> OrderForPainting(IReadOnlyList<ILayoutNode> children)
     {
-        bool hasPositioned = false;
-        for (int i = 0; i < children.Count; i++)
-        {
-            if (IsPositionedOutOfFlow(children[i]))
-            {
-                hasPositioned = true;
-                break;
-            }
-        }
+        List<ILayoutNode> ordered = new(children.Count);
+        int belowEnd = 0;
+        int notPositionedEnd = 0;
 
-        if (!hasPositioned)
-        {
-            return children;
-        }
-
-        List<ILayoutNode> below = [];
-        List<ILayoutNode> inFlow = [];
-        List<ILayoutNode> above = [];
         for (int i = 0; i < children.Count; i++)
         {
             ILayoutNode child = children[i];
-            if (!IsPositionedOutOfFlow(child))
+            if (!IsPositioned(child))
             {
-                inFlow.Add(child);
+                ordered.Insert(notPositionedEnd, child);
+                notPositionedEnd++;
+                continue;
             }
-            else if (child.ComputedStyle.ZIndex < 0)
+
+            if (child.ComputedStyle.ZIndex < 0)
             {
-                below.Add(child);
+                InsertByZIndex(ordered, 0, belowEnd, child);
+                belowEnd++;
+                notPositionedEnd++;
             }
             else
             {
-                above.Add(child);
+                InsertByZIndex(ordered, notPositionedEnd, ordered.Count, child);
             }
         }
 
-        List<ILayoutNode> ordered = new(children.Count);
-        below.Sort(static (left, right) => left.ComputedStyle.ZIndex.CompareTo(right.ComputedStyle.ZIndex));
-        above.Sort(static (left, right) => left.ComputedStyle.ZIndex.CompareTo(right.ComputedStyle.ZIndex));
-        ordered.AddRange(below);
-        ordered.AddRange(inFlow);
-        ordered.AddRange(above);
         return ordered;
+    }
+
+    /// <summary>
+    /// Inserts <paramref name="child"/> into <paramref name="ordered"/> within <c>[start, end)</c> in ascending z-index,
+    /// keeping tree order for equal z-index values.
+    /// </summary>
+    private static void InsertByZIndex(List<ILayoutNode> ordered, int start, int end, ILayoutNode child)
+    {
+        int zIndex = child.ComputedStyle.ZIndex;
+        int index = end;
+        while (index > start && ordered[index - 1].ComputedStyle.ZIndex > zIndex)
+        {
+            index--;
+        }
+
+        ordered.Insert(index, child);
+    }
+
+    private static bool IsPositioned(ILayoutNode node)
+    {
+        return node.IsVisible && node is not IPortalLayoutNode && node.ComputedStyle.IsPositioned;
     }
 
     private void ArrangeChild(ILayoutNode child, Point parentOrigin, Rect containingBlock, Size viewport)
