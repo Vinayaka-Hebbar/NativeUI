@@ -39,7 +39,7 @@ public sealed class HtmlDomTabControl : HtmlDomView
 
     private void UpdateTabs()
     {
-        if (_tabs.Strip?.NativeHandle is HtmlDomElement strip)
+        if (_tabs.Strip?.Handler is HtmlDomElement strip)
         {
             strip.SetAttribute("role", "tablist");
             strip.SetAttribute("aria-orientation", _tabs.TabStripPlacement is Dock.Left or Dock.Right ? "vertical" : "horizontal");
@@ -47,7 +47,7 @@ public sealed class HtmlDomTabControl : HtmlDomView
 
         for (int i = 0; i < _tabs.Items.Count; i++)
         {
-            if (_tabs.GetItemElement(i)?.NativeHandle is HtmlDomTabItem item)
+            if (_tabs.GetItemElement(i)?.Handler is HtmlDomTabItem item)
             {
                 item.UpdateRelationships();
             }

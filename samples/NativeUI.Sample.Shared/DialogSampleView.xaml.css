@@ -24,8 +24,21 @@
 
 .action-menu {
   background-color: var(--color-surface);
+  color: var(--color-text);
   padding: 4px;
   border-width: 1px;
   border-color: var(--color-muted);
   border-radius: 8px;
+}
+
+.action-menu .nav-item {
+  color: var(--color-text);
+  background-color: transparent;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.action-menu .nav-item:hover {
+  background-color: var(--color-muted-surface);
 }

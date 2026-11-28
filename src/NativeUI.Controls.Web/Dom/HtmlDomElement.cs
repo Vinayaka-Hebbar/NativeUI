@@ -14,7 +14,7 @@ namespace NativeUI.Controls.Web;
 /// Operations must run on the browser's UI thread.
 /// </summary>
 [SupportedOSPlatform("browser")]
-public class HtmlDomElement : INativeHandle, IAnimationPeer, IFocusPeer
+public class HtmlDomElement : IElementHandler, IDisposable
 {
     private static readonly Dictionary<int, HtmlDomElement> s_attachedElements = [];
 
@@ -157,9 +157,9 @@ public class HtmlDomElement : INativeHandle, IAnimationPeer, IFocusPeer
 
     internal static HtmlDomElement Create(UIElement source, JSObject? rootElement)
     {
-        if (source.NativeHandle is not null)
+        if (source.Handler is not null)
         {
-            throw new InvalidOperationException("The control already owns a native handle.");
+            throw new InvalidOperationException("The control already owns a DOM peer.");
         }
 
         string tagName = HtmlTagMapping.GetTag(source);
@@ -240,19 +240,20 @@ public class HtmlDomElement : INativeHandle, IAnimationPeer, IFocusPeer
             throw new InvalidOperationException("The DOM element is already attached.");
         }
 
-        if (Source.NativeHandle is not null)
-        {
-            throw new InvalidOperationException("The control already owns a native handle.");
-        }
-
         int nodeId = Source.NodeId;
         if (nodeId == 0)
         {
             throw new InvalidOperationException("The element is not attached to a presentation source.");
         }
 
+        if (Source.Handler is not null)
+        {
+            throw new InvalidOperationException("The control already owns a DOM peer.");
+        }
+
         _parent = parent;
         _nodeId = nodeId;
+        Source.Handler = this;
         s_attachedElements[_nodeId] = this;
         if (_element is not null)
         {
@@ -260,7 +261,7 @@ public class HtmlDomElement : INativeHandle, IAnimationPeer, IFocusPeer
         }
 
         _attached = true;
-        Source.NativeHandle = this;
+        UIElement.BoundsProperty.StartObservation(Source);
 
         Source.PropertyChanged += OnElementPropertyChanged;
         ReplaceInlineStyle();
@@ -277,7 +278,7 @@ public class HtmlDomElement : INativeHandle, IAnimationPeer, IFocusPeer
     }
 
     /// <inheritdoc />
-    void IAnimationPeer.Animate(AnimationSpec spec, Animation animation)
+    internal void Animate(AnimationSpec spec, Animation animation)
     {
         if (_element is null)
         {
@@ -543,7 +544,7 @@ public class HtmlDomElement : INativeHandle, IAnimationPeer, IFocusPeer
         SetAttribute("aria-description", errors.Length == 0 ? null : errors);
     }
 
-    void IFocusPeer.Focus()
+    internal void Focus()
     {
         if (_element is not null)
         {
@@ -551,8 +552,7 @@ public class HtmlDomElement : INativeHandle, IAnimationPeer, IFocusPeer
         }
     }
 
-    /// <inheritdoc />
-    void IFocusPeer.Blur()
+    internal void Blur()
     {
         if (_element is not null)
         {
@@ -706,34 +706,21 @@ public class HtmlDomElement : INativeHandle, IAnimationPeer, IFocusPeer
         finally
         {
             _element?.Dispose();
+            if (ReferenceEquals(Source.Handler, this))
+            {
+                Source.Handler = null;
+            }
+
             s_attachedElements.Remove(_nodeId);
             _nodeId = 0;
-
-            if (ReferenceEquals(Source.NativeHandle, this))
-            {
-                Source.NativeHandle = null;
-            }
+            UIElement.BoundsProperty.StopObservation(Source);
 
             _parent = null;
         }
     }
 
-    /// <inheritdoc />
-    void INativeHandle.OnAttachView(UIElement element)
+    internal ResizeObserver? CreateSizeObserver()
     {
-        UIElement.BoundsProperty.StartObservation(element);
-    }
-
-    /// <inheritdoc />
-    void INativeHandle.OnDetachView(UIElement element)
-    {
-        UIElement.BoundsProperty.StopObservation(element);
-    }
-
-    /// <inheritdoc />
-    ResizeObserver? INativeHandle.CreateSizeObserver(UIElement element)
-    {
-        ArgumentNullException.ThrowIfNull(element);
         if (_element is null || RootElement is null)
         {
             return null;
@@ -744,7 +731,9 @@ public class HtmlDomElement : INativeHandle, IAnimationPeer, IFocusPeer
         return _resizeObserver;
     }
 
-    /// <inheritdoc cref="INativeHandle.GetBounds" />
+    /// <summary>
+    /// Gets the rendered bounds of this element in logical coordinates, if available.
+    /// </summary>
     public Rect? GetBounds()
     {
         if (_element is not null && _attached)

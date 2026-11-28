@@ -12,7 +12,7 @@ namespace NativeUI.Controls.Web;
 /// Synchronizes a view with a div element and owns the DOM elements for its children.
 /// </summary>
 [SupportedOSPlatform("browser")]
-public class HtmlDomView : HtmlDomElement, IScrollPeer
+public class HtmlDomView : HtmlDomElement
 {
     private static int s_lastViewScopeId;
 
@@ -57,8 +57,7 @@ public class HtmlDomView : HtmlDomElement, IScrollPeer
         }
     }
 
-    /// <inheritdoc />
-    void IScrollPeer.ScrollTo(double x, double y)
+    internal void ScrollTo(double x, double y)
     {
         if (Element is JSObject element)
         {
@@ -66,8 +65,7 @@ public class HtmlDomView : HtmlDomElement, IScrollPeer
         }
     }
 
-    /// <inheritdoc />
-    ScrollMetrics? IScrollPeer.GetScrollMetrics()
+    internal ScrollMetrics? GetScrollMetrics()
     {
         if (Element is not JSObject element)
         {

@@ -5,6 +5,7 @@ using NativeUI.Graphics;
 using NativeUI.Graphics.Skia;
 using NativeUI.Layout;
 using NativeUI.Media;
+using NativeUI.Media.Animation;
 using SkiaSharp;
 
 namespace NativeUI.Controls.MacOS;
@@ -161,9 +162,66 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     public IList<IRenderOverlay> Overlays => _renderer.Overlays;
 
     /// <inheritdoc />
-    public void InvalidateRender()
+    void IRenderHost.InvalidateRender()
     {
         InvalidateFrame();
+    }
+
+    /// <inheritdoc />
+    protected internal override bool TryFocus(UIElement element)
+    {
+        if (element is Input input && _textFields.TryGetValue(input, out NativeTextField? field))
+        {
+            field.Focus();
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <inheritdoc />
+    protected internal override void Blur(UIElement element)
+    {
+        if (element is Input input && _textFields.TryGetValue(input, out NativeTextField? field))
+        {
+            field.Blur();
+        }
+    }
+
+    /// <inheritdoc />
+    protected internal override void LoadImage(Image image)
+    {
+        if (ReferenceEquals(image.Dispatcher, ImmediateDispatcher.Instance))
+        {
+            image.Dispatcher = Application.Current.Dispatcher;
+        }
+
+        image.Attach(SkiaImageDecoder.Shared);
+    }
+
+    /// <inheritdoc />
+    protected internal override void InvalidateRender()
+    {
+        InvalidateFrame();
+    }
+
+    /// <inheritdoc />
+    protected internal override void Animate(UIElement element, string name, AnimationSpec spec, Animation animation)
+    {
+        element.RunKeyframes(name, spec, animation);
+    }
+
+    /// <inheritdoc />
+    internal override void SchedulePortalTransition(Portal portal, TransitionStatus status, Action onComplete)
+    {
+        if (AnimationClock.IsEnabled)
+        {
+            AnimationClock.Add(portal);
+        }
+        else
+        {
+            onComplete();
+        }
     }
 
     /// <summary>

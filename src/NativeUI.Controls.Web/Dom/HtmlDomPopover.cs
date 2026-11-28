@@ -79,7 +79,7 @@ public class HtmlDomPopover : HtmlDomView
         }
 
         string popupType = _popover is DropdownMenu ? "menu" : _popover.TemplatedParent is Select ? "listbox" : "dialog";
-        SetTargetAttributes(_target, _popover.IsOpen, (_popover.ContentPart.NativeHandle as HtmlDomPortal)?.ElementId, popupType);
+        SetTargetAttributes(_target, _popover.IsOpen, (_popover.ContentPart?.Handler as HtmlDomPortal)?.ElementId, popupType);
     }
 
     /// <summary>
@@ -87,7 +87,7 @@ public class HtmlDomPopover : HtmlDomView
     /// </summary>
     private static void SetTargetAttributes(UIElement? target, bool? isOpen, string? contentId, string popupType = "dialog")
     {
-        if (target?.NativeHandle is not HtmlDomElement { IsDisposed: false } targetElement)
+        if (target?.Handler is not HtmlDomElement { IsDisposed: false } targetElement)
         {
             return;
         }

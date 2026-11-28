@@ -46,7 +46,7 @@ public sealed class HtmlDomTabItem : HtmlDomControl
         SetAttribute("id", id);
         SetAttribute("aria-selected", _tab.IsSelected ? "true" : "false");
         UpdateTabIndex();
-        if (_tab.Page.NativeHandle is HtmlDomElement panel)
+        if (_tab.Page?.Handler is HtmlDomElement panel)
         {
             string panelId = _tab.Page.Id ?? $"nui-tabpanel-{panel.NodeId}";
             SetAttribute("aria-controls", panelId);

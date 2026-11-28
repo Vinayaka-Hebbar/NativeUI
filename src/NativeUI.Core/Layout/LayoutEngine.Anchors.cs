@@ -11,49 +11,40 @@ public sealed partial class LayoutEngine
             style.Bottom.IsAnchor || style.Left.IsAnchor;
     }
 
-    private static bool ContainsAnchors(ILayoutNode node)
+    private void PlaceAnchoredRoot(IPortalLayoutNode portal, Size viewport)
     {
-        LayoutState state = GetState(node);
-        if (state.HasAnchors is bool retained)
-        {
-            return retained;
-        }
+        _anchorLayout ??= new AnchorLayout(this, _currentRoot!, _currentPrecedingTrees);
+        _anchorLayout.PlaceRoot(portal, viewport);
+    }
 
-        bool contains = HasAnchorPositioning(node.ComputedStyle) || node is IPortalLayoutNode { Anchor: not null };
-        foreach (ILayoutNode child in node.LayoutChildren)
-        {
-            if (child.IsVisible && child is not IPortalLayoutNode && ContainsAnchors(child))
-            {
-                contains = true;
-            }
-        }
-
-        state.HasAnchors = contains;
-        return contains;
+    private void DeferAnchoredChild(ILayoutNode child, Rect block, Point origin, Point scrollOffset)
+    {
+        _anchorLayout ??= new AnchorLayout(this, _currentRoot!, _currentPrecedingTrees);
+        _anchorLayout.Defer(child, block, origin, scrollOffset);
     }
 
     /// <summary>
-    /// Owns anchor lookup and positioned-layout dependencies for one layout call. Geometry is recorded by arrange,
-    /// rather than retained across windows or inferred from paint order.
+    /// Owns anchor lookup and positioned-layout dependencies for one layout call. Geometry is collected lazily from
+    /// arranged layout state when anchored elements are present.
     /// </summary>
     private sealed class AnchorLayout
     {
+        private readonly record struct DeferredPlacement(ILayoutNode Node, Rect Block, Point ParentOrigin, Point ScrollOffset);
+
         private readonly LayoutEngine _engine;
         private readonly ILayoutNode _root;
+        private readonly IReadOnlyList<ILayoutNode> _precedingTrees;
         private readonly Dictionary<ILayoutNode, Entry> _entries = new(ReferenceEqualityComparer.Instance);
         private readonly List<Entry> _order = [];
         private readonly Dictionary<ILayoutNode, Rect> _external = new(ReferenceEqualityComparer.Instance);
+        private readonly List<DeferredPlacement> _deferred = [];
         private readonly List<Entry> _pending = [];
 
         internal AnchorLayout(LayoutEngine engine, ILayoutNode root, IReadOnlyList<ILayoutNode> precedingTrees)
         {
             _engine = engine;
             _root = root;
-            Index(root, null, null);
-            foreach (ILayoutNode tree in precedingTrees)
-            {
-                IndexExternal(tree);
-            }
+            _precedingTrees = precedingTrees;
         }
 
         internal void Record(ILayoutNode node, Rect bounds)
@@ -66,19 +57,12 @@ public sealed partial class LayoutEngine
 
         internal void Defer(ILayoutNode node, Rect block, Point parentOrigin, Point scrollOffset)
         {
-            Entry entry = _entries[node];
-            entry.Block = block;
-            entry.ParentOrigin = parentOrigin;
-            entry.ScrollOffset = node.ComputedStyle.Position == Position.Fixed ? default : scrollOffset;
-            if (!entry.IsPending)
-            {
-                entry.IsPending = true;
-                _pending.Add(entry);
-            }
+            _deferred.Add(new DeferredPlacement(node, block, parentOrigin, node.ComputedStyle.Position == Position.Fixed ? default : scrollOffset));
         }
 
         internal void PlaceRoot(IPortalLayoutNode portal, Size viewport)
         {
+            IndexAll();
             Entry entry = _entries[_root];
             entry.Block = new Rect(0, 0, viewport.Width, viewport.Height);
             entry.IsPending = true;
@@ -87,9 +71,43 @@ public sealed partial class LayoutEngine
 
         internal void Complete(Size viewport)
         {
+            if (_deferred.Count == 0)
+            {
+                return;
+            }
+
+            IndexAll();
+            for (int i = 0; i < _deferred.Count; i++)
+            {
+                DeferredPlacement deferred = _deferred[i];
+                Entry entry = _entries[deferred.Node];
+                entry.Block = deferred.Block;
+                entry.ParentOrigin = deferred.ParentOrigin;
+                entry.ScrollOffset = deferred.ScrollOffset;
+                if (!entry.IsPending)
+                {
+                    entry.IsPending = true;
+                    _pending.Add(entry);
+                }
+            }
+
             for (int i = 0; i < _pending.Count; i++)
             {
                 Resolve(_pending[i], viewport);
+            }
+        }
+
+        private void IndexAll()
+        {
+            if (_order.Count > 0)
+            {
+                return;
+            }
+
+            Index(_root, null, null);
+            foreach (ILayoutNode tree in _precedingTrees)
+            {
+                IndexExternal(tree);
             }
         }
 
@@ -102,6 +120,11 @@ public sealed partial class LayoutEngine
 
             ComputedStyle style = node.ComputedStyle;
             Entry entry = new(node, parent, style.Position == Position.Fixed ? null : containingBlock, _order.Count);
+            if (node.LayoutState is LayoutState state && state.IsArrangeValid)
+            {
+                entry.Bounds = state.BorderBox;
+            }
+
             _entries.Add(node, entry);
             _order.Add(entry);
             foreach (ILayoutNode child in node.LayoutChildren)

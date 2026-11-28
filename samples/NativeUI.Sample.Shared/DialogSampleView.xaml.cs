@@ -29,7 +29,7 @@ public partial class DialogSampleView
     }
 
     /// <summary>
-    /// Shows a dialog that has no parent, so it opens in <see cref="Dialog.Owner"/>, which defaults to the application's main view.
+    /// Shows a dialog created in code with this view as its <see cref="Dialog.Owner"/>.
     /// </summary>
     private async Task ShowCodeDialogAsync()
     {
@@ -37,6 +37,7 @@ public partial class DialogSampleView
         Button yesButton = new() { Class = ["btn-action"], Text = "Yes" };
         Dialog dialog = new()
         {
+            Owner = this,
             Class = ["sample-dialog"],
             Title = "Created in code",
             Description = "This dialog waits for a result with ShowAsync.",

@@ -359,7 +359,7 @@ public class Text : UIElement, ITextSource
     {
         base.OnKeyDown(args);
         // Native DOM anchors own their keyboard activation and tab order.
-        if (NativeHandle is not null || !IsEffectivelyEnabled || !IsFocused)
+        if (args.Handled || !IsEffectivelyEnabled || !IsFocused)
         {
             return;
         }
@@ -386,7 +386,7 @@ public class Text : UIElement, ITextSource
     protected override void OnPointerPressed(PointerEventArgs args)
     {
         base.OnPointerPressed(args);
-        if (NativeHandle is null && args.Buttons.HasFlag(PointerButtons.Primary))
+        if (!args.Handled && args.Buttons.HasFlag(PointerButtons.Primary))
         {
             _pressedHyperlink = GetHyperlinkAt(args.Position);
             _pressPosition = args.Position;

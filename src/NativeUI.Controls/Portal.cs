@@ -469,7 +469,7 @@ public class Portal : View, IPortalLayoutNode, IFrameTarget
     /// <summary>
     /// Sets the transition phase and waits for it to end. <see cref="TransitionStatus.Starting"/> ends after the platform
     /// draws the starting style. <see cref="TransitionStatus.Ending"/> ends after the exit animations finish. A platform
-    /// that runs transitions itself reports both through <see cref="IPortalPeer"/>. Otherwise the frames of
+    /// that runs transitions itself reports both through <see cref="PresentationSource.SchedulePortalTransition"/>. Otherwise the frames of
     /// <see cref="AnimationClock"/> report them, and without a running clock both end at once.
     /// </summary>
     private void SetTransitionStatus(TransitionStatus status)
@@ -502,37 +502,20 @@ public class Portal : View, IPortalLayoutNode, IFrameTarget
         }
 
         _renderedTransitionStatus = null;
-        if (NativeHandle is IPortalPeer peer)
-        {
-            if (status == TransitionStatus.Starting)
-            {
-                peer.RequestAnimationFrame(() =>
-                {
-                    if (_transitionStatus == TransitionStatus.Starting)
-                    {
-                        SetTransitionStatus(TransitionStatus.Idle);
-                    }
-                });
-            }
-            else
-            {
-                peer.WaitForAnimations(() =>
-                {
-                    if (_transitionStatus == TransitionStatus.Ending)
-                    {
-                        SetTransitionStatus(TransitionStatus.Idle);
-                    }
-                });
-            }
-        }
-        else if (AnimationClock.IsEnabled)
-        {
-            AnimationClock.Add(this);
-        }
-        else
+        PresentationSource? source = PresentationSource.FromVisual(this);
+        if (source is null)
         {
             SetTransitionStatus(TransitionStatus.Idle);
+            return;
         }
+
+        source.SchedulePortalTransition(this, status, () =>
+        {
+            if (_transitionStatus == status)
+            {
+                SetTransitionStatus(TransitionStatus.Idle);
+            }
+        });
     }
 
     private void OnPlacementChanged()

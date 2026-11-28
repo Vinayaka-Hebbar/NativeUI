@@ -16,7 +16,7 @@ namespace NativeUI.Controls.Web;
 /// scrolling, resizing, and subsequent browser layout.
 /// </summary>
 [SupportedOSPlatform("browser")]
-public class HtmlDomPortal : HtmlDomView, IPortalPeer
+public class HtmlDomPortal : HtmlDomView
 {
     private static int s_lastGeneratedId;
 
@@ -129,7 +129,7 @@ public class HtmlDomPortal : HtmlDomView, IPortalPeer
         if (_pendingAnimationFrame is Action pending)
         {
             _pendingAnimationFrame = null;
-            ((IPortalPeer)this).RequestAnimationFrame(pending);
+            RequestAnimationFrame(pending);
         }
     }
 
@@ -152,7 +152,7 @@ public class HtmlDomPortal : HtmlDomView, IPortalPeer
     /// Invokes <paramref name="callback"/> in the second animation frame after the element is mounted. The browser has
     /// then drawn the element with its current attributes, and a style change after that starts transitions.
     /// </summary>
-    void IPortalPeer.RequestAnimationFrame(Action callback)
+    internal void RequestAnimationFrame(Action callback)
     {
         if (!_isMounted)
         {
@@ -170,7 +170,7 @@ public class HtmlDomPortal : HtmlDomView, IPortalPeer
     }
 
     /// <inheritdoc />
-    void IPortalPeer.WaitForAnimations(Action callback)
+    internal void WaitForAnimations(Action callback)
     {
         if (!_isMounted || Element is not JSObject element)
         {
@@ -220,7 +220,7 @@ public class HtmlDomPortal : HtmlDomView, IPortalPeer
         }
 
         Rect bounds = ReadBounds(element);
-        Rect? anchor = (_portal.Anchor?.NativeHandle as HtmlDomElement)?.Element is JSObject anchorElement
+        Rect? anchor = (_portal.Anchor?.Handler as HtmlDomElement)?.Element is JSObject anchorElement
             ? ReadBounds(anchorElement)
             : null;
 
@@ -264,7 +264,7 @@ public class HtmlDomPortal : HtmlDomView, IPortalPeer
         string? dataAlign = _portal.GetAttribute("data-align");
         SetAttribute("data-side", dataSide);
         SetAttribute("data-align", dataAlign);
-        if (_portal.TemplatedParent?.NativeHandle is HtmlDomElement ownerDom)
+        if (_portal.TemplatedParent?.Handler is HtmlDomElement ownerDom)
         {
             ownerDom.SetAttribute("data-side", dataSide);
             ownerDom.SetAttribute("data-align", dataAlign);
@@ -277,7 +277,7 @@ public class HtmlDomPortal : HtmlDomView, IPortalPeer
             _ => (null, 0.0)
         };
 
-        if (arrow?.NativeHandle is HtmlDomElement arrowDom && arrowDom.Element is JSObject arrowElement)
+        if (arrow?.Handler is HtmlDomElement arrowDom && arrowDom.Element is JSObject arrowElement)
         {
             arrowDom.SetAttribute("data-side", dataSide);
             arrowDom.SetAttribute("data-align", dataAlign);
@@ -299,7 +299,7 @@ public class HtmlDomPortal : HtmlDomView, IPortalPeer
 
     private JSObject? GetAnchorElement()
     {
-        return _portal.AnchorPoint is null ? (_portal.Anchor?.NativeHandle as HtmlDomElement)?.Element : null;
+        return _portal.AnchorPoint is null ? (_portal.Anchor?.Handler as HtmlDomElement)?.Element : null;
     }
 
     private void ApplyAnchorPosition()

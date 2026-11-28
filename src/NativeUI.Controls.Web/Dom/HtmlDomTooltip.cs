@@ -27,7 +27,7 @@ public sealed class HtmlDomTooltip : HtmlDomView
     protected override void Initialize()
     {
         base.Initialize();
-        if (_tooltip.ContentPart.NativeHandle is HtmlDomElement contentElement)
+        if (_tooltip.ContentPart?.Handler is HtmlDomElement contentElement)
         {
             contentElement.SetAttribute("role", "tooltip");
         }
@@ -82,12 +82,12 @@ public sealed class HtmlDomTooltip : HtmlDomView
         SetAttribute("data-closed", _tooltip.GetAttribute("data-closed"));
         SetAttribute("data-side", _tooltip.GetAttribute("data-side"));
         SetAttribute("data-align", _tooltip.GetAttribute("data-align"));
-        SetTargetAttributes(_target, _tooltip.IsOpen, (_tooltip.ContentPart.NativeHandle as HtmlDomPortal)?.ElementId);
+        SetTargetAttributes(_target, _tooltip.IsOpen, (_tooltip.ContentPart?.Handler as HtmlDomPortal)?.ElementId);
     }
 
     private static void SetTargetAttributes(UIElement? target, bool isOpen, string? contentId)
     {
-        if (target?.NativeHandle is not HtmlDomElement targetElement)
+        if (target?.Handler is not HtmlDomElement targetElement)
         {
             return;
         }

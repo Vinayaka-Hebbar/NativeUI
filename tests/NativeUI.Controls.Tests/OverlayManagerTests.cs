@@ -286,7 +286,6 @@ internal static class OverlayManagerTests
         using View root = new() { Width = 300, Height = 200 };
         Portal targetPopup = new() { Width = 80, Height = 50 };
         Text target = new() { Value = "Target", Width = 80, Height = 50, IsTextSelectionEnabled = true };
-        targetPopup.NativeHandle = new DeferredExitPeer();
         targetPopup.Children.Add(target);
         Portal dismissedPopup = new() { Width = 40, Height = 40 };
         root.Children.Add(targetPopup);
@@ -303,14 +302,22 @@ internal static class OverlayManagerTests
         window.HandlePointerMoved(new Point(70, 70), isPressed: false);
         Assert.True(window.IsTextCursorActive);
 
-        window.HandlePointerPressed(new Point(70, 70));
+        AnimationClock.AttachDriver();
+        try
+        {
+            window.HandlePointerPressed(new Point(70, 70));
 
-        Assert.False(dismissedPopup.IsOpen);
-        Assert.False(targetPopup.IsOpen);
-        Assert.Equal(0, targetPresses);
-        Assert.Equal(0, rootPresses);
-        Assert.True(targetPopup.IsVisible);
-        Assert.False(window.IsTextCursorActive);
+            Assert.False(dismissedPopup.IsOpen);
+            Assert.False(targetPopup.IsOpen);
+            Assert.Equal(0, targetPresses);
+            Assert.Equal(0, rootPresses);
+            Assert.True(targetPopup.IsVisible);
+            Assert.False(window.IsTextCursorActive);
+        }
+        finally
+        {
+            AnimationClock.DetachDriver();
+        }
     }
 
     public static void VerifyFocusCallbackCannotDispatchIntoClosedPopup()
@@ -389,13 +396,11 @@ internal static class OverlayManagerTests
     public static void VerifyExitKeepsStackPosition()
     {
         using View root = new();
-        using Window host = new() { Content = root };
+        using DeferredExitSource host = new(root);
         OverlayManager manager = OverlayManager.FindFor(root) ?? throw new InvalidOperationException("Missing hosted manager.");
         Portal below = new();
         Portal exiting = new();
         Portal above = new();
-        DeferredExitPeer peer = new();
-        exiting.NativeHandle = peer;
         root.Children.Add(below);
         root.Children.Add(exiting);
         root.Children.Add(above);
@@ -411,7 +416,7 @@ internal static class OverlayManagerTests
         Assert.Same(below, order[0]);
         Assert.Same(exiting, order[1]);
         Assert.Same(above, order[2]);
-        peer.CompleteExit();
+        host.CompleteExit();
         Assert.False(exiting.IsVisible);
         order = [above, exiting, below];
         manager.OrderOverlays(order);
@@ -581,13 +586,28 @@ internal static class OverlayManagerTests
         }
     }
 
-    private sealed class DeferredExitPeer : INativeHandle, IPortalPeer
+    private sealed class DeferredExitSource : PresentationSource
     {
+        private readonly OverlayManager _overlayManager;
         private Action? _completeExit;
 
-        public void RequestAnimationFrame(Action callback) => callback();
+        public DeferredExitSource(UIElement root)
+        {
+            _overlayManager = new OverlayManager(root);
+            RootVisual = root;
+        }
 
-        public void WaitForAnimations(Action callback) => _completeExit = callback;
+        internal override void SchedulePortalTransition(Portal portal, TransitionStatus status, Action onComplete)
+        {
+            if (status == TransitionStatus.Starting)
+            {
+                onComplete();
+            }
+            else
+            {
+                _completeExit = onComplete;
+            }
+        }
 
         public void CompleteExit()
         {
@@ -596,9 +616,15 @@ internal static class OverlayManagerTests
             callback?.Invoke();
         }
 
-        public void Dispose()
+        protected override void Dispose(bool disposing)
         {
-            _completeExit = null;
+            if (disposing)
+            {
+                _completeExit = null;
+                _overlayManager.Dispose();
+            }
+
+            base.Dispose(disposing);
         }
     }
 

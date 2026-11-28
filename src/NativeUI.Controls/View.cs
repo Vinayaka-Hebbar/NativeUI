@@ -87,9 +87,8 @@ public class View : UIElement, IView, IScrollContainer
     /// </summary>
     public void ScrollTo(double x, double y)
     {
-        if (NativeHandle is IScrollPeer peer)
+        if (PresentationSource.FromVisual(this)?.TryScrollTo(this, new Point(x, y)) == true)
         {
-            peer.ScrollTo(x, y);
             return;
         }
 
@@ -135,7 +134,7 @@ public class View : UIElement, IView, IScrollContainer
 
     private ScrollMetrics ReadScrollMetrics()
     {
-        if (NativeHandle is IScrollPeer peer && peer.GetScrollMetrics() is ScrollMetrics metrics)
+        if (PresentationSource.FromVisual(this)?.GetScrollMetrics(this) is ScrollMetrics metrics)
         {
             _scroll = metrics;
         }

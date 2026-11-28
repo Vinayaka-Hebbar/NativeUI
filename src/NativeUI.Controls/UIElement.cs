@@ -20,7 +20,6 @@ public abstract partial class UIElement : BindableObject, IUIElement
     private UIElement? _parent;
     private Control? _templatedParent;
     private string? _partName;
-    private INativeHandle? _nativeHandle;
     private Rect _renderedBounds;
     private bool _isEffectivelyEnabled = true;
     private bool _isUpdatingEffectiveEnabledState;
@@ -216,7 +215,7 @@ public abstract partial class UIElement : BindableObject, IUIElement
         BindableProperty.CreateComputed<UIElement, Rect>(
             nameof(Bounds),
             static element => element.ComputeBounds(),
-            observe: static element => element.NativeHandle?.CreateSizeObserver(element));
+            observe: static element => PresentationSource.FromVisual(element)?.ObserveBounds(element));
 
     /// <summary>
     /// Identifies the <see cref="ActualSize"/> computed bindable property.
@@ -933,25 +932,6 @@ public abstract partial class UIElement : BindableObject, IUIElement
     }
 
     /// <summary>
-    /// Gets the platform-owned native handle or browser DOM proxy associated with this element.
-    /// </summary>
-    public INativeHandle? NativeHandle
-    {
-        get => _nativeHandle;
-        internal set
-        {
-            if (ReferenceEquals(_nativeHandle, value))
-            {
-                return;
-            }
-
-            _nativeHandle?.OnDetachView(this);
-            _nativeHandle = value;
-            _nativeHandle?.OnAttachView(this);
-        }
-    }
-
-    /// <summary>
     /// Gets the canonical NativeUI tag name used by CSS type selectors, such as <c>view</c> or <c>text</c>.
     /// </summary>
     public abstract string TagName { get; }
@@ -1020,21 +1000,27 @@ public abstract partial class UIElement : BindableObject, IUIElement
             AnimationFillMode.None);
 
         Animation animation = new();
-        if (NativeHandle is IAnimationPeer peer)
+        PresentationSource? source = PresentationSource.FromVisual(this);
+        if (source is null)
         {
-            peer.Animate(spec, animation);
+            animation.Complete();
+            return animation;
         }
-        else if (AnimationClock.IsEnabled && StyleResolver?.ResolveKeyframes(name, this) is { } frames)
+
+        source.Animate(this, name, spec, animation);
+        return animation;
+    }
+
+    internal void RunKeyframes(string name, AnimationSpec spec, Animation animation)
+    {
+        if (AnimationClock.IsEnabled && StyleResolver?.ResolveKeyframes(name, this) is { } frames)
         {
             _animator ??= new StyleAnimator(this);
             _animator.Start(spec, frames, animation);
-        }
-        else
-        {
-            animation.Complete();
+            return;
         }
 
-        return animation;
+        animation.Complete();
     }
 
     /// <summary>
@@ -1276,6 +1262,8 @@ public abstract partial class UIElement : BindableObject, IUIElement
 
     internal PresentationSource? PresentationSource { get; set; }
 
+    internal IElementHandler? Handler { get; set; }
+
     internal int NodeId { get; set; }
 
     /// <summary>
@@ -1303,8 +1291,15 @@ public abstract partial class UIElement : BindableObject, IUIElement
         }
 
         VisualRoot = root;
-        root.PresentationSource?.AssignNodeId(this);
-        OnAttachedToVisualTree();
+        if (root.PresentationSource is PresentationSource source)
+        {
+            source.AssignNodeId(this);
+            OnAttachedToVisualTree(source);
+        }
+        else
+        {
+            OnAttachedToVisualTree();
+        }
     }
 
     /// <summary>
@@ -1336,6 +1331,14 @@ public abstract partial class UIElement : BindableObject, IUIElement
         }
 
         source?.ReleaseNodeId(this);
+    }
+
+    /// <summary>
+    /// Invoked when this element becomes attached to a platform-hosted visual tree.
+    /// </summary>
+    protected virtual void OnAttachedToVisualTree(PresentationSource source)
+    {
+        OnAttachedToVisualTree();
     }
 
     /// <summary>
@@ -1406,8 +1409,6 @@ public abstract partial class UIElement : BindableObject, IUIElement
             _animator?.Cancel();
             _animator = null;
             ReleaseLayoutText();
-            _nativeHandle?.Dispose();
-            _nativeHandle = null;
             _routedHandlers?.Dispose();
             _routedHandlers = null;
         }

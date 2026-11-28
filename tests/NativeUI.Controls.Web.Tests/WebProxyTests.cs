@@ -153,13 +153,13 @@ static void TestTabs()
     tabs.SelectedIndex = 0;
     Assert.Same(retained, GetElement(first.Page.Children[0]));
     tabs.Items.Remove(second);
-    Assert.Null(second.NativeHandle);
-    Assert.Null(second.Page.NativeHandle);
+    Assert.Null(second.Handler);
+    Assert.Null(second.Page.Handler);
     tabs.TabStripPlacement = Dock.Left;
     host.Unmount();
-    Assert.Null(first.NativeHandle);
-    Assert.Null(first.Page.NativeHandle);
-    Assert.Null(first.Page.Children[0].NativeHandle);
+    Assert.Null(first.Handler);
+    Assert.Null(first.Page.Handler);
+    Assert.Null(first.Page.Children[0].Handler);
     second.Dispose();
 }
 
@@ -194,7 +194,7 @@ static void TestRadios()
     root.IsEnabled = true;
     Assert.True(first.IsTabStop);
     host.Unmount();
-    Assert.Null(first.NativeHandle);
+    Assert.Null(first.Handler);
     first.IsChecked = true;
 }
 
@@ -369,7 +369,7 @@ static void TestContextMenuTarget()
     menu.Target = second;
     Assert.Same(peer, GetElement(menu));
     Assert.Same(secondElement, GetElement(second));
-    Assert.Null(first.NativeHandle);
+    Assert.Null(first.Handler);
     host.DispatchPointerEvent(new PointerEventData
     {
         Kind = PointerEventKind.Press,
@@ -389,7 +389,7 @@ static void TestContextMenuTarget()
     });
     Assert.False(menu.IsOpen);
     host.Unmount();
-    Assert.Null(menu.NativeHandle);
+    Assert.Null(menu.Handler);
     first.Dispose();
 }
 
@@ -512,7 +512,7 @@ static void TestChildCollections()
     root.Children.Add(second);
     using HtmlDomRoot host = new();
     host.MountHeadless(root);
-    Assert.True(root.NativeHandle is HtmlDomView);
+    Assert.True(GetElement(root) is HtmlDomView);
     HtmlDomElement firstElement = GetElement(first);
     HtmlDomElement secondElement = GetElement(second);
 
@@ -528,13 +528,13 @@ static void TestChildCollections()
     Assert.Equal("Inserted", insertedElement.TextContent);
     Assert.Same(firstElement, GetElement(first));
     children.Remove(second);
-    Assert.Null(second.NativeHandle);
+    Assert.Null(second.Handler);
     Assert.Null(second.Parent);
     AssertDisposed(() => secondElement.SetTextContent("Invalid"));
 
     children.Clear();
-    Assert.Null(first.NativeHandle);
-    Assert.Null(inserted.NativeHandle);
+    Assert.Null(first.Handler);
+    Assert.Null(inserted.Handler);
     Assert.Null(first.Parent);
     Assert.Null(inserted.Parent);
     AssertDisposed(() => firstElement.SetTextContent("Invalid"));
@@ -555,24 +555,24 @@ static void TestMountLifetime()
     host.MountHeadless(original);
     HtmlDomElement originalElement = GetElement(child);
     host.MountHeadless(replacement);
-    Assert.Null(original.NativeHandle);
-    Assert.Null(child.NativeHandle);
+    Assert.Null(original.Handler);
+    Assert.Null(child.Handler);
     AssertDisposed(() => originalElement.SetTextContent("Invalid"));
     child.Value = "Detached";
     style.FontSize = 20;
     Text detachedChild = new();
     original.Children.Add(detachedChild);
-    Assert.Null(detachedChild.NativeHandle);
+    Assert.Null(detachedChild.Handler);
     Assert.Equal("Replacement", GetElement(replacement).TextContent);
 
     host.Unmount();
-    Assert.Null(replacement.NativeHandle);
+    Assert.Null(replacement.Handler);
     host.MountHeadless(original);
     Assert.False(ReferenceEquals(originalElement, GetElement(child)));
     Assert.Equal("Detached", GetElement(child).TextContent);
     host.Dispose();
-    Assert.Null(child.NativeHandle);
-    Assert.Null(detachedChild.NativeHandle);
+    Assert.Null(child.Handler);
+    Assert.Null(detachedChild.Handler);
     AssertDisposed(() => host.MountHeadless(replacement));
 }
 
@@ -612,8 +612,8 @@ static void TestControlDisposal()
 
     root.Dispose();
 
-    Assert.Null(root.NativeHandle);
-    Assert.Null(child.NativeHandle);
+    Assert.Null(root.Handler);
+    Assert.Null(child.Handler);
     AssertDisposed(() => rootElement.SetTextContent("Invalid"));
     AssertDisposed(() => childElement.SetTextContent("Invalid"));
 
@@ -630,7 +630,7 @@ static void TestPointerEventRouting()
     root.Children.Add(child);
     using HtmlDomRoot host = new();
     host.MountHeadless(root);
-    int childNode = ((HtmlDomElement)child.NativeHandle!).NodeId;
+    int childNode = child.NodeId;
 
     List<string> order = [];
     PointerEventArgs? pressed = null;
@@ -701,7 +701,7 @@ static void TestPointerCleanup()
     root.Children.Add(child);
     using HtmlDomRoot host = new();
     host.MountHeadless(root);
-    int childNode = ((HtmlDomElement)child.NativeHandle!).NodeId;
+    int childNode = child.NodeId;
     host.DispatchPointerEvent(new PointerEventData { Kind = PointerEventKind.Move, NodeId = childNode, PointerId = 1 });
     Assert.NotNull(HtmlDomElement.FindByNodeId(childNode));
 
@@ -1126,7 +1126,7 @@ static void TestPresentationSourceAndNodeId()
 
 static HtmlDomElement GetElement(UIElement element)
 {
-    return element.NativeHandle as HtmlDomElement
+    return element.Handler as HtmlDomElement
         ?? throw new InvalidOperationException("Expected a mounted HtmlDomElement.");
 }
 

@@ -18,7 +18,7 @@ public sealed partial class LayoutEngine
                 continue;
             }
 
-            if (_anchorLayout is null || !HasAnchorPositioning(child.ComputedStyle))
+            if (!HasAnchorPositioning(child.ComputedStyle))
             {
                 MeasureOutOfFlowChild(child, constraints);
             }

@@ -214,6 +214,20 @@ public class Image : UIElement, IIntrinsicSize
     }
 
     /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(PresentationSource source)
+    {
+        base.OnAttachedToVisualTree(source);
+        source.LoadImage(this);
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree()
+    {
+        Detach();
+        base.OnDetachedFromVisualTree();
+    }
+
+    /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
         if (disposing)

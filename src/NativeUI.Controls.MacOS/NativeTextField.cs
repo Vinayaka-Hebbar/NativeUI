@@ -10,7 +10,7 @@ namespace NativeUI.Controls.MacOS;
 /// Presents an <see cref="Input"/> with an <c>NSTextField</c> placed over the window's rendered image, inside a view that
 /// applies the clipping of the element's ancestors. Operations must run on the AppKit main thread.
 /// </summary>
-internal sealed class NativeTextField : INativeHandle, IFocusPeer
+internal sealed class NativeTextField : IDisposable
 {
     private const string ClassName = "NativeUITextField";
     private const string DarkAppearanceName = "NSAppearanceNameDarkAqua";
@@ -40,11 +40,6 @@ internal sealed class NativeTextField : INativeHandle, IFocusPeer
     /// <exception cref="InvalidOperationException"><paramref name="input"/> already owns a native handle.</exception>
     public NativeTextField(Input input, nint parentView, Window window)
     {
-        if (input.NativeHandle is not null)
-        {
-            throw new InvalidOperationException("The control already owns a native handle.");
-        }
-
         _input = input;
         _window = window;
         _parentView = parentView;
@@ -71,12 +66,10 @@ internal sealed class NativeTextField : INativeHandle, IFocusPeer
         UpdateEditable();
         UpdateEnabled();
 
-        _input.NativeHandle = this;
         _input.PropertyChanged += OnInputPropertyChanged;
     }
 
-    /// <inheritdoc />
-    void IFocusPeer.Focus()
+    internal void Focus()
     {
         nint window = AppKitInterop.SendMessage(_field, AppKitInterop.GetSelector("window"));
         if (window != nint.Zero)
@@ -88,7 +81,7 @@ internal sealed class NativeTextField : INativeHandle, IFocusPeer
     /// <summary>
     /// Ends editing by making the window's content view the first responder, which keeps keyboard events in the window.
     /// </summary>
-    void IFocusPeer.Blur()
+    internal void Blur()
     {
         nint window = AppKitInterop.SendMessage(_field, AppKitInterop.GetSelector("window"));
         if (window != nint.Zero)
@@ -162,10 +155,6 @@ internal sealed class NativeTextField : INativeHandle, IFocusPeer
             _label = null;
         }
         InputManager.Current.PrimaryKeyboardDevice.HandleLostFocus(_input);
-        if (ReferenceEquals(_input.NativeHandle, this))
-        {
-            _input.NativeHandle = null;
-        }
 
         s_fields.Remove(_field);
         _ = AppKitInterop.SendMessage(_field, AppKitInterop.GetSelector("abortEditing"));

@@ -10,9 +10,6 @@ namespace NativeUI.Layout;
 /// </remarks>
 internal sealed class LayoutState
 {
-    /// <summary>Gets or sets whether this subtree contains anchor-dependent positioning.</summary>
-    public bool? HasAnchors { get; set; }
-
     /// <summary>Gets or sets the last successful anchor fallback transformation.</summary>
     public PositionTryTactic? PositionFallback { get; set; }
 
@@ -150,7 +147,6 @@ internal sealed class LayoutState
     public void InvalidateMeasure()
     {
         IsMeasureValid = false;
-        HasAnchors = null;
         PositionFallback = null;
         IsTextLayoutValid = false;
         MaxContentWidth = null;

@@ -4,6 +4,7 @@ using System.Runtime.Versioning;
 using NativeUI.Core;
 using NativeUI.Css;
 using NativeUI.Layout;
+using NativeUI.Media.Animation;
 using NativeUI.Styling;
 
 namespace NativeUI.Controls.Web;
@@ -44,6 +45,80 @@ internal sealed class HtmlDomRoot : PresentationSource
     /// Gets a task that completes when this root is disposed.
     /// </summary>
     public Task Stopped => _stopped.Task;
+
+    /// <inheritdoc />
+    protected internal override bool TryFocus(UIElement element)
+    {
+        if (element.Handler is not HtmlDomElement peer)
+        {
+            return false;
+        }
+
+        peer.Focus();
+        return true;
+    }
+
+    /// <inheritdoc />
+    protected internal override void Blur(UIElement element)
+    {
+        (element.Handler as HtmlDomElement)?.Blur();
+    }
+
+    /// <inheritdoc />
+    protected internal override bool TryScrollTo(UIElement element, Point offset)
+    {
+        if (element.Handler is not HtmlDomView view)
+        {
+            return false;
+        }
+
+        view.ScrollTo(offset.X, offset.Y);
+        return true;
+    }
+
+    /// <inheritdoc />
+    protected internal override ScrollMetrics? GetScrollMetrics(UIElement element)
+    {
+        return element.Handler is HtmlDomView view ? view.GetScrollMetrics() : null;
+    }
+
+    /// <inheritdoc />
+    protected internal override void Animate(UIElement element, string name, AnimationSpec spec, Animation animation)
+    {
+        if (element.Handler is HtmlDomElement peer)
+        {
+            peer.Animate(spec, animation);
+        }
+        else
+        {
+            animation.Complete();
+        }
+    }
+
+    /// <inheritdoc />
+    internal override void SchedulePortalTransition(Portal portal, TransitionStatus status, Action onComplete)
+    {
+        if (portal.Handler is not HtmlDomPortal peer)
+        {
+            onComplete();
+            return;
+        }
+
+        if (status == TransitionStatus.Starting)
+        {
+            peer.RequestAnimationFrame(onComplete);
+        }
+        else
+        {
+            peer.WaitForAnimations(onComplete);
+        }
+    }
+
+    /// <inheritdoc />
+    protected internal override IDisposable? ObserveBounds(UIElement element)
+    {
+        return (element.Handler as HtmlDomElement)?.CreateSizeObserver();
+    }
 
     /// <summary>
     /// Mounts the root into a browser container. This type owns DOM references, but does not dispose shared controls.

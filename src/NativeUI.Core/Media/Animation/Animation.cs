@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace NativeUI.Media.Animation;
 
 /// <summary>
@@ -18,6 +20,11 @@ public sealed class Animation
     /// no platform to animate on, the keyframes do not exist, or the system asks to reduce motion.
     /// </summary>
     public Task Finished => _finished.Task;
+
+    /// <summary>
+    /// Gets an awaiter that waits for the animation to end or be cancelled.
+    /// </summary>
+    public TaskAwaiter GetAwaiter() => _finished.Task.GetAwaiter();
 
     /// <summary>
     /// Gets the current playback state.

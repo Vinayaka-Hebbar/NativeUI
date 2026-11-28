@@ -142,20 +142,18 @@ internal static class FocusTests
         using View root = new();
         Button target = new();
         root.Children.Add(target);
-        using Window window = new() { Content = root };
+        using DeferredFocusSource source = new(root);
         KeyboardDevice keyboard = InputManager.Current.PrimaryKeyboardDevice;
-        DeferredFocusPeer peer = new(target);
-        target.NativeHandle = peer;
 
         Assert.False(target.Focus(FocusState.Keyboard));
-        Assert.Equal(1, peer.Requests);
+        Assert.Equal(1, source.Requests);
         Assert.Null(keyboard.FocusedElement);
         keyboard.HandleGotFocus(target, FocusState.Programmatic);
         Assert.True(target.IsFocused);
         Assert.True(target.States.HasFlag(ElementStates.FocusVisible));
         root.Children.Remove(target);
         Assert.Null(keyboard.FocusedElement);
-        Assert.Equal(1, peer.Blurs);
+        Assert.Equal(1, source.Blurs);
         keyboard.HandleGotFocus(target, FocusState.Programmatic);
         Assert.Null(keyboard.FocusedElement);
         target.Dispose();
@@ -264,22 +262,27 @@ internal static class FocusTests
         Assert.True(rejected);
     }
 
-    private sealed class DeferredFocusPeer(UIElement element) : INativeHandle, IFocusPeer
+    private sealed class DeferredFocusSource : PresentationSource
     {
+        public DeferredFocusSource(UIElement root)
+        {
+            RootVisual = root;
+        }
+
         internal int Requests { get; private set; }
 
         internal int Blurs { get; private set; }
 
-        public void Focus() => Requests++;
+        protected internal override bool TryFocus(UIElement element)
+        {
+            Requests++;
+            return true;
+        }
 
-        public void Blur()
+        protected internal override void Blur(UIElement element)
         {
             Blurs++;
             InputManager.Current.PrimaryKeyboardDevice.HandleLostFocus(element);
-        }
-
-        public void Dispose()
-        {
         }
     }
 }

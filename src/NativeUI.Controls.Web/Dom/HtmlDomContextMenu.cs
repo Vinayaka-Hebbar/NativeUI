@@ -52,7 +52,7 @@ public sealed class HtmlDomContextMenu : HtmlDomPopover
             DomInterop.UnobserveContextMenu(previous);
         }
 
-        JSObject? element = (target?.NativeHandle as HtmlDomElement)?.Element;
+        JSObject? element = (target?.Handler as HtmlDomElement)?.Element;
         if (element is not null)
         {
             _targetEvents = DomInterop.ObserveContextMenu(element);

@@ -26,7 +26,6 @@ public sealed class VisualTreeRenderer : IDisposable
     private readonly ITextMeasurer _overlayTextMeasurer;
     private bool _disposed;
     private readonly DrawingResourceCache _resources = new();
-    private readonly HashSet<Image> _images = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VisualTreeRenderer"/> class.
@@ -85,15 +84,6 @@ public sealed class VisualTreeRenderer : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(root);
 
-        HashSet<Image> currentImages = [];
-        AttachImages(root, imageDecoder, currentImages);
-        foreach (Image previous in _images.Where(image => !currentImages.Contains(image)))
-        {
-            previous.Detach();
-        }
-
-        _images.Clear();
-        _images.UnionWith(currentImages);
         long layoutStart = Stopwatch.GetTimestamp();
         _layoutEngine.ComputeLayout(root, logicalViewport);
         IReadOnlyList<Portal> portals = LayoutPortals(root, logicalViewport).AsReadOnly();
@@ -180,8 +170,6 @@ public sealed class VisualTreeRenderer : IDisposable
             portal.ReleaseLayout();
         }
 
-        foreach (Image image in _images) image.Detach();
-        _images.Clear();
         _resources.Dispose();
     }
 
@@ -634,25 +622,6 @@ public sealed class VisualTreeRenderer : IDisposable
         double right = Math.Round(rect.Right * _pixelScale) / _pixelScale;
         double bottom = Math.Round(rect.Bottom * _pixelScale) / _pixelScale;
         return new Rect(left, top, Math.Max(0, right - left), Math.Max(0, bottom - top));
-    }
-
-    private static void AttachImages(UIElement element, IImageDecoder? decoder, HashSet<Image> images)
-    {
-        if (!element.IsVisible)
-        {
-            return;
-        }
-
-        if (element is Image image && decoder is not null)
-        {
-            images.Add(image);
-            if (ReferenceEquals(image.Dispatcher, ImmediateDispatcher.Instance)) image.Dispatcher = Application.Current.Dispatcher;
-            image.Attach(decoder);
-        }
-        if (element is View view)
-        {
-            foreach (UIElement child in view.Children) AttachImages(child, decoder, images);
-        }
     }
 
     private static void DrawImageControl(DrawingContext context, Image image, Rect bounds, double opacity)

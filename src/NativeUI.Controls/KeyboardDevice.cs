@@ -86,9 +86,8 @@ public sealed class KeyboardDevice
             _mostRecentInput = state;
         }
 
-        if (element.NativeHandle is IFocusPeer peer)
+        if (PresentationSource.FromVisual(element)?.TryFocus(element) == true)
         {
-            peer.Focus();
             return ReferenceEquals(FocusedElement, element);
         }
 
@@ -124,10 +123,7 @@ public sealed class KeyboardDevice
         }
 
         ApplyFocus(null, FocusState.Unfocused);
-        if (focused.NativeHandle is IFocusPeer peer)
-        {
-            peer.Blur();
-        }
+        PresentationSource.FromVisual(focused)?.Blur(focused);
     }
 
     /// <summary>
@@ -149,9 +145,9 @@ public sealed class KeyboardDevice
             {
                 ClearFocus(element);
             }
-            else if (element.NativeHandle is IFocusPeer peer)
+            else
             {
-                peer.Blur();
+                PresentationSource.FromVisual(element)?.Blur(element);
             }
 
             return;

@@ -52,7 +52,7 @@ public sealed class HtmlDomSheet : HtmlDomView
 
     private void UpdateAttributes()
     {
-        if (_sheet.PopupPart.NativeHandle is HtmlDomElement popup)
+        if (_sheet.PopupPart?.Handler is HtmlDomElement popup)
         {
             popup.SetAttribute("aria-label", _sheet.Title);
         }

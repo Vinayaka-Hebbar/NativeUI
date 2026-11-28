@@ -51,6 +51,8 @@ public sealed partial class LayoutEngine
 {
     private readonly ITextMeasurer _textMeasurer;
     private AnchorLayout? _anchorLayout;
+    private ILayoutNode? _currentRoot;
+    private IReadOnlyList<ILayoutNode> _currentPrecedingTrees = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LayoutEngine"/> class.
@@ -89,41 +91,42 @@ public sealed partial class LayoutEngine
         }
 
         Size size = new(Math.Max(0, viewport.Width), Math.Max(0, viewport.Height));
-        LayoutState retained = GetState(root);
-        if (precedingTrees.Count == 0 && root is not IPortalLayoutNode && retained.IsMeasureValid && retained.IsArrangeValid &&
-            retained.PreviousConstraints == new LayoutConstraints(size))
+        LayoutConstraints constraints = new(size);
+        LayoutState state = GetState(root);
+        if (precedingTrees.Count == 0 && root is not IPortalLayoutNode && state.IsMeasureValid && state.IsArrangeValid &&
+            state.PreviousConstraints == constraints)
         {
             return;
         }
 
-        AnchorLayout? context = ContainsAnchors(root) ? new(this, root, precedingTrees) : null;
-        _anchorLayout = context;
+        _currentRoot = root;
+        _currentPrecedingTrees = precedingTrees;
         try
         {
-            LayoutConstraints constraints = new(new Size(Math.Max(0, viewport.Width), Math.Max(0, viewport.Height)));
-            if (root is IPortalLayoutNode { Anchor: not null } portal && _anchorLayout is not null)
+            if (root is IPortalLayoutNode { Anchor: not null } portal)
             {
-                _anchorLayout.PlaceRoot(portal, constraints.Viewport);
+                PlaceAnchoredRoot(portal, constraints.Viewport);
             }
             else
             {
                 Measure(root, constraints);
-                LayoutState state = GetState(root);
                 Thickness margin = state.Margin;
                 state.VisualOffset = new Point(margin.Left, margin.Top);
                 state.Bounds = new Rect(state.VisualOffset.X, state.VisualOffset.Y, state.RenderSize.Width, state.RenderSize.Height);
-                if (!state.IsArrangeValid || _anchorLayout is not null)
+                if (!state.IsArrangeValid)
                 {
                     Rect viewportBounds = new(0, 0, constraints.Viewport.Width, constraints.Viewport.Height);
                     Arrange(root, state.VisualOffset, viewportBounds, constraints.Viewport);
                 }
             }
 
-            context?.Complete(constraints.Viewport);
+            _anchorLayout?.Complete(constraints.Viewport);
         }
         finally
         {
             _anchorLayout = null;
+            _currentRoot = null;
+            _currentPrecedingTrees = [];
         }
     }
 
@@ -324,13 +327,13 @@ public sealed partial class LayoutEngine
             else if (IsPositionedOutOfFlow(child))
             {
                 Rect block = GetContainingBlock(child, outOfFlowContainingBlock, viewport);
-                if (_anchorLayout is null)
+                if (HasAnchorPositioning(child.ComputedStyle))
                 {
-                    ArrangeChild(child, origin, block, viewport);
+                    DeferAnchoredChild(child, block, origin, scrollOffset);
                 }
                 else
                 {
-                    _anchorLayout.Defer(child, block, origin, scrollOffset);
+                    ArrangeChild(child, origin, block, viewport);
                 }
             }
         }

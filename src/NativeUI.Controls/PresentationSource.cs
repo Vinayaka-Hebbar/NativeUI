@@ -1,4 +1,5 @@
 using NativeUI.Layout;
+using NativeUI.Media.Animation;
 
 namespace NativeUI.Controls;
 
@@ -24,6 +25,57 @@ public abstract class PresentationSource : IDisposable
     public LayoutManager LayoutManager { get; }
 
     internal virtual LayoutEngine? LayoutEngine => null;
+
+    /// <summary>
+    /// Moves platform focus to the presentation of <paramref name="element"/>, returning whether the platform owns focus for it.
+    /// </summary>
+    protected internal virtual bool TryFocus(UIElement element) => false;
+
+    /// <summary>
+    /// Removes platform focus from the presentation of <paramref name="element"/>.
+    /// </summary>
+    protected internal virtual void Blur(UIElement element)
+    {
+    }
+
+    /// <summary>
+    /// Scrolls the presentation of <paramref name="element"/> to <paramref name="offset"/>.
+    /// </summary>
+    protected internal virtual bool TryScrollTo(UIElement element, Point offset) => false;
+
+    /// <summary>
+    /// Returns platform-owned scroll metrics for <paramref name="element"/>, or null when managed by the framework.
+    /// </summary>
+    protected internal virtual ScrollMetrics? GetScrollMetrics(UIElement element) => null;
+
+    /// <summary>
+    /// Plays <paramref name="animation"/> on the presentation of <paramref name="element"/>.
+    /// </summary>
+    protected internal virtual void Animate(UIElement element, string name, AnimationSpec spec, Animation animation) => animation.Complete();
+
+    /// <summary>
+    /// Schedules a portal transition on this source.
+    /// </summary>
+    internal virtual void SchedulePortalTransition(Portal portal, TransitionStatus status, Action onComplete) => onComplete();
+
+    /// <summary>
+    /// Starts observing size changes for <paramref name="element"/> on this source when supported.
+    /// </summary>
+    protected internal virtual IDisposable? ObserveBounds(UIElement element) => null;
+
+    /// <summary>
+    /// Loads the image of <paramref name="image"/> with this source's decoder.
+    /// </summary>
+    protected internal virtual void LoadImage(Image image)
+    {
+    }
+
+    /// <summary>
+    /// Requests a frame.
+    /// </summary>
+    protected internal virtual void InvalidateRender()
+    {
+    }
 
     /// <summary>
     /// Gets or sets the element this source presents.
