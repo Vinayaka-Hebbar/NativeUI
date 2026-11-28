@@ -408,6 +408,7 @@ public static partial class DomInterop
 
     [JSImport("openWindow", "nativeui-window")]
     internal static partial JSObject? OpenWindow(
+        string? url,
         string title,
         double width,
         double height,

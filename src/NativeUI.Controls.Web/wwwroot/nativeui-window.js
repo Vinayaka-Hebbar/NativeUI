@@ -2,54 +2,58 @@
 
 export class WindowInterop {
   /**
-   * Opens a browser popup window and prepares its document and root container.
+   * Opens a browser popup window and prepares its document and root container when no URL is given.
    *
+   * @param {string | null} url Optional route URL to load in the popup window.
    * @param {string} title The initial window title.
    * @param {number} width The requested window width in CSS pixels.
    * @param {number} height The requested window height in CSS pixels.
    * @param {() => void} onClosed Invoked once when the popup window closes.
-   * @returns {{ popup: Window, container: HTMLElement, close: () => void } | null} The window handle, or null if blocked.
+   * @returns {{ popup: Window, container: HTMLElement | null, close: () => void } | null} The window handle, or null if blocked.
    */
-  static openWindow(title, width, height, onClosed) {
+  static openWindow(url, title, width, height, onClosed) {
     const w = Math.max(100, Math.round(width));
     const h = Math.max(100, Math.round(height));
-    const popup = window.open("", "_blank", `popup,width=${w},height=${h}`);
+    const popup = window.open(url ?? "", "_blank", `popup,width=${w},height=${h}`);
     if (!popup) {
       return null;
     }
 
-    const doc = popup.document;
-    doc.open();
-    doc.write("<!doctype html><html><head><meta charset=\"utf-8\"></head><body></body></html>");
-    doc.close();
-    doc.title = title ?? "";
-    doc.documentElement.style.height = "100%";
-    doc.body.style.margin = "0";
-    doc.body.style.height = "100%";
-    doc.body.style.overflow = "hidden";
+    let container = null;
+    if (!url) {
+      const doc = popup.document;
+      doc.open();
+      doc.write("<!doctype html><html><head><meta charset=\"utf-8\"></head><body></body></html>");
+      doc.close();
+      doc.title = title ?? "";
+      doc.documentElement.style.height = "100%";
+      doc.body.style.margin = "0";
+      doc.body.style.height = "100%";
+      doc.body.style.overflow = "hidden";
 
-    for (const node of document.head.querySelectorAll('link[rel="stylesheet"], style')) {
-      doc.head.appendChild(doc.importNode(node, true));
-    }
-
-    const adopted = [];
-    for (const sheet of document.adoptedStyleSheets) {
-      try {
-        const clone = new popup.CSSStyleSheet();
-        const cssText = Array.from(sheet.cssRules, (rule) => rule.cssText).join("\n");
-        clone.replaceSync(cssText);
-        adopted.push(clone);
-      } catch {
-        // Ignore cross-origin sheets that cannot read cssRules.
+      for (const node of document.head.querySelectorAll('link[rel="stylesheet"], style')) {
+        doc.head.appendChild(doc.importNode(node, true));
       }
-    }
-    doc.adoptedStyleSheets = adopted;
 
-    const container = doc.createElement("div");
-    container.id = "app";
-    container.style.width = "100%";
-    container.style.height = "100%";
-    doc.body.appendChild(container);
+      const adopted = [];
+      for (const sheet of document.adoptedStyleSheets) {
+        try {
+          const clone = new popup.CSSStyleSheet();
+          const cssText = Array.from(sheet.cssRules, (rule) => rule.cssText).join("\n");
+          clone.replaceSync(cssText);
+          adopted.push(clone);
+        } catch {
+          // Ignore cross-origin sheets that cannot read cssRules.
+        }
+      }
+      doc.adoptedStyleSheets = adopted;
+
+      container = doc.createElement("div");
+      container.id = "app";
+      container.style.width = "100%";
+      container.style.height = "100%";
+      doc.body.appendChild(container);
+    }
 
     let notified = false;
     const notifyClosed = () => {

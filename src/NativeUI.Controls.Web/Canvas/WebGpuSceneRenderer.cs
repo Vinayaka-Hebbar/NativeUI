@@ -206,15 +206,15 @@ internal sealed class WebGpuSceneRenderer : IDisposable
         if (post.Adjustments.W > 0)
         {
             GlowLevel[] levels = target.GlowLevels!;
-            DrawPostPass(encoder, pipeline.GlowThresholdPipeline, levels[0].View, loadClear: true, target.HdrResolveView!, GetTexel(target.PixelWidth, target.PixelHeight));
+            DrawPostPass(encoder, pipeline.GlowThresholdPipeline, levels[0].View, loadClear: true, target.HdrResolveView!, GetTexel(target.PixelWidth, target.PixelHeight), includePostBuffer: true, includeTexelBuffer: true);
             for (int i = 1; i < levels.Length; i++)
             {
-                DrawPostPass(encoder, pipeline.GlowDownsamplePipeline, levels[i].View, loadClear: true, levels[i - 1].View, levels[i - 1].Texel);
+                DrawPostPass(encoder, pipeline.GlowDownsamplePipeline, levels[i].View, loadClear: true, levels[i - 1].View, levels[i - 1].Texel, includePostBuffer: false, includeTexelBuffer: true);
             }
 
             for (int i = levels.Length - 1; i > 0; i--)
             {
-                DrawPostPass(encoder, pipeline.GlowUpsamplePipeline, levels[i - 1].View, loadClear: false, levels[i].View, levels[i].Texel);
+                DrawPostPass(encoder, pipeline.GlowUpsamplePipeline, levels[i - 1].View, loadClear: false, levels[i].View, levels[i].Texel, includePostBuffer: true, includeTexelBuffer: true);
             }
 
             glowView = levels[0].View;
@@ -223,7 +223,7 @@ internal sealed class WebGpuSceneRenderer : IDisposable
         JSObject shaftsView = target.HdrResolveView!;
         if (post.LightShaftColor.W > 0 && post.LightShaftColor.X + post.LightShaftColor.Y + post.LightShaftColor.Z > 0)
         {
-            DrawPostPass(encoder, pipeline.LightShaftsPipeline, target.ShaftView!, loadClear: true, target.HdrResolveView!, GetTexel(target.PixelWidth, target.PixelHeight));
+            DrawPostPass(encoder, pipeline.LightShaftsPipeline, target.ShaftView!, loadClear: true, target.HdrResolveView!, GetTexel(target.PixelWidth, target.PixelHeight), includePostBuffer: true, includeTexelBuffer: false);
             shaftsView = target.ShaftView!;
         }
 
@@ -249,12 +249,17 @@ internal sealed class WebGpuSceneRenderer : IDisposable
         JSObject destinationView,
         bool loadClear,
         JSObject sourceView,
-        Vector2 sourceTexel)
+        Vector2 sourceTexel,
+        bool includePostBuffer,
+        bool includeTexelBuffer)
     {
-        Span<float> texelData = stackalloc float[4];
-        texelData[0] = sourceTexel.X;
-        texelData[1] = sourceTexel.Y;
-        WebGpuInterop.WriteBuffer(_device.Device, _texelBuffer!, 0, MemoryMarshal.AsBytes(texelData));
+        if (includeTexelBuffer)
+        {
+            Span<float> texelData = stackalloc float[4];
+            texelData[0] = sourceTexel.X;
+            texelData[1] = sourceTexel.Y;
+            WebGpuInterop.WriteBuffer(_device.Device, _texelBuffer!, 0, MemoryMarshal.AsBytes(texelData));
+        }
 
         using JSObject pass = WebGpuInterop.BeginRenderPass(encoder, destinationView, null, null, loadClear);
         WebGpuInterop.SetPipeline(pass, postPipeline);
@@ -262,8 +267,8 @@ internal sealed class WebGpuSceneRenderer : IDisposable
             _device.Device,
             postPipeline,
             _device.ScenePipeline.Sampler,
-            _postBuffer,
-            _texelBuffer,
+            includePostBuffer ? _postBuffer : null,
+            includeTexelBuffer ? _texelBuffer : null,
             sourceView,
             null,
             null);

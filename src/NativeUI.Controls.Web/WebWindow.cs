@@ -23,17 +23,29 @@ internal sealed class WebWindow : IWindow
         Content = content;
         _title = title ?? string.Empty;
 
-        _windowHandle = DomInterop.OpenWindow(_title, size.Width, size.Height, OnPopupClosed)
+        string? routeUrl = ResolveRouteUrl(content);
+        _windowHandle = DomInterop.OpenWindow(routeUrl, _title, size.Width, size.Height, OnPopupClosed)
             ?? throw new InvalidOperationException("The browser blocked opening a new window.");
 
-        JSObject container = DomInterop.GetWindowContainer(_windowHandle)
-            ?? throw new InvalidOperationException("The opened window container is not available.");
-
-        if (content is UIElement root)
+        if (routeUrl is null && content is UIElement root)
         {
+            JSObject container = DomInterop.GetWindowContainer(_windowHandle)
+                ?? throw new InvalidOperationException("The opened window container is not available.");
             _domRoot = new HtmlDomRoot();
             _domRoot.Mount(root, container);
         }
+    }
+
+    private static string? ResolveRouteUrl(IView content)
+    {
+        if (Attribute.GetCustomAttribute(content.GetType(), typeof(RouteAttribute), inherit: false) is RouteAttribute route &&
+            !string.IsNullOrWhiteSpace(route.Template) &&
+            !route.Template.Contains('{', StringComparison.Ordinal))
+        {
+            return route.Template;
+        }
+
+        return null;
     }
 
     public string Title

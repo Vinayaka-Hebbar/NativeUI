@@ -14,6 +14,7 @@ namespace NativeUI.Sample;
 /// the wind, and the image is finished with glow, light shafts, tone mapping, and a vignette. Dragging orbits the camera around the center,
 /// which otherwise circles slowly on its own.
 /// </summary>
+[Route("/underwater")]
 public partial class UnderwaterSceneView
 {
     private const float SeabedSize = 320;

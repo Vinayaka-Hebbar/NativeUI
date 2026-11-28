@@ -107,8 +107,7 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
         }
 
         bool hasServerAssembly = compilation.GetTypeByMetadataName("NativeUI.Controls.Web.Server.IPage") is not null;
-
-        ServerViewEmitter.WriteBaseViewAndWriter(outputDir, hasServerAssembly);
+        List<ServerViewEmitter.RoutedViewSpec> routedViews = [];
 
         foreach (XamlInput xamlInput in files.OfType<XamlInput>())
         {
@@ -158,6 +157,15 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
             };
             string code = ServerViewEmitter.EmitViewClass(xClass!, routeTemplate, hasServerAssembly, root, dataTypeSymbol, buildContext);
             File.WriteAllText(Path.Combine(outputDir, xClass!.Replace('.', '_') + ".View.g.cs"), code, Encoding.UTF8);
+            if (routeTemplate is not null)
+            {
+                routedViews.Add(new ServerViewEmitter.RoutedViewSpec(xClass!, routeTemplate));
+            }
+        }
+
+        if (hasServerAssembly)
+        {
+            ServerViewEmitter.WritePageRegistryInitializer(outputDir, routedViews);
         }
 
         ServerViewEmitter.EmitModelsAndEnums(outputDir, models.Values, enums.Values);
