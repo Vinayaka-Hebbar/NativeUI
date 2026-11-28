@@ -121,7 +121,7 @@
         "${workspaceFolder}/samples/NativeUI.Sample.Web/NativeUI.Sample.Web.csproj",
         "-c",
         "Release",
-        "-p:PublishAot=true"
+        "-p:RunAOTCompilation=true"
       ],
       "problemMatcher": "$msCompile"
     },
@@ -152,6 +152,51 @@
           "endsPattern": "^Serving HTTP on"
         }
       }
+    },
+    {
+      "label": "publish: web server aot",
+      "command": "dotnet",
+      "type": "process",
+      "args": [
+        "publish",
+        "${workspaceFolder}/samples/NativeUI.Sample.Web.Server/NativeUI.Sample.Web.Server.csproj",
+        "-c",
+        "Release",
+        "-p:RunAOTCompilation=true"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "serve: web server aot",
+      "dependsOn": "publish: web server aot",
+      "command": "dotnet",
+      "type": "process",
+      "args": [
+        "NativeUI.Sample.Web.Server.dll",
+        "--urls",
+        "http://127.0.0.1:5080"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/samples/NativeUI.Sample.Web.Server/bin/Release/net10.0/publish"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "kestrel",
+        "pattern": {
+          "regexp": "^__never_matches__$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^.*$",
+          "endsPattern": "^\\s*Now listening on:"
+        }
+      }
+    },
+    {
+      "label": "stop: web server aot",
+      "command": "lsof -ti :5080 | xargs kill 2>/dev/null || true",
+      "type": "shell",
+      "problemMatcher": []
     },
     {
       "label": "sample: web",

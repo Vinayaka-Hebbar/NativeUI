@@ -6,6 +6,12 @@
     <RootNamespace>NativeUI.Sample.Web</RootNamespace>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EmccLinkOptimizationFlag>-Oz</EmccLinkOptimizationFlag>
+    <WasmEmitSymbolMap>false</WasmEmitSymbolMap>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\NativeUI.Core\NativeUI.Core.csproj" />
     <ProjectReference Include="..\..\src\NativeUI.Css\NativeUI.Css.csproj" />

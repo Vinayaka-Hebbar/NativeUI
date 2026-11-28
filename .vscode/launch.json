@@ -45,6 +45,35 @@
       "webRoot": "${workspaceFolder}/samples/NativeUI.Sample.Web/bin/Release/net10.0/publish/wwwroot"
     },
     {
+      "name": "Launch Sample: Web Server",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/samples/NativeUI.Sample.Web.Server/bin/Debug/net10.0/NativeUI.Sample.Web.Server.dll",
+      "args": ["--urls", "http://127.0.0.1:5080"],
+      "cwd": "${workspaceFolder}/samples/NativeUI.Sample.Web.Server",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "Now listening on:\\s+(https?://\\S+)"
+      },
+      "console": "integratedTerminal",
+      "stopAtEntry": false
+    },
+    {
+      "name": "Launch Sample: Web Server (Web AOT)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "publish: web server aot",
+      "program": "${workspaceFolder}/samples/NativeUI.Sample.Web.Server/bin/Release/net10.0/publish/NativeUI.Sample.Web.Server.dll",
+      "args": ["--urls", "http://127.0.0.1:5080"],
+      "cwd": "${workspaceFolder}/samples/NativeUI.Sample.Web.Server/bin/Release/net10.0/publish",
+      "console": "integratedTerminal",
+      "stopAtEntry": false
+    },
+    {
       "name": "Run Tests: NativeUI.Core.Tests",
       "type": "coreclr",
       "request": "launch",
