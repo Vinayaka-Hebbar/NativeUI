@@ -9,6 +9,8 @@ namespace NativeUI.Controls.Web;
 /// <c>aria-expanded</c>, and navigation state attributes without using <c>aria-selected</c>.
 /// </summary>
 [SupportedOSPlatform("browser")]
+[HtmlElement(typeof(NavigationViewItem), "nui-navitem")]
+[HtmlContent(nameof(NavigationViewItem.Content))]
 public sealed class HtmlDomNavigationViewItem : HtmlDomView
 {
     private readonly NavigationViewItem _item;

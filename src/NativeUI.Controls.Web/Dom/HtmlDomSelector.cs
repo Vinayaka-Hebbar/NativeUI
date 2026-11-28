@@ -13,7 +13,13 @@ namespace NativeUI.Controls.Web;
 [SupportedOSPlatform("browser")]
 [HtmlElement(typeof(ItemsControl), "nui-itemscontrol")]
 [HtmlElement(typeof(List), "nui-list")]
-[HtmlItemsSource(nameof(ItemsControl.ItemsSource), nameof(ItemsControl.ItemTemplate), ItemContainerTag = "nui-listitem", ItemContainerRole = "option", ItemContainerPart = "item")]
+[HtmlItemsSource(
+    nameof(ItemsControl.ItemsSource),
+    nameof(ItemsControl.ItemTemplate),
+    LoadingTemplatePropertyName = nameof(ItemsControl.LoadingTemplate),
+    ItemContainerTag = "nui-listitem",
+    ItemContainerRole = "option",
+    ItemContainerPart = "item")]
 public sealed class HtmlDomSelector : HtmlDomControl
 {
     private readonly Selector _selector;

@@ -8,6 +8,7 @@ namespace NativeUI.Controls.Web;
 /// <summary>Presents an Image as a browser image or inline SVG without changing its public control identity.</summary>
 [SupportedOSPlatform("browser")]
 [HtmlElement(typeof(Image), "img", IsVoid = true)]
+[HtmlAttribute(nameof(Image.AltText), "alt")]
 public sealed class HtmlDomImage : HtmlDomElement
 {
     private readonly Image _image;

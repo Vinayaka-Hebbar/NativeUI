@@ -61,6 +61,8 @@ internal sealed class HtmlItemsSourceAttribute : Attribute
 
     public string TemplatePropertyName { get; }
 
+    public string? LoadingTemplatePropertyName { get; set; }
+
     public string? ItemContainerTag { get; set; }
 
     public string? ItemContainerRole { get; set; }

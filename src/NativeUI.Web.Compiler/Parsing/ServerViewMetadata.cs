@@ -78,6 +78,7 @@ internal static class ServerViewMetadata
                         {
                             spec.ItemsSourceProperty = meta.ItemsSourceProperty;
                             spec.ItemTemplateProperty = meta.ItemTemplateProperty;
+                            spec.LoadingTemplateProperty = meta.LoadingTemplateProperty;
                             spec.ItemContainerTag = meta.ItemContainerTag;
                             spec.ItemContainerRole = meta.ItemContainerRole;
                             spec.ItemContainerPart = meta.ItemContainerPart;
@@ -206,8 +207,15 @@ internal static class ServerViewMetadata
         {
             if (string.Equals(child.Name.LocalName, propertyElementName, StringComparison.Ordinal))
             {
-                XElement? templateElement = child.Elements().FirstOrDefault();
-                return templateElement?.Elements().FirstOrDefault();
+                XElement? first = child.Elements().FirstOrDefault();
+                if (first is null)
+                {
+                    return null;
+                }
+
+                return string.Equals(first.Name.LocalName, "DataTemplate", StringComparison.Ordinal)
+                    ? first.Elements().FirstOrDefault()
+                    : first;
             }
         }
 
@@ -442,6 +450,7 @@ internal static class ServerViewMetadata
                     case "HtmlItemsSourceAttribute" when attr.ConstructorArguments.Length >= 2:
                         meta.ItemsSourceProperty = attr.ConstructorArguments[0].Value as string;
                         meta.ItemTemplateProperty = attr.ConstructorArguments[1].Value as string;
+                        meta.LoadingTemplateProperty = GetNamedArg<string>(attr, "LoadingTemplatePropertyName");
                         meta.ItemContainerTag = GetNamedArg<string>(attr, "ItemContainerTag");
                         meta.ItemContainerRole = GetNamedArg<string>(attr, "ItemContainerRole");
                         meta.ItemContainerPart = GetNamedArg<string>(attr, "ItemContainerPart");
@@ -597,6 +606,7 @@ internal static class ServerViewMetadata
         public string? ContentProperty { get; set; }
         public string? ItemsSourceProperty { get; set; }
         public string? ItemTemplateProperty { get; set; }
+        public string? LoadingTemplateProperty { get; set; }
         public string? ItemContainerTag { get; set; }
         public string? ItemContainerRole { get; set; }
         public string? ItemContainerPart { get; set; }

@@ -14,6 +14,8 @@ internal sealed class ViewBuildContext
     public required Dictionary<string, ModelSpec> Models { get; init; }
     public required Dictionary<string, EnumSpec> Enums { get; init; }
     public required Dictionary<string, string> GeneratedCssClasses { get; init; }
+    public required IReadOnlyDictionary<string, string> SvgResources { get; init; }
+    public string? ProjectDir { get; init; }
 }
 
 internal sealed class MarkupCatalog(
@@ -34,6 +36,7 @@ internal sealed class ControlMarkupSpec(string tagName, string? role, bool isVoi
     public string? ContentProperty { get; set; }
     public string? ItemsSourceProperty { get; set; }
     public string? ItemTemplateProperty { get; set; }
+    public string? LoadingTemplateProperty { get; set; }
     public string? ItemContainerTag { get; set; }
     public string? ItemContainerRole { get; set; }
     public string? ItemContainerPart { get; set; }

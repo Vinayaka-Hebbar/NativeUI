@@ -535,6 +535,10 @@ public sealed class XamlValidator : XamlSyntaxVisitor
             {
                 ["Pane"] = new PropertyElementTarget("Pane", IsCollection: false)
             },
+            ["ContentControl"] = new Dictionary<string, PropertyElementTarget>(StringComparer.Ordinal)
+            {
+                ["LoadingTemplate"] = new PropertyElementTarget("LoadingTemplate", IsCollection: false)
+            },
             ["NavigationView"] = new Dictionary<string, PropertyElementTarget>(StringComparer.Ordinal)
             {
                 ["MenuItems"] = new PropertyElementTarget("MenuItems", IsCollection: true),
@@ -542,7 +546,8 @@ public sealed class XamlValidator : XamlSyntaxVisitor
                 ["PaneHeader"] = new PropertyElementTarget("PaneHeader", IsCollection: false),
                 ["PaneFooter"] = new PropertyElementTarget("PaneFooter", IsCollection: false),
                 ["Header"] = new PropertyElementTarget("Header", IsCollection: false),
-                ["ItemTemplate"] = new PropertyElementTarget("ItemTemplate", IsCollection: false)
+                ["ItemTemplate"] = new PropertyElementTarget("ItemTemplate", IsCollection: false),
+                ["LoadingTemplate"] = new PropertyElementTarget("LoadingTemplate", IsCollection: false)
             },
             ["NavigationViewItem"] = new Dictionary<string, PropertyElementTarget>(StringComparer.Ordinal)
             {

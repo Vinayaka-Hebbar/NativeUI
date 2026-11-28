@@ -17,6 +17,13 @@
                     CompactPaneLength="56"
                     Class="gallery-nav">
 
+        <NavigationView.PaneHeader>
+            <StackPanel Orientation="Horizontal" Spacing="10" Class="gallery-brand">
+                <Image Source="resource://NativeUI.Sample.Shared/Assets/logo.svg" Width="24" Height="24" Stretch="Uniform" AltText="NativeUI Logo" />
+                <Text Class="gallery-brand-title" Value="NativeUI" />
+            </StackPanel>
+        </NavigationView.PaneHeader>
+
         <NavigationView.ItemTemplate>
             <DataTemplate DataType="local:NavigationItemViewModel">
                 <NavigationViewItem Content="{Binding Name}">
@@ -29,12 +36,14 @@
             </DataTemplate>
         </NavigationView.ItemTemplate>
 
-        <NavigationView.PaneHeader>
-            <StackPanel Orientation="Horizontal" Spacing="10" Class="gallery-brand">
-                <Image Source="resource://NativeUI.Sample.Shared/Assets/logo.svg" Width="24" Height="24" Stretch="Uniform" AltText="NativeUI Logo" />
-                <Text Class="gallery-brand-title" Value="NativeUI" />
+        <NavigationView.LoadingTemplate>
+            <StackPanel Spacing="8" Class="gallery-nav-loading">
+                <View Class="gallery-skeleton-item" />
+                <View Class="gallery-skeleton-item" />
+                <View Class="gallery-skeleton-item" />
+                <View Class="gallery-skeleton-item" />
             </StackPanel>
-        </NavigationView.PaneHeader>
+        </NavigationView.LoadingTemplate>
 
         <NavigationView.PaneFooter>
             <Button x:Name="ThemeButton"
@@ -43,7 +52,15 @@
                     Command="{Binding ToggleThemeCommand}" />
         </NavigationView.PaneFooter>
 
-        <ContentControl Content="{Binding CurrentPage}" Class="gallery-content" />
+        <ContentControl Content="{Binding CurrentPage}" Class="gallery-content">
+            <ContentControl.LoadingTemplate>
+                <StackPanel Spacing="16" Class="gallery-content-loading">
+                    <View Class="gallery-skeleton-title" />
+                    <View Class="gallery-skeleton-card" />
+                    <View Class="gallery-skeleton-card" />
+                </StackPanel>
+            </ContentControl.LoadingTemplate>
+        </ContentControl>
 
     </NavigationView>
 

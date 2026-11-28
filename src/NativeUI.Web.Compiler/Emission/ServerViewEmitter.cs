@@ -272,7 +272,27 @@ internal static class ViewWriter
 
         ControlMarkupSpec markup = ServerViewMetadata.ResolveControlMarkup(localName, element, ctx);
 
-        statements.Add(WriterWriteStatement($"<{markup.TagName}"));
+        string tagName = markup.TagName;
+        bool isVoid = markup.IsVoid;
+        string? svgViewBox = null;
+        string? svgInner = null;
+        string? imgSrc = null;
+
+        if (string.Equals(tagName, "img", StringComparison.Ordinal))
+        {
+            string? source = element.Attribute("Source")?.Value;
+            if (TryLoadResourceSvg(source, ctx.SvgResources, ctx.ProjectDir, out svgViewBox, out svgInner))
+            {
+                tagName = "svg";
+                isVoid = false;
+            }
+            else
+            {
+                imgSrc = ResolveImageSource(source, ctx.ProjectDir);
+            }
+        }
+
+        statements.Add(WriterWriteStatement($"<{tagName}"));
         if (isRoot)
         {
             statements.Add(ExpressionStatement(InvocationExpression(
@@ -280,9 +300,22 @@ internal static class ViewWriter
                 ArgumentList(SingletonSeparatedList(Argument(IdentifierName("writer")))))));
         }
 
-        if (markup.Role is not null)
+        if (svgInner is not null)
+        {
+            statements.Add(WriteLiteralAttributeStatement("role", "img"));
+            if (svgViewBox is not null)
+            {
+                statements.Add(WriteLiteralAttributeStatement("viewBox", svgViewBox));
+            }
+        }
+        else if (markup.Role is not null)
         {
             statements.Add(WriteLiteralAttributeStatement("role", markup.Role));
+        }
+
+        if (imgSrc is not null)
+        {
+            statements.Add(WriteLiteralAttributeStatement("src", imgSrc));
         }
 
         string? boundTextExpr = null;
@@ -339,10 +372,23 @@ internal static class ViewWriter
                     {
                         staticClass = staticClass is null ? formatted : $"{staticClass} {formatted}";
                     }
+                    else if (svgInner is not null && string.Equals(attrSpec.AttributeName, "alt", StringComparison.Ordinal))
+                    {
+                        statements.Add(WriteLiteralAttributeStatement("aria-label", formatted));
+                    }
                     else
                     {
                         statements.Add(WriteLiteralAttributeStatement(attrSpec.AttributeName, formatted));
                     }
+                }
+            }
+
+            if (attrName is "Width" or "Height")
+            {
+                string? formatted = ServerViewMetadata.ApplyFormatter(null, rawVal, 1);
+                if (formatted is not null)
+                {
+                    staticStyles.Add((attrName.ToLowerInvariant(), formatted));
                 }
             }
 
@@ -373,15 +419,124 @@ internal static class ViewWriter
             statements.Add(WriteLiteralAttributeStatement("class", staticClass));
         }
 
-        if (markup.IsVoid)
+        if (isVoid)
         {
             statements.Add(WriterWriteStatement(" />"));
             return;
         }
 
         statements.Add(WriterWriteStatement(">"));
-        EmitElementContent(element, localName, markup, dataContextType, scopeVar, boundTextExpr, literalText, itemsSourcePath, viewProperties, statements, ctx);
-        statements.Add(WriterWriteStatement($"</{markup.TagName}>"));
+        if (svgInner is not null)
+        {
+            statements.Add(WriterWriteStatement(svgInner));
+        }
+        else
+        {
+            EmitElementContent(element, localName, markup, dataContextType, scopeVar, boundTextExpr, literalText, itemsSourcePath, viewProperties, statements, ctx);
+        }
+
+        statements.Add(WriterWriteStatement($"</{tagName}>"));
+    }
+
+    private static bool TryLoadResourceSvg(
+        string? source,
+        IReadOnlyDictionary<string, string> svgResources,
+        string? projectDir,
+        out string? viewBox,
+        out string? innerSvg)
+    {
+        viewBox = null;
+        innerSvg = null;
+        if (string.IsNullOrWhiteSpace(source))
+        {
+            return false;
+        }
+
+        string? svgText = null;
+        if (!svgResources.TryGetValue(source!, out svgText))
+        {
+            string? filePath = ResolveResourceFilePath(source, projectDir);
+            if (filePath is null || !filePath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            svgText = File.ReadAllText(filePath);
+        }
+
+        try
+        {
+            XDocument doc = XDocument.Parse(svgText);
+            XElement? root = doc.Root;
+            if (root is null || !string.Equals(root.Name.LocalName, "svg", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            viewBox = root.Attribute("viewBox")?.Value;
+            innerSvg = string.Concat(root.Nodes().Select(static node => node.ToString(SaveOptions.DisableFormatting)));
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string? ResolveImageSource(string? source, string? projectDir)
+    {
+        if (string.IsNullOrWhiteSpace(source))
+        {
+            return null;
+        }
+
+        if (!source.StartsWith("resource://", StringComparison.OrdinalIgnoreCase))
+        {
+            return source;
+        }
+
+        string? filePath = ResolveResourceFilePath(source, projectDir);
+        if (filePath is null)
+        {
+            return null;
+        }
+
+        string? mime = Path.GetExtension(filePath).ToLowerInvariant() switch
+        {
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".gif" => "image/gif",
+            ".webp" => "image/webp",
+            _ => null
+        };
+        if (mime is null)
+        {
+            return null;
+        }
+
+        byte[] bytes = File.ReadAllBytes(filePath);
+        return $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
+    }
+
+    private static string? ResolveResourceFilePath(string? source, string? projectDir)
+    {
+        if (string.IsNullOrWhiteSpace(source) ||
+            string.IsNullOrWhiteSpace(projectDir) ||
+            !source.StartsWith("resource://", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        string rest = source.Substring("resource://".Length);
+        int slash = rest.IndexOf('/');
+        if (slash < 0 || slash + 1 >= rest.Length)
+        {
+            return null;
+        }
+
+        string relPath = rest.Substring(slash + 1).Replace('/', Path.DirectorySeparatorChar);
+        string fullPath = Path.GetFullPath(Path.Combine(projectDir, relPath));
+        return File.Exists(fullPath) ? fullPath : null;
     }
 
     private static void EmitElementContent(
@@ -416,54 +571,67 @@ internal static class ViewWriter
             statements.Add(WriterWriteStatement(WebUtility.HtmlEncode(literalText)));
         }
 
+        StatementSyntax? itemsBlock = null;
         if (itemsSourcePath is not null && markup.ItemTemplateProperty is not null)
         {
             XElement? templateRoot = ServerViewMetadata.FindItemTemplateRoot(element, localName, markup.ItemTemplateProperty);
-            if (templateRoot is null)
+            if (templateRoot is not null)
             {
-                return;
-            }
+                string itemsExpr = ServerViewMetadata.ResolveBindingExpression(itemsSourcePath, dataContextType, scopeVar, viewProperties, ctx);
+                ITypeSymbol? itemType = ServerViewMetadata.ResolveCollectionElementType(itemsSourcePath, dataContextType);
+                INamedTypeSymbol? itemNamedType = itemType as INamedTypeSymbol;
+                TypeSpec itemTypeSpec = ServerViewMetadata.MapOrRegisterType(itemType, ctx);
+                string itemVar = "item_" + Math.Abs(itemsSourcePath.GetHashCode());
 
-            string itemsExpr = ServerViewMetadata.ResolveBindingExpression(itemsSourcePath, dataContextType, scopeVar, viewProperties, ctx);
-            ITypeSymbol? itemType = ServerViewMetadata.ResolveCollectionElementType(itemsSourcePath, dataContextType);
-            INamedTypeSymbol? itemNamedType = itemType as INamedTypeSymbol;
-            TypeSpec itemTypeSpec = ServerViewMetadata.MapOrRegisterType(itemType, ctx);
-            string itemVar = "item_" + Math.Abs(itemsSourcePath.GetHashCode());
-
-            List<StatementSyntax> loopStatements = [];
-            if (markup.ItemContainerTag is not null)
-            {
-                loopStatements.Add(WriterWriteStatement($"<{markup.ItemContainerTag}"));
-                if (markup.ItemContainerPart is not null)
+                List<StatementSyntax> loopStatements = [];
+                if (markup.ItemContainerTag is not null)
                 {
-                    loopStatements.Add(WriteLiteralAttributeStatement("data-nui-part", markup.ItemContainerPart));
+                    loopStatements.Add(WriterWriteStatement($"<{markup.ItemContainerTag}"));
+                    if (markup.ItemContainerPart is not null)
+                    {
+                        loopStatements.Add(WriteLiteralAttributeStatement("data-nui-part", markup.ItemContainerPart));
+                    }
+
+                    if (markup.ItemContainerRole is not null)
+                    {
+                        loopStatements.Add(WriteLiteralAttributeStatement("role", markup.ItemContainerRole));
+                    }
+
+                    loopStatements.Add(WriterWriteStatement(">"));
                 }
 
-                if (markup.ItemContainerRole is not null)
+                EmitElement(templateRoot, itemNamedType, itemVar, isRoot: false, viewProperties, loopStatements, ctx);
+
+                if (markup.ItemContainerTag is not null)
                 {
-                    loopStatements.Add(WriteLiteralAttributeStatement("role", markup.ItemContainerRole));
+                    loopStatements.Add(WriterWriteStatement($"</{markup.ItemContainerTag}>"));
                 }
 
-                loopStatements.Add(WriterWriteStatement(">"));
+                List<StatementSyntax> loadingStatements = [];
+                if (markup.LoadingTemplateProperty is not null)
+                {
+                    XElement? loadingRoot = ServerViewMetadata.FindItemTemplateRoot(element, localName, markup.LoadingTemplateProperty);
+                    if (loadingRoot is not null)
+                    {
+                        EmitElement(loadingRoot, dataContextType, scopeVar, isRoot: false, viewProperties, loadingStatements, ctx);
+                    }
+                }
+
+                ExpressionSyntax itemsExprSyntax = ParseExpression(itemsExpr);
+                StatementSyntax forEach = ForEachStatement(
+                    ParseTypeName(itemTypeSpec.ShortName),
+                    Identifier(itemVar),
+                    itemsExprSyntax,
+                    Block(loopStatements));
+                itemsBlock = loadingStatements.Count > 0
+                    ? IfStatement(
+                        IsPatternExpression(itemsExprSyntax, UnaryPattern(ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression)))),
+                        Block(forEach),
+                        ElseClause(Block(loadingStatements)))
+                    : IfStatement(
+                        IsPatternExpression(itemsExprSyntax, UnaryPattern(ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression)))),
+                        Block(forEach));
             }
-
-            EmitElement(templateRoot, itemNamedType, itemVar, isRoot: false, viewProperties, loopStatements, ctx);
-
-            if (markup.ItemContainerTag is not null)
-            {
-                loopStatements.Add(WriterWriteStatement($"</{markup.ItemContainerTag}>"));
-            }
-
-            ExpressionSyntax itemsExprSyntax = ParseExpression(itemsExpr);
-            statements.Add(
-                IfStatement(
-                    IsPatternExpression(itemsExprSyntax, UnaryPattern(ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression)))),
-                    Block(ForEachStatement(
-                        ParseTypeName(itemTypeSpec.ShortName),
-                        Identifier(itemVar),
-                        itemsExprSyntax,
-                        Block(loopStatements)))));
-            return;
         }
 
         foreach (XNode node in element.Nodes())
@@ -474,7 +642,62 @@ internal static class ViewWriter
             }
             else if (node is XElement child)
             {
+                string childName = child.Name.LocalName;
+                if (childName.StartsWith($"{localName}.", StringComparison.Ordinal))
+                {
+                    string propName = childName.Substring(localName.Length + 1);
+                    if (string.Equals(propName, markup.ItemTemplateProperty, StringComparison.Ordinal))
+                    {
+                        if (itemsBlock is not null)
+                        {
+                            statements.Add(itemsBlock);
+                            itemsBlock = null;
+                        }
+
+                        continue;
+                    }
+
+                    if (string.Equals(propName, markup.LoadingTemplateProperty ?? "LoadingTemplate", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    foreach (XElement propChild in child.Elements())
+                    {
+                        EmitElement(propChild, dataContextType, scopeVar, isRoot: false, viewProperties, statements, ctx);
+                    }
+
+                    continue;
+                }
+
                 EmitElement(child, dataContextType, scopeVar, isRoot: false, viewProperties, statements, ctx);
+            }
+        }
+
+        if (itemsBlock is not null)
+        {
+            statements.Add(itemsBlock);
+        }
+        else
+        {
+            string loadingPropName = markup.LoadingTemplateProperty ?? "LoadingTemplate";
+            XElement? loadingRoot = ServerViewMetadata.FindItemTemplateRoot(element, localName, loadingPropName);
+            if (loadingRoot is not null)
+            {
+                List<StatementSyntax> loadingStatements = [];
+                EmitElement(loadingRoot, dataContextType, scopeVar, isRoot: false, viewProperties, loadingStatements, ctx);
+                string? contentBinding = element.Attribute("Content")?.Value;
+                if (contentBinding is not null && ServerViewMetadata.TryParseBinding(contentBinding, out string? contentPath))
+                {
+                    string contentExpr = ServerViewMetadata.ResolveBindingExpression(contentPath!, dataContextType, scopeVar, viewProperties, ctx);
+                    statements.Add(IfStatement(
+                        IsPatternExpression(ParseExpression(contentExpr), ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression))),
+                        Block(loadingStatements)));
+                }
+                else
+                {
+                    statements.AddRange(loadingStatements);
+                }
             }
         }
     }

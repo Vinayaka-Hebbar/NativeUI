@@ -9,7 +9,10 @@ namespace NativeUI.Controls.Web;
 /// </summary>
 [SupportedOSPlatform("browser")]
 [HtmlElement(typeof(NavigationView), "nui-navigationview")]
-[HtmlItemsSource(nameof(NavigationView.MenuItemsSource), nameof(NavigationView.ItemTemplate))]
+[HtmlItemsSource(
+    nameof(NavigationView.MenuItemsSource),
+    nameof(NavigationView.ItemTemplate),
+    LoadingTemplatePropertyName = nameof(NavigationView.LoadingTemplate))]
 public sealed class HtmlDomNavigationView : HtmlDomControl
 {
     private readonly NavigationView _navigationView;

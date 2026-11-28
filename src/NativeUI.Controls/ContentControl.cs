@@ -33,6 +33,14 @@ public class ContentControl : Control
             nameof(ContentTemplate),
             propertyChanged: static (owner, _, _) => owner.UpdatePresentedContent(owner.Content));
 
+    /// <summary>
+    /// Identifies the <see cref="LoadingTemplate"/> bindable property.
+    /// </summary>
+    public static readonly BindableProperty<object?> LoadingTemplateProperty =
+        BindableProperty.Create<ContentControl, object?>(
+            nameof(LoadingTemplate),
+            defaultValue: null);
+
     private UIElement? _presentedContent;
 
     /// <summary>
@@ -52,6 +60,15 @@ public class ContentControl : Control
     {
         get => GetValue(ContentProperty);
         set => SetValue(ContentProperty, value);
+    }
+
+    /// <summary>
+    /// Gets or sets the fallback content rendered during server prerendering when <see cref="Content"/> is <see langword="null"/>.
+    /// </summary>
+    public object? LoadingTemplate
+    {
+        get => GetValue(LoadingTemplateProperty);
+        set => SetValue(LoadingTemplateProperty, value);
     }
 
     /// <summary>

@@ -44,6 +44,14 @@ public abstract class ItemsControl : Control
             defaultValue: null,
             propertyChanged: static (owner, _, _) => owner.OnItemsCollectionChanged(owner, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset)));
 
+    /// <summary>
+    /// Identifies the <see cref="LoadingTemplate"/> bindable property.
+    /// </summary>
+    public static readonly BindableProperty<object?> LoadingTemplateProperty =
+        BindableProperty.Create<ItemsControl, object?>(
+            nameof(LoadingTemplate),
+            defaultValue: null);
+
     private readonly ItemCollection _items;
     private readonly List<UIElement> _itemElements = [];
     private readonly View _itemsHost;
@@ -81,6 +89,15 @@ public abstract class ItemsControl : Control
     {
         get => GetValue(ItemTemplateProperty);
         set => SetValue(ItemTemplateProperty, value);
+    }
+
+    /// <summary>
+    /// Gets or sets the fallback content rendered during server prerendering when <see cref="ItemsSource"/> is <see langword="null"/>.
+    /// </summary>
+    public object? LoadingTemplate
+    {
+        get => GetValue(LoadingTemplateProperty);
+        set => SetValue(LoadingTemplateProperty, value);
     }
 
     /// <summary>

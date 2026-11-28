@@ -20,7 +20,7 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        IncrementalValueProvider<(string? OutputDir, string? CssDir)> config = context.AnalyzerConfigOptionsProvider
+        IncrementalValueProvider<GeneratorConfig> config = context.AnalyzerConfigOptionsProvider
             .Select(static (provider, _) =>
             {
                 provider.GlobalOptions.TryGetValue("build_property.NativeUIViewsDirectory", out string? dir);
@@ -29,24 +29,40 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
                 string? cssDir = !string.IsNullOrWhiteSpace(projectDir) && !string.IsNullOrWhiteSpace(intermediateDir)
                     ? Path.GetFullPath(Path.Combine(projectDir, intermediateDir, "css"))
                     : null;
-                return (string.IsNullOrWhiteSpace(dir) ? null : dir, cssDir);
+                return new GeneratorConfig(
+                    string.IsNullOrWhiteSpace(dir) ? null : dir,
+                    cssDir,
+                    string.IsNullOrWhiteSpace(projectDir) ? null : projectDir);
             });
 
-        IncrementalValueProvider<ImmutableArray<AdditionalText>> xamlFiles = context.AdditionalTextsProvider
-            .Where(static file => file.Path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
+        IncrementalValueProvider<ImmutableArray<IAdditionalInput>> inputFiles = context.AdditionalTextsProvider
+            .Where(static file =>
+                file.Path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase) ||
+                file.Path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            .Combine(context.AnalyzerConfigOptionsProvider)
+            .Select(static (pair, _) =>
+            {
+                if (pair.Left.Path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+                {
+                    pair.Right.GetOptions(pair.Left).TryGetValue("build_metadata.AdditionalFiles.NativeUIResource", out string? uri);
+                    return (IAdditionalInput)new SvgInput(pair.Left, string.IsNullOrWhiteSpace(uri) ? null : uri);
+                }
+
+                return new XamlInput(pair.Left);
+            })
             .Collect();
 
-        var combined = config.Combine(xamlFiles).Combine(context.CompilationProvider);
+        var combined = config.Combine(inputFiles).Combine(context.CompilationProvider);
 
         context.RegisterSourceOutput(combined, static (spc, data) =>
         {
-            string? outputDir = data.Left.Left.OutputDir;
-            if (string.IsNullOrWhiteSpace(outputDir))
+            GeneratorConfig cfg = data.Left.Left;
+            if (string.IsNullOrWhiteSpace(cfg.OutputDir))
             {
                 return;
             }
 
-            GenerateViews(spc, outputDir!, data.Left.Left.CssDir, data.Left.Right, data.Right);
+            GenerateViews(spc, cfg.OutputDir!, cfg.CssDir, cfg.ProjectDir, data.Left.Right, data.Right);
         });
     }
 
@@ -54,7 +70,8 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
         SourceProductionContext spc,
         string outputDir,
         string? cssDir,
-        ImmutableArray<AdditionalText> files,
+        string? projectDir,
+        ImmutableArray<IAdditionalInput> files,
         Compilation compilation)
     {
         Directory.CreateDirectory(outputDir);
@@ -67,13 +84,28 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
         Dictionary<string, ModelSpec> models = new(StringComparer.Ordinal);
         Dictionary<string, EnumSpec> enums = new(StringComparer.Ordinal);
         Dictionary<string, string> generatedCssClasses = new(StringComparer.Ordinal);
+        Dictionary<string, string> svgResources = new(StringComparer.OrdinalIgnoreCase);
+        foreach (SvgInput svgInput in files.OfType<SvgInput>())
+        {
+            if (string.IsNullOrWhiteSpace(svgInput.ResourceUri))
+            {
+                continue;
+            }
+
+            string? svgText = svgInput.File.GetText()?.ToString();
+            if (!string.IsNullOrWhiteSpace(svgText))
+            {
+                svgResources[svgInput.ResourceUri!] = svgText!;
+            }
+        }
+
         bool hasServerAssembly = compilation.GetTypeByMetadataName("NativeUI.Controls.Web.Server.IPage") is not null;
 
         ServerViewEmitter.WriteBaseViewAndWriter(outputDir, hasServerAssembly);
 
-        foreach (AdditionalText file in files)
+        foreach (XamlInput xamlInput in files.OfType<XamlInput>())
         {
-            string? text = file.GetText()?.ToString();
+            string? text = xamlInput.File.GetText()?.ToString();
             if (string.IsNullOrWhiteSpace(text))
             {
                 continue;
@@ -112,7 +144,9 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
                 Markup = markup,
                 Models = models,
                 Enums = enums,
-                GeneratedCssClasses = generatedCssClasses
+                GeneratedCssClasses = generatedCssClasses,
+                SvgResources = svgResources,
+                ProjectDir = projectDir
             };
             string code = ServerViewEmitter.EmitViewClass(xClass!, routeTemplate, hasServerAssembly, root, dataTypeSymbol, buildContext);
             File.WriteAllText(Path.Combine(outputDir, xClass!.Replace('.', '_') + ".View.g.cs"), code, Encoding.UTF8);
@@ -163,4 +197,14 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
             }
         }
     }
+
+    private sealed record GeneratorConfig(string? OutputDir, string? CssDir, string? ProjectDir);
+
+    private interface IAdditionalInput
+    {
+        AdditionalText File { get; }
+    }
+
+    private sealed record XamlInput(AdditionalText File) : IAdditionalInput;
+    private sealed record SvgInput(AdditionalText File, string? ResourceUri) : IAdditionalInput;
 }
