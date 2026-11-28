@@ -134,6 +134,16 @@ internal static class HtmlAttributeMapping
 
                 break;
 
+            case NavigationViewItem navItem:
+                writer.SetAttribute("aria-current", navItem.IsSelected ? "page" : null);
+                writer.SetAttribute("data-selected", navItem.IsSelected ? string.Empty : null);
+                break;
+
+            case ListItem listItem:
+                writer.SetAttribute("aria-selected", listItem.IsSelected ? "true" : "false");
+                writer.SetAttribute("data-selected", listItem.IsSelected ? string.Empty : null);
+                break;
+
             case TabItem tabItem:
                 writer.SetAttribute("role", "tab");
                 writer.SetAttribute("aria-selected", tabItem.IsSelected ? "true" : "false");

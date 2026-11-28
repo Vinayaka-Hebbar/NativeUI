@@ -146,23 +146,34 @@ public sealed class ServerPresentationSource : PresentationSource
 
     private static void HandleClick(UIElement target)
     {
-        switch (target)
+        for (UIElement? current = target; current is not null; current = current.Parent)
         {
-            case Button button:
-                button.PerformClick();
-                break;
-            case CheckBox checkBox:
-                checkBox.PerformClick();
-                break;
-            case RadioButton radioButton:
-                radioButton.PerformClick();
-                break;
-            case Switch toggleSwitch:
-                toggleSwitch.IsChecked = !toggleSwitch.IsChecked;
-                break;
-            case Toggle toggle:
-                toggle.IsPressed = !toggle.IsPressed;
-                break;
+            switch (current)
+            {
+                case Button button:
+                    button.PerformClick();
+                    return;
+                case NavigationViewItem navItem:
+                    navItem.PerformClick();
+                    return;
+                case CheckBox checkBox:
+                    checkBox.PerformClick();
+                    return;
+                case RadioButton radioButton:
+                    radioButton.PerformClick();
+                    return;
+                case Switch toggleSwitch:
+                    toggleSwitch.IsChecked = !toggleSwitch.IsChecked;
+                    return;
+                case Toggle toggle:
+                    toggle.IsPressed = !toggle.IsPressed;
+                    return;
+                case Selector:
+                    target.RaiseEvent(
+                        UIElement.PointerPressedEvent,
+                        new PointerEventArgs(1, default, PointerButtons.Primary, InputModifiers.None, 1));
+                    return;
+            }
         }
     }
 

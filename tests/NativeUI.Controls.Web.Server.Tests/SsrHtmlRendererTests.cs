@@ -132,4 +132,15 @@ static void ServerSessionEmitsIncrementalMutations()
     string svgBatch = Encoding.UTF8.GetString(svgSource.TakePendingBatch());
     Assert.True(svgBatch.Contains("\"createSvg\"", StringComparison.Ordinal));
     Assert.True(svgBatch.Contains("\"path\"", StringComparison.Ordinal));
+
+    using TabControl tabs = new();
+    TabItem firstTab = new() { Header = "First", Content = new Text { Value = "One" } };
+    Text secondHeader = new() { Value = "Second" };
+    TabItem secondTab = new() { Header = secondHeader, Content = new Text { Value = "Two" } };
+    tabs.Items.Add(firstTab);
+    tabs.Items.Add(secondTab);
+    using ServerPresentationSource tabSource = new(tabs);
+    tabSource.TakePendingBatch();
+    tabSource.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"click\",\"nodeId\":{tabSource.GetNodeId(secondTab)}}}"));
+    Assert.Equal(1, tabs.SelectedIndex);
 }
