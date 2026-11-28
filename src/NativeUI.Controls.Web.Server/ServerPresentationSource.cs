@@ -538,6 +538,18 @@ public sealed class ServerPresentationSource : PresentationSource
         writer.WriteEndArray();
     }
 
+    private void WriteShowPortalMutation(int id, int anchorId, int arrowId, double arrowPadding)
+    {
+        Utf8JsonWriter writer = BeginMutation();
+        writer.WriteStartArray();
+        writer.WriteNumberValue((int)RenderTreeEditType.ShowPortal);
+        writer.WriteNumberValue(id);
+        writer.WriteNumberValue(anchorId);
+        writer.WriteNumberValue(arrowId);
+        writer.WriteNumberValue(arrowPadding);
+        writer.WriteEndArray();
+    }
+
     private void ScheduleFlush()
     {
         if (_disposed || _isDispatching || _flushScheduled || _mutationCount == 0)
@@ -564,6 +576,8 @@ public sealed class ServerPresentationSource : PresentationSource
         private readonly Dictionary<string, string> _nextStyles = [];
         private string? _lastText;
         private SvgNode? _lastSvg;
+        private bool _lastPortalOpen;
+        private int _lastPortalAnchorId;
         private bool _suppressValueEcho;
         private bool _disposed;
 
@@ -671,6 +685,29 @@ public sealed class ServerPresentationSource : PresentationSource
             {
                 _lastText = textContent;
                 Source.WriteTextMutation(Id, textContent);
+            }
+
+            if (Element is Portal portal)
+            {
+                int anchorId = portal.Anchor is UIElement anchor ? Source.GetNodeId(anchor) : 0;
+                if (portal.IsOpen && (!_lastPortalOpen || _lastPortalAnchorId != anchorId))
+                {
+                    (UIElement? arrow, double arrowPadding) = portal.TemplatedParent switch
+                    {
+                        Popover popover => (popover.ArrowPart, popover.ArrowPadding),
+                        Tooltip tooltip => (tooltip.ArrowPart, tooltip.ArrowPadding),
+                        _ => (null, 0.0)
+                    };
+                    int arrowId = arrow is not null ? Source.GetNodeId(arrow) : 0;
+                    Source.WriteShowPortalMutation(Id, anchorId, arrowId, arrowPadding);
+                }
+                else if (!portal.IsOpen && _lastPortalOpen)
+                {
+                    Source.WriteIdMutation(RenderTreeEditType.HidePortal, Id);
+                }
+
+                _lastPortalOpen = portal.IsOpen;
+                _lastPortalAnchorId = anchorId;
             }
         }
 

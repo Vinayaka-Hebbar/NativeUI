@@ -10,6 +10,8 @@
 
   const POINTER_DOWN = 1;
   const POINTER_UP = 2;
+  const POINTER_MOVE = 3;
+  const POINTER_LEAVE = 4;
 
   const EDIT_CREATE = 1;
   const EDIT_CREATE_SVG = 2;
@@ -24,6 +26,8 @@
   const EDIT_FOCUS = 11;
   const EDIT_BLUR = 12;
   const EDIT_SCROLL_TO = 13;
+  const EDIT_SHOW_PORTAL = 14;
+  const EDIT_HIDE_PORTAL = 15;
 
   const root = document.querySelector("native-ui");
   if (!root) return;
@@ -38,6 +42,62 @@
   let lastBatchId = 0;
   let expired = false;
   let reconnectDelay = 1000;
+
+  const positionPortalArrow = (el, anchor, arrow, arrowPadding) => {
+    if (!arrow || !anchor) return;
+    requestAnimationFrame(() => {
+      if (!el.isConnected || !el.hasAttribute("data-open")) return;
+      const pRect = el.getBoundingClientRect();
+      const aRect = anchor.getBoundingClientRect();
+      const aw = arrow.offsetWidth;
+      const ah = arrow.offsetHeight;
+      if (pRect.width <= 0 || aw <= 0) return;
+      const side = el.getAttribute("data-side") || "bottom";
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      let x = 0;
+      let y = 0;
+      if (side === "top" || side === "bottom") {
+        x = clamp(aRect.left + aRect.width / 2 - pRect.left - aw / 2, arrowPadding, Math.max(arrowPadding, pRect.width - aw - arrowPadding));
+        y = side === "top" ? pRect.height - ah / 2 : -ah / 2;
+      } else {
+        x = side === "left" ? pRect.width - aw / 2 : -aw / 2;
+        y = clamp(aRect.top + aRect.height / 2 - pRect.top - ah / 2, arrowPadding, Math.max(arrowPadding, pRect.height - ah - arrowPadding));
+      }
+      arrow.style.left = `${x}px`;
+      arrow.style.top = `${y}px`;
+      arrow.style.borderTopWidth = side === "top" || side === "right" ? "0px" : "";
+      arrow.style.borderRightWidth = side === "bottom" || side === "right" ? "0px" : "";
+      arrow.style.borderBottomWidth = side === "bottom" || side === "left" ? "0px" : "";
+      arrow.style.borderLeftWidth = side === "top" || side === "left" ? "0px" : "";
+    });
+  };
+
+  const showPortal = (el, anchor, arrow, arrowPadding) => {
+    if (!el.isConnected) {
+      requestAnimationFrame(() => {
+        if (el.isConnected && el.hasAttribute("data-open")) showPortal(el, anchor, arrow, arrowPadding);
+      });
+      return;
+    }
+
+    el.setAttribute("popover", "manual");
+    if (!el.matches(":popover-open")) {
+      el.showPopover(anchor ? { source: anchor } : undefined);
+      el._nuiAnchor = anchor;
+    } else if (el._nuiAnchor !== anchor) {
+      el.hidePopover();
+      el.showPopover(anchor ? { source: anchor } : undefined);
+      el._nuiAnchor = anchor;
+    }
+    positionPortalArrow(el, anchor, arrow, arrowPadding);
+  };
+
+  const hidePortal = (el) => {
+    if (el.matches(":popover-open")) {
+      el.hidePopover();
+    }
+    el._nuiAnchor = null;
+  };
 
   const applyEdits = (batch) => {
     for (const op of batch) {
@@ -88,6 +148,12 @@
         nodes.get(op[1])?.blur();
       } else if (kind === EDIT_SCROLL_TO) {
         nodes.get(op[1])?.scrollTo(op[2], op[3]);
+      } else if (kind === EDIT_SHOW_PORTAL) {
+        const el = nodes.get(op[1]);
+        if (el) showPortal(el, op[2] ? nodes.get(op[2]) : null, op[3] ? nodes.get(op[3]) : null, op[4] || 0);
+      } else if (kind === EDIT_HIDE_PORTAL) {
+        const el = nodes.get(op[1]);
+        if (el) hidePortal(el);
       }
     }
   };
@@ -183,8 +249,30 @@
     }
   };
 
+  let lastHoverId = 0;
+
   root.addEventListener("pointerdown", (e) => sendPointer(POINTER_DOWN, e));
   root.addEventListener("pointerup", (e) => sendPointer(POINTER_UP, e));
+  root.addEventListener("pointerover", (e) => {
+    const id = findId(e.target);
+    if (id !== lastHoverId) {
+      lastHoverId = id;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify([CLIENT_POINTER_EVENT, id, POINTER_MOVE, e.clientX, e.clientY, e.buttons | 0, getModifiers(e)]));
+      }
+    }
+  });
+  root.addEventListener("pointermove", (e) => {
+    if ((e.buttons | 0) !== 0) {
+      sendPointer(POINTER_MOVE, e);
+    }
+  });
+  root.addEventListener("pointerleave", (e) => {
+    lastHoverId = 0;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify([CLIENT_POINTER_EVENT, 0, POINTER_LEAVE, e.clientX, e.clientY, 0, getModifiers(e)]));
+    }
+  });
 
   root.addEventListener("input", (e) => {
     const id = findId(e.target);

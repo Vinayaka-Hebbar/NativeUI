@@ -17,5 +17,7 @@ internal enum RenderTreeEditType : byte
     SetText = 10,
     Focus = 11,
     Blur = 12,
-    ScrollTo = 13
+    ScrollTo = 13,
+    ShowPortal = 14,
+    HidePortal = 15
 }

@@ -177,6 +177,23 @@ internal static class HtmlAttributeMapping
                 writer.SetAttribute(StyleSheetCss.PortalAttribute, string.Empty);
                 writer.SetAttribute("data-open", portal.IsOpen ? string.Empty : null);
                 writer.SetAttribute("data-closed", !portal.IsOpen ? string.Empty : null);
+                writer.SetAttribute("data-side", portal.GetAttribute("data-side"));
+                writer.SetAttribute("data-align", portal.GetAttribute("data-align"));
+                if (portal.IsOpen && portal.AnchorPoint is null && portal.Anchor is not null)
+                {
+                    writer.SetStyleProperty("inset", "auto");
+                    writer.SetStyleProperty("position-anchor", portal.ComputedStyle.PositionAnchor ?? "auto");
+                    writer.SetStyleProperty("position-area", StyleCssDeclarations.FormatPositionArea(portal.GetPositionArea()));
+                    writer.SetStyleProperty("position-try-fallbacks", StyleCssDeclarations.FormatPositionTryFallbacks(portal.GetPositionTryFallbacks()));
+                    writer.SetStyleProperty("margin", StyleCssDeclarations.FormatThickness(portal.GetPositionMargin()));
+                }
+                else
+                {
+                    writer.SetStyleProperty("position-area", null);
+                    writer.SetStyleProperty("position-anchor", null);
+                    writer.SetStyleProperty("position-try-fallbacks", null);
+                }
+
                 break;
         }
     }
