@@ -14,7 +14,9 @@ namespace NativeUI.Controls.Web;
 /// Operations must run on the browser's UI thread.
 /// </summary>
 [SupportedOSPlatform("browser")]
-public class HtmlDomElement : IElementHandler, IHtmlWriter, IDisposable
+[HtmlAttribute(nameof(UIElement.Id), "id")]
+[HtmlAttribute(nameof(UIElement.PartName), StyleSheetCss.PartAttribute)]
+public partial class HtmlDomElement : IElementHandler, IDisposable
 {
     private static readonly Dictionary<int, HtmlDomElement> s_attachedElements = [];
 
@@ -497,10 +499,9 @@ public class HtmlDomElement : IElementHandler, IHtmlWriter, IDisposable
     /// </summary>
     protected virtual void Initialize()
     {
-        SetAttribute("id", Source.Id);
+        ApplyDeclaredMarkup();
         UpdateValidation();
         UpdateLabeledBy();
-        SetAttribute(StyleSheetCss.PartAttribute, Source.PartName);
         SetClassName(Source.Class.ToString());
         UpdateTypeTokens();
         UpdateVisibility();
@@ -574,6 +575,8 @@ public class HtmlDomElement : IElementHandler, IHtmlWriter, IDisposable
     /// </summary>
     protected virtual void OnPropertyChanged(BindablePropertyChangedEventArgs args)
     {
+        TryApplyDeclaredProperty(args);
+
         if (ReferenceEquals(args.Property, Validation.HasErrorProperty) || ReferenceEquals(args.Property, Validation.ErrorsProperty) || ReferenceEquals(args.Property, ValidityState.StateProperty))
         {
             UpdateValidation();
@@ -581,10 +584,6 @@ public class HtmlDomElement : IElementHandler, IHtmlWriter, IDisposable
         else if (ReferenceEquals(args.Property, Label.LabeledByProperty))
         {
             UpdateLabeledBy();
-        }
-        else if (ReferenceEquals(args.Property, UIElement.IdProperty))
-        {
-            SetAttribute("id", Source.Id);
         }
         else if (ReferenceEquals(args.Property, UIElement.ClassProperty))
         {

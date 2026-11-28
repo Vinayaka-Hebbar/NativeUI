@@ -22,6 +22,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NativeUI.Build\NativeUI.Build.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\NativeUI.Web.Compiler\NativeUI.Web.Compiler.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(Configuration)' == 'Release'">

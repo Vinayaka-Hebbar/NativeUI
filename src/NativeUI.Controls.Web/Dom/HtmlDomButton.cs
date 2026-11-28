@@ -8,7 +8,11 @@ namespace NativeUI.Controls.Web;
 /// Synchronizes a <see cref="Button"/> with a native HTML <c>&lt;button&gt;</c> element.
 /// </summary>
 [SupportedOSPlatform("browser")]
-public sealed class HtmlDomButton : HtmlDomView
+[HtmlElement(typeof(Button), "button")]
+[HtmlAttribute(nameof(Button.Type), "type", Formatter = typeof(ButtonTypeFormatter))]
+[HtmlAttribute(nameof(UIElement.IsEffectivelyEnabled), "disabled", When = false, Value = "disabled")]
+[HtmlAttribute(nameof(UIElement.IsEffectivelyEnabled), "aria-disabled", When = false, Value = "true")]
+public sealed partial class HtmlDomButton : HtmlDomView
 {
     private readonly Button _button;
 
@@ -22,8 +26,6 @@ public sealed class HtmlDomButton : HtmlDomView
     protected override void Initialize()
     {
         base.Initialize();
-        UpdateType();
-        UpdateEnabledState();
         UpdateText();
     }
 
@@ -31,31 +33,10 @@ public sealed class HtmlDomButton : HtmlDomView
     protected override void OnPropertyChanged(BindablePropertyChangedEventArgs args)
     {
         base.OnPropertyChanged(args);
-        if (ReferenceEquals(args.Property, Button.TypeProperty))
-        {
-            UpdateType();
-        }
-        else if (ReferenceEquals(args.Property, UIElement.IsEffectivelyEnabledProperty))
-        {
-            UpdateEnabledState();
-        }
-        else if (ReferenceEquals(args.Property, Button.TextProperty))
+        if (ReferenceEquals(args.Property, Button.TextProperty))
         {
             UpdateText();
         }
-    }
-
-    private void UpdateType() => SetAttribute("type", _button.Type switch
-    {
-        ButtonType.Submit => "submit",
-        ButtonType.Reset => "reset",
-        _ => "button"
-    });
-
-    private void UpdateEnabledState()
-    {
-        SetAttribute("disabled", _button.IsEffectivelyEnabled ? null : "disabled");
-        SetAttribute("aria-disabled", _button.IsEffectivelyEnabled ? null : "true");
     }
 
     private void UpdateText()

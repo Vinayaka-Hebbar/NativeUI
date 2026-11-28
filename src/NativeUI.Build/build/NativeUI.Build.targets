@@ -1,6 +1,4 @@
 <Project>
-  <Import Project="$(MSBuildThisFileDirectory)NativeUI.MacOS.targets" Condition="Exists('$(MSBuildThisFileDirectory)NativeUI.MacOS.targets')" />
-
   <ItemGroup>
     <AdditionalFiles Include="**\*.xaml" Exclude="bin\**;obj\**" />
     <AdditionalFiles Include="**\*.xaml.css" Exclude="bin\**;obj\**;wwwroot\**" />
@@ -35,5 +33,51 @@
     <ItemGroup>
       <AdditionalFiles Include="@(_NativeUISvgInput);@(_ReferencedNativeUISvgInput)" />
     </ItemGroup>
+  </Target>
+
+  <PropertyGroup>
+    <_NativeUIViewsDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', '$(Configuration)', 'views'))</_NativeUIViewsDir>
+    <_NativeUIViewsAssembly>$(_NativeUIViewsDir)$(AssemblyName).Views.dll</_NativeUIViewsAssembly>
+    <_NativeUIViewsEditorConfig>$(_NativeUIViewsDir)views.editorconfig</_NativeUIViewsEditorConfig>
+    <_NativeUIWebCompilerAssembly>$(MSBuildThisFileDirectory)../../NativeUI.Web.Compiler/bin/$(Configuration)/net10.0/NativeUI.Web.Compiler.dll</_NativeUIWebCompilerAssembly>
+  </PropertyGroup>
+
+  <Target Name="CompileViews"
+          DependsOnTargets="ResolveReferences"
+          Returns="$(_NativeUIViewsAssembly)">
+    <MakeDir Directories="$(_NativeUIViewsDir)" />
+    <WriteLinesToFile File="$(_NativeUIViewsEditorConfig)"
+                      Lines="is_global = true;build_property.NativeUIViewsDirectory = $(_NativeUIViewsDir)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <_NativeUIViewsAnalysisRef Include="@(ReferencePath)" />
+      <_NativeUIViewsAnalysisRef Include="$(NativeUIServerAssembly)" Condition="'$(NativeUIServerAssembly)' != ''" />
+    </ItemGroup>
+    <Csc Sources="@(Compile)"
+         References="@(_NativeUIViewsAnalysisRef)"
+         Analyzers="$(_NativeUIWebCompilerAssembly);@(Analyzer)"
+         AdditionalFiles="@(AdditionalFiles)"
+         AnalyzerConfigFiles="$(_NativeUIViewsEditorConfig)"
+         OutputAssembly="$(_NativeUIViewsDir)symbols.tmp.dll"
+         TargetType="library"
+         Nullable="enable"
+         NoConfig="true"
+         NoStandardLib="true"
+         UseSharedCompilation="true" />
+    <ItemGroup>
+      <_NativeUIViewsGeneratedSource Include="$(_NativeUIViewsDir)*.g.cs" />
+      <_NativeUIViewsFrameworkRef Include="@(ReferencePath)"
+                                  Condition="'%(ReferencePath.ReferenceSourceTarget)' != 'ProjectReference' and !$([System.String]::Copy('%(ReferencePath.Filename)').StartsWith('NativeUI.'))" />
+      <_NativeUIViewsFrameworkRef Include="$(NativeUIServerAssembly)" Condition="'$(NativeUIServerAssembly)' != ''" />
+    </ItemGroup>
+    <Csc Sources="@(_NativeUIViewsGeneratedSource)"
+         References="@(_NativeUIViewsFrameworkRef)"
+         OutputAssembly="$(_NativeUIViewsAssembly)"
+         TargetType="library"
+         Deterministic="true"
+         NoConfig="true"
+         NoStandardLib="true"
+         UseSharedCompilation="true" />
   </Target>
 </Project>

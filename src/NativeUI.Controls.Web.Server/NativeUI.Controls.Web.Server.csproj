@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.StaticWebAssets">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -10,23 +10,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="NativeUI.Controls.Web.Server.Tests" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="..\NativeUI.Controls.Web\Dom\IHtmlWriter.cs" Link="Shared\IHtmlWriter.cs" />
-    <Compile Include="..\NativeUI.Controls.Web\Dom\HtmlAttributeMapping.cs" Link="Shared\HtmlAttributeMapping.cs" />
-    <Compile Include="..\NativeUI.Controls.Web\Dom\SvgDomBuilder.Snapshot.cs" Link="Shared\SvgDomBuilder.Snapshot.cs" />
-    <Compile Include="..\NativeUI.Controls.Web\Dom\HtmlTagMapping.cs" Link="Shared\HtmlTagMapping.cs" />
-    <Compile Include="..\NativeUI.Controls.Web\Dom\StyleCssDeclarations.cs" Link="Shared\StyleCssDeclarations.cs" />
-    <Compile Include="..\NativeUI.Controls.Web\Dom\StyleSheetCss.cs" Link="Shared\StyleSheetCss.cs" />
-    <Compile Include="..\NativeUI.Controls.Web\Dom\BaseCssStyleSheet.cs" Link="Shared\BaseCssStyleSheet.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\NativeUI.Core\NativeUI.Core.csproj" />
-    <ProjectReference Include="..\NativeUI.Css\NativeUI.Css.csproj" />
-    <ProjectReference Include="..\NativeUI.Controls\NativeUI.Controls.csproj" />
-    <ProjectReference Include="..\NativeUI.Graphics\NativeUI.Graphics.csproj" />
   </ItemGroup>
 
 </Project>

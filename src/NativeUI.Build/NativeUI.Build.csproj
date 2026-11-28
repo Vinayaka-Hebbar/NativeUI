@@ -15,6 +15,7 @@
     <None Include="build\NativeUI.Build.props" Pack="true" PackagePath="build\" />
     <None Include="build\NativeUI.Build.targets" Pack="true" PackagePath="build\" />
     <None Include="build\NativeUI.MacOS.targets" Pack="true" PackagePath="build\" />
+    <None Include="build\NativeUI.Server.targets" Pack="true" PackagePath="build\" />
     <None Include="build\NativeUI.Web.targets" Pack="true" PackagePath="build\" />
   </ItemGroup>
 

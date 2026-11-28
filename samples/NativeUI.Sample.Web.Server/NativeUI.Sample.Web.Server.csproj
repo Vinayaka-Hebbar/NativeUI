@@ -2,17 +2,14 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <RootNamespace>NativeUI.Sample.Web.Server</RootNamespace>
-    <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\NativeUI.Core\NativeUI.Core.csproj" />
-    <ProjectReference Include="..\..\src\NativeUI.Css\NativeUI.Css.csproj" />
-    <ProjectReference Include="..\..\src\NativeUI.Xaml\NativeUI.Xaml.csproj" />
-    <ProjectReference Include="..\..\src\NativeUI.Controls\NativeUI.Controls.csproj" />
+    <ViewsReference Include="..\NativeUI.Sample.Shared\NativeUI.Sample.Shared.csproj" />
+    <ProjectReference Include="..\NativeUI.Sample.Web\NativeUI.Sample.Web.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\src\NativeUI.Controls.Web.Server\NativeUI.Controls.Web.Server.csproj" />
-    <ProjectReference Include="..\NativeUI.Sample.Shared\NativeUI.Sample.Shared.csproj" />
   </ItemGroup>
+
+  <Import Project="..\..\src\NativeUI.Build\build\NativeUI.Server.targets" />
 
 </Project>

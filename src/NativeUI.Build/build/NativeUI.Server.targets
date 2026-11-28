@@ -1,0 +1,24 @@
+<Project>
+  <Target Name="ResolveViewsReferences"
+          BeforeTargets="ResolveAssemblyReferences"
+          Condition="'@(ViewsReference)' != ''">
+    <ItemGroup>
+      <_NativeUIServerAsm Include="@(ReferencePath)" Condition="'%(ReferencePath.Filename)' == 'NativeUI.Controls.Web.Server'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_NativeUIServerAsmPath>@(_NativeUIServerAsm->'%(Identity)')</_NativeUIServerAsmPath>
+    </PropertyGroup>
+    <MSBuild Projects="@(ViewsReference)"
+             Targets="CompileViews"
+             Properties="Configuration=$(Configuration);NativeUIServerAssembly=$(_NativeUIServerAsmPath)">
+      <Output TaskParameter="TargetOutputs" ItemName="Reference" />
+    </MSBuild>
+    <ItemGroup>
+      <_NativeUIViewsCss Include="$([System.IO.Path]::GetDirectoryName('%(Reference.Identity)'))/nativeui.css"
+                         Condition="'%(Reference.Identity)' != '' and Exists('$([System.IO.Path]::GetDirectoryName(&quot;%(Reference.Identity)&quot;))/nativeui.css')" />
+      <ContentWithTargetPath Include="@(_NativeUIViewsCss)"
+                             TargetPath="nativeui.css"
+                             CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>
