@@ -135,6 +135,149 @@ internal sealed class HtmlDomRoot : PresentationSource
     }
 
     /// <summary>
+    /// Adopts prerendered DOM nodes under <c>native-ui</c> and applies serialized state and route values before
+    /// attaching interactive bindings.
+    /// </summary>
+    public void Hydrate(
+        UIElement root,
+        string? stateJson = null,
+        IReadOnlyDictionary<string, string>? routeValues = null)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(root);
+        Unmount();
+
+        ApplyHydrationState(root, stateJson, routeValues);
+
+        JSObject? existingRoot = DomInterop.QuerySelector("native-ui");
+        if (existingRoot is null)
+        {
+            Mount(root);
+            return;
+        }
+
+        try
+        {
+            _keyboard = InputManager.Current.PrimaryKeyboardDevice;
+            _overlayManager = new OverlayManager(root);
+            RootVisual = root;
+            _animationRoot = AnimationClock.AttachRoot(root);
+            root.InvalidateStyle();
+            DomInterop.InjectStyleSheet(StyleSheetCss.BaseStyleSheet.Id, StyleSheetCss.BaseStyleSheet.RawCss);
+            UpdateStyleSheet();
+
+            _rootElement = existingRoot;
+            DomInterop.SetAttribute(_rootElement, StyleSheetCss.ScopeAttribute, _scopeId.ToString(CultureInfo.InvariantCulture));
+            DomInterop.SetAttribute(_rootElement, "data-platform", Application.Current.Platform);
+            DomInterop.SetPointerDispatcher(_rootElement, OnPointerEvent);
+            DomInterop.SetFocusDispatcher(_rootElement, OnFocus);
+            DomInterop.SetKeyDispatcher(_rootElement, OnKeyEvent);
+            DomInterop.SetResizeDispatcher(_rootElement, OnResize);
+            AnimationClock.FrameRequested += OnFrameRequested;
+            root.VisualInvalidated += OnVisualInvalidated;
+            Application.Current.CurrentThemeChanged += OnCurrentThemeChanged;
+            UpdateThemeAttribute();
+
+            _rootDom = AdoptOrCreatePeer(root, _rootElement, 0);
+            _rootDom.Attach();
+            ScheduleClockTick();
+        }
+        catch
+        {
+            Unmount();
+            throw;
+        }
+    }
+
+    internal static void ApplyHydrationState(
+        UIElement root,
+        string? stateJson,
+        IReadOnlyDictionary<string, string>? routeValues)
+    {
+        object target = root.DataContext ?? root;
+        if (!string.IsNullOrWhiteSpace(stateJson))
+        {
+            using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(stateJson);
+            if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                foreach (System.Text.Json.JsonProperty prop in doc.RootElement.EnumerateObject())
+                {
+                    AssignJsonProperty(target, prop.Name, prop.Value);
+                }
+            }
+        }
+
+        if (routeValues is not null)
+        {
+            foreach (KeyValuePair<string, string> pair in routeValues)
+            {
+                AssignStringProperty(target, pair.Key, pair.Value);
+            }
+        }
+    }
+
+    private HtmlDomElement AdoptOrCreatePeer(UIElement element, JSObject parentElement, int childIndex)
+    {
+        string expectedTag = HtmlTagMapping.GetTag(element);
+        JSObject? existing = DomInterop.GetChildElementAt(parentElement, childIndex);
+        if (existing is not null &&
+            string.Equals(DomInterop.GetTagName(existing), expectedTag, StringComparison.OrdinalIgnoreCase))
+        {
+            return HtmlDomElement.Create(element, parentElement);
+        }
+
+        if (existing is not null)
+        {
+            DomInterop.WarnConsole($"Hydration mismatch for {element.GetType().Name}: expected <{expectedTag}>, found <{DomInterop.GetTagName(existing)}>.");
+            HtmlDomElement replacement = HtmlDomElement.Create(element, parentElement);
+            if (replacement.Element is JSObject newEl)
+            {
+                DomInterop.ReplaceChildElement(parentElement, newEl, existing);
+            }
+
+            return replacement;
+        }
+
+        HtmlDomElement created = HtmlDomElement.Create(element, parentElement);
+        if (created.Element is JSObject el)
+        {
+            DomInterop.AppendChild(parentElement, el);
+        }
+
+        return created;
+    }
+
+    private static void AssignJsonProperty(object target, string name, System.Text.Json.JsonElement value)
+    {
+        System.Reflection.PropertyInfo? prop = target.GetType().GetProperty(
+            name,
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase);
+        if (prop is null || !prop.CanWrite)
+        {
+            return;
+        }
+
+        object? converted = System.Text.Json.JsonSerializer.Deserialize(value.GetRawText(), prop.PropertyType);
+        prop.SetValue(target, converted);
+    }
+
+    private static void AssignStringProperty(object target, string name, string value)
+    {
+        System.Reflection.PropertyInfo? prop = target.GetType().GetProperty(
+            name,
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase);
+        if (prop is null || !prop.CanWrite)
+        {
+            return;
+        }
+
+        object? converted = prop.PropertyType == typeof(string)
+            ? value
+            : Convert.ChangeType(value, Nullable.GetUnderlyingType(prop.PropertyType) ?? prop.PropertyType, CultureInfo.InvariantCulture);
+        prop.SetValue(target, converted);
+    }
+
+    /// <summary>
     /// Releases DOM elements and subscriptions while leaving the shared controls available for reuse.
     /// </summary>
     public void Unmount()

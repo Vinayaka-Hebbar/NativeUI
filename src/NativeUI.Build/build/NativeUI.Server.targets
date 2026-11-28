@@ -1,9 +1,10 @@
 <Project>
   <Target Name="ResolveViewsReferences"
+          AfterTargets="ResolveProjectReferences"
           BeforeTargets="ResolveAssemblyReferences"
           Condition="'@(ViewsReference)' != ''">
     <ItemGroup>
-      <_NativeUIServerAsm Include="@(ReferencePath)" Condition="'%(ReferencePath.Filename)' == 'NativeUI.Controls.Web.Server'" />
+      <_NativeUIServerAsm Include="@(ReferencePath);@(_ResolvedProjectReferencePaths)" Condition="'%(Filename)' == 'NativeUI.Controls.Web.Server'" />
     </ItemGroup>
     <PropertyGroup>
       <_NativeUIServerAsmPath>@(_NativeUIServerAsm->'%(Identity)')</_NativeUIServerAsmPath>

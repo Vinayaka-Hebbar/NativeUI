@@ -15,6 +15,7 @@ namespace NativeUI.Controls.Web;
 /// </summary>
 [SupportedOSPlatform("browser")]
 [HtmlAttribute(nameof(UIElement.Id), "id")]
+[HtmlAttribute(nameof(UIElement.Class), "class")]
 [HtmlAttribute(nameof(UIElement.PartName), StyleSheetCss.PartAttribute)]
 public partial class HtmlDomElement : IElementHandler, IDisposable
 {

@@ -1,8 +1,11 @@
+using NativeUI.Controls;
+
 namespace NativeUI.Sample;
 
 /// <summary>
 /// Gallery shell view hosting navigation and active page display.
 /// </summary>
+[Route("/")]
 public partial class GalleryView
 {
     /// <summary>

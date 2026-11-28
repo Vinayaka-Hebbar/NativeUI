@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Builder;
@@ -18,14 +17,12 @@ public static class NativeUIViewEndpointRouteBuilderExtensions
     /// Maps <typeparamref name="TView"/> at its <c>RouteTemplate</c> using <paramref name="handler"/> to populate view state.
     /// </summary>
     public static RouteHandlerBuilder MapView<TView>(this IEndpointRouteBuilder endpoints, Delegate handler)
-        where TView : class, IPage
+        where TView : class, IRoutedPage
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         ArgumentNullException.ThrowIfNull(handler);
 
-        string template = GetRouteTemplate(typeof(TView))
-            ?? throw new InvalidOperationException($"View '{typeof(TView).FullName}' does not define a RouteTemplate constant.");
-
+        string template = TView.RouteTemplate;
         EndpointState state = GetState(endpoints);
         EnsureCssEndpoint(endpoints, state);
         state.MappedViews.Add(typeof(TView));
@@ -45,43 +42,28 @@ public static class NativeUIViewEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// Maps every routed <see cref="IPage"/> in <paramref name="viewsAssembly"/> (or loaded <c>.Views</c> assemblies)
-    /// that was not already mapped by <see cref="MapView{TView}"/>.
+    /// Maps every compile-time registered <see cref="PageRoute"/> that was not already mapped by <see cref="MapView{TView}"/>.
     /// </summary>
-    public static IEndpointRouteBuilder MapViews(this IEndpointRouteBuilder endpoints, Assembly? viewsAssembly = null)
+    public static IEndpointRouteBuilder MapViews(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
         EndpointState state = GetState(endpoints);
         EnsureCssEndpoint(endpoints, state);
 
-        IEnumerable<Assembly> assemblies = viewsAssembly is not null
-            ? [viewsAssembly]
-            : DiscoverViewsAssemblies();
-
-        foreach (Assembly assembly in assemblies)
+        foreach (PageRoute route in NativeUIPageRegistry.GetRoutes())
         {
-            foreach (Type type in assembly.GetExportedTypes())
+            if (state.MappedViews.Contains(route.ViewType))
             {
-                if (type.IsAbstract || !typeof(IPage).IsAssignableFrom(type) || state.MappedViews.Contains(type))
-                {
-                    continue;
-                }
-
-                string? template = GetRouteTemplate(type);
-                if (template is null)
-                {
-                    continue;
-                }
-
-                state.MappedViews.Add(type);
-                endpoints.MapGet(template, async (HttpContext context) =>
-                {
-                    IPage page = Activator.CreateInstance(type) as IPage
-                        ?? throw new InvalidOperationException($"Failed to create page '{type.FullName}'.");
-                    await NativeUIDocument.WriteAsync(context, page, state.DocumentOptions).ConfigureAwait(false);
-                });
+                continue;
             }
+
+            state.MappedViews.Add(route.ViewType);
+            endpoints.MapGet(route.Template, async (HttpContext context) =>
+            {
+                IPage page = route.Factory();
+                await NativeUIDocument.WriteAsync(context, page, state.DocumentOptions).ConfigureAwait(false);
+            });
         }
 
         return endpoints;
@@ -111,30 +93,6 @@ public static class NativeUIViewEndpointRouteBuilderExtensions
             context.Response.ContentType = "text/css; charset=utf-8";
             await context.Response.Body.WriteAsync(cssBytes, context.RequestAborted).ConfigureAwait(false);
         });
-    }
-
-    private static string? GetRouteTemplate(Type viewType)
-    {
-        FieldInfo? field = viewType.GetField("RouteTemplate", BindingFlags.Public | BindingFlags.Static);
-        return field?.IsLiteral == true ? field.GetRawConstantValue() as string : null;
-    }
-
-    private static IEnumerable<Assembly> DiscoverViewsAssemblies()
-    {
-        List<Assembly> result = [];
-        Assembly? entry = Assembly.GetEntryAssembly();
-        if (entry is not null)
-        {
-            foreach (AssemblyName name in entry.GetReferencedAssemblies())
-            {
-                if (name.Name is not null && name.Name.EndsWith(".Views", StringComparison.Ordinal))
-                {
-                    result.Add(Assembly.Load(name));
-                }
-            }
-        }
-
-        return result;
     }
 
     private sealed class EndpointState

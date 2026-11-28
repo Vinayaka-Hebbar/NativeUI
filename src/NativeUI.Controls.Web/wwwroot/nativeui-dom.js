@@ -308,4 +308,30 @@ export class DomInterop {
   static removeElement(element) {
     element?.remove();
   }
+
+  static getHydrationState() {
+    return document.getElementById("nativeui-state")?.textContent ?? "";
+  }
+
+  static getCurrentPath() {
+    return window.location.pathname + window.location.search;
+  }
+
+  static getChildElementAt(parent, index) {
+    return parent?.children?.[index] ?? null;
+  }
+
+  static getTagName(element) {
+    return element?.tagName ? element.tagName.toLowerCase() : "";
+  }
+
+  static replaceChildElement(parent, newChild, oldChild) {
+    if (parent && newChild && oldChild) {
+      parent.replaceChild(newChild, oldChild);
+    }
+  }
+
+  static warnConsole(message) {
+    console.warn(message);
+  }
 }

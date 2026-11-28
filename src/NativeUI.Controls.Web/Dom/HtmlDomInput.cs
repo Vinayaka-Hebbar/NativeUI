@@ -8,6 +8,9 @@ namespace NativeUI.Controls.Web;
 /// Synchronizes an <see cref="Input"/> with a native HTML <c>&lt;input type="text"&gt;</c> element.
 /// </summary>
 [SupportedOSPlatform("browser")]
+[HtmlElement(typeof(Input), "input", IsVoid = true)]
+[HtmlAttribute(nameof(Input.Value), "value")]
+[HtmlAttribute(nameof(Input.Placeholder), "placeholder")]
 public sealed class HtmlDomInput : HtmlDomElement
 {
     private readonly Input _input;

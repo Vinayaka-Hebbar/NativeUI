@@ -1,0 +1,23 @@
+<View xmlns="urn:nativeui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="clr-namespace:NativeUI.Sample"
+      x:Class="NativeUI.Sample.DashboardView"
+      x:DataType="NativeUI.Sample.DashboardViewModel"
+      Class="dashboard-page">
+    <StackPanel Spacing="16">
+        <Text Class="dashboard-title" Value="{Binding Heading}" />
+        <List ItemsSource="{Binding Points}">
+            <List.ItemTemplate>
+                <DataTemplate DataType="local:SalesPoint">
+                    <StackPanel Orientation="Horizontal" Spacing="12" Class="dashboard-row">
+                        <Text Class="dashboard-month" Value="{Binding Month}" />
+                        <Text Class="dashboard-total" Value="{Binding Total}" />
+                    </StackPanel>
+                </DataTemplate>
+            </List.ItemTemplate>
+        </List>
+        <Button x:Name="SummaryButton" Class="dashboard-btn" Text="Hover for summary" />
+        <Tooltip Target="{x:Reference SummaryButton}" Content="Prerendered on the server, hydrated in WebAssembly." />
+        <local:CubeView Speed="1.5" Width="320" Height="220" />
+    </StackPanel>
+</View>

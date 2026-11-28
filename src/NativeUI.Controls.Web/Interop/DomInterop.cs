@@ -387,4 +387,22 @@ public static partial class DomInterop
     /// </summary>
     [JSImport("cancelAnimationFrame", "nativeui-root")]
     public static partial void CancelAnimationFrame(int requestId);
+
+    [JSImport("getHydrationState", "nativeui-dom")]
+    internal static partial string GetHydrationState();
+
+    [JSImport("getCurrentPath", "nativeui-dom")]
+    internal static partial string GetCurrentPath();
+
+    [JSImport("getChildElementAt", "nativeui-dom")]
+    internal static partial JSObject? GetChildElementAt(JSObject parent, int index);
+
+    [JSImport("getTagName", "nativeui-dom")]
+    internal static partial string GetTagName(JSObject element);
+
+    [JSImport("replaceChildElement", "nativeui-dom")]
+    internal static partial void ReplaceChildElement(JSObject parent, JSObject newChild, JSObject oldChild);
+
+    [JSImport("warnConsole", "nativeui-dom")]
+    internal static partial void WarnConsole(string message);
 }

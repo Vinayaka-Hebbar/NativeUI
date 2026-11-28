@@ -11,6 +11,8 @@ namespace NativeUI.Controls.Web;
 /// <see cref="List"/> writes <see cref="List.ItemSpacing"/> as an inline <c>gap</c> while it is positive.
 /// </summary>
 [SupportedOSPlatform("browser")]
+[HtmlElement(typeof(ItemsControl), "nui-itemscontrol")]
+[HtmlItemsSource(nameof(ItemsControl.ItemsSource), nameof(ItemsControl.ItemTemplate))]
 public sealed class HtmlDomSelector : HtmlDomControl
 {
     private readonly Selector _selector;

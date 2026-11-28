@@ -1,0 +1,22 @@
+.dashboard-page {
+  padding: 24px;
+}
+
+.dashboard-title {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.dashboard-row {
+  padding: 6px 0;
+}
+
+.dashboard-month {
+  font-weight: 600;
+  width: 60px;
+}
+
+.dashboard-btn {
+  padding: 8px 14px;
+  border-radius: 6px;
+}

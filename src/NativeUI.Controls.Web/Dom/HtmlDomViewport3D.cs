@@ -8,6 +8,7 @@ namespace NativeUI.Controls.Web;
 /// Synchronizes a <see cref="Viewport3D"/> with an HTML <c>&lt;canvas&gt;</c> element backed by WebGPU.
 /// </summary>
 [SupportedOSPlatform("browser")]
+[HtmlElement(typeof(Viewport3D), "canvas")]
 public sealed class HtmlDomViewport3D : HtmlDomElement
 {
     private readonly Viewport3D _viewport3D;

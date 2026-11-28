@@ -8,6 +8,8 @@ namespace NativeUI.Controls.Web;
 /// Synchronizes read-only text, selection settings, and accessibility attributes with a span element.
 /// </summary>
 [SupportedOSPlatform("browser")]
+[HtmlElement(typeof(Text), "nui-text", Role = "text")]
+[HtmlContent(nameof(Text.Value))]
 public sealed class HtmlDomText : HtmlDomElement
 {
     private readonly Text _text;

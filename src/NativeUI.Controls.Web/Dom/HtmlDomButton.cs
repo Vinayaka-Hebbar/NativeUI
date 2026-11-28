@@ -9,6 +9,7 @@ namespace NativeUI.Controls.Web;
 /// </summary>
 [SupportedOSPlatform("browser")]
 [HtmlElement(typeof(Button), "button")]
+[HtmlContent(nameof(Button.Text))]
 [HtmlAttribute(nameof(Button.Type), "type", Formatter = typeof(ButtonTypeFormatter))]
 [HtmlAttribute(nameof(UIElement.IsEffectivelyEnabled), "disabled", When = false, Value = "disabled")]
 [HtmlAttribute(nameof(UIElement.IsEffectivelyEnabled), "aria-disabled", When = false, Value = "true")]

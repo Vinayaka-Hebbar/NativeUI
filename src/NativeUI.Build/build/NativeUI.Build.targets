@@ -50,8 +50,12 @@
                       Lines="is_global = true;build_property.NativeUIViewsDirectory = $(_NativeUIViewsDir)"
                       Overwrite="true"
                       WriteOnlyWhenDifferent="true" />
+    <PropertyGroup>
+      <_NativeUIWebAsm Condition="'$(_NativeUIWebAsm)' == '' and Exists('$(MSBuildThisFileDirectory)..\..\NativeUI.Controls.Web\bin\$(Configuration)\net10.0\NativeUI.Controls.Web.dll')">$(MSBuildThisFileDirectory)..\..\NativeUI.Controls.Web\bin\$(Configuration)\net10.0\NativeUI.Controls.Web.dll</_NativeUIWebAsm>
+    </PropertyGroup>
     <ItemGroup>
       <_NativeUIViewsAnalysisRef Include="@(ReferencePath)" />
+      <_NativeUIViewsAnalysisRef Include="$(_NativeUIWebAsm)" Condition="'$(_NativeUIWebAsm)' != ''" />
       <_NativeUIViewsAnalysisRef Include="$(NativeUIServerAssembly)" Condition="'$(NativeUIServerAssembly)' != ''" />
     </ItemGroup>
     <Csc Sources="@(Compile)"

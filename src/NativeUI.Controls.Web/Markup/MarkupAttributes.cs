@@ -27,6 +27,39 @@ internal sealed class HtmlElementAttribute : Attribute
     public string TagName { get; }
 
     public string? Role { get; set; }
+
+    public bool IsVoid { get; set; }
+}
+
+/// <summary>
+/// Declares the property on a control that supplies its HTML text content.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
+internal sealed class HtmlContentAttribute : Attribute
+{
+    public HtmlContentAttribute(string propertyName)
+    {
+        PropertyName = propertyName;
+    }
+
+    public string PropertyName { get; }
+}
+
+/// <summary>
+/// Declares the items source and item template properties on a templated items control.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
+internal sealed class HtmlItemsSourceAttribute : Attribute
+{
+    public HtmlItemsSourceAttribute(string itemsPropertyName, string templatePropertyName)
+    {
+        ItemsPropertyName = itemsPropertyName;
+        TemplatePropertyName = templatePropertyName;
+    }
+
+    public string ItemsPropertyName { get; }
+
+    public string TemplatePropertyName { get; }
 }
 
 /// <summary>

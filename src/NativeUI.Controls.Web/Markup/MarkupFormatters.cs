@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.Versioning;
 using NativeUI.Layout;
+using NativeUI.Media;
 
 namespace NativeUI.Controls.Web;
 
@@ -57,4 +58,12 @@ internal static class CheckedAriaFormatter
         false => "false",
         null => "mixed"
     };
+}
+
+internal static class ThicknessFormatter
+{
+    public static string Format(Thickness value)
+    {
+        return $"{value.Top.ToString("R", CultureInfo.InvariantCulture)}px {value.Right.ToString("R", CultureInfo.InvariantCulture)}px {value.Bottom.ToString("R", CultureInfo.InvariantCulture)}px {value.Left.ToString("R", CultureInfo.InvariantCulture)}px";
+    }
 }
