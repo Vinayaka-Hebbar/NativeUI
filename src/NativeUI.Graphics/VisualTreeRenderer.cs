@@ -101,10 +101,13 @@ public sealed class VisualTreeRenderer : IDisposable
         PortalBoxes = portalBoxes;
         _currentRoot = root;
 
-        NotifySizeChanged(rootBox);
-        foreach (LayoutBox portalBox in portalBoxes)
+        if (PresentationSource.FromVisual(root) is null)
         {
-            NotifySizeChanged(portalBox);
+            NotifySizeChanged(rootBox);
+            foreach (LayoutBox portalBox in portalBoxes)
+            {
+                NotifySizeChanged(portalBox);
+            }
         }
 
         return new RenderPass(rootBox, logicalViewport, Stopwatch.GetElapsedTime(layoutStart), _overlayTextMeasurer)

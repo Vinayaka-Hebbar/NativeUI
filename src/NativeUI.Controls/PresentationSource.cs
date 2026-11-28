@@ -83,6 +83,30 @@ public abstract class PresentationSource : IDisposable
         element.NodeId = 0;
     }
 
+    /// <summary>
+    /// Runs one frame in fixed phases: layout, prepaint, render, and accessibility.
+    /// </summary>
+    protected virtual void UpdateFrame()
+    {
+        LayoutManager.ExecuteLayoutPass();
+        Render();
+        UpdateAccessibility();
+    }
+
+    /// <summary>
+    /// Draws the current frame.
+    /// </summary>
+    protected virtual void Render()
+    {
+    }
+
+    /// <summary>
+    /// Synchronizes accessibility state after rendering.
+    /// </summary>
+    protected virtual void UpdateAccessibility()
+    {
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {

@@ -168,6 +168,8 @@ public class View : UIElement, IView, IScrollContainer
         set => SetValue(ClipToBoundsProperty, value);
     }
 
+    bool ILayoutNode.ClipsToBounds => ClipToBounds;
+
     /// <summary>
     /// Gets or sets the scoped <see cref="Styling.StyleSheet"/> that styles this view and its descendants.
     /// Changes to the <see cref="StyleSheet"/> reference trigger style recomputation; changes to its rules

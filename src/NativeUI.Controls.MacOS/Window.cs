@@ -1847,7 +1847,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     /// <summary>
     /// Renders and presents a frame immediately, then reevaluates the pointer against its layout.
     /// </summary>
-    private void UpdateFrame()
+    protected override void UpdateFrame()
     {
         if (RootVisual is null)
         {

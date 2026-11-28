@@ -96,6 +96,11 @@ internal sealed class LayoutState
     public Rect Bounds { get; set; }
 
     /// <summary>
+    /// Gets or sets the union of <see cref="Bounds"/> and descendant bounds in the parent coordinate space.
+    /// </summary>
+    public Rect DescendantBounds { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether this node is a relayout boundary.
     /// </summary>
     public bool IsRelayoutBoundary { get; set; }

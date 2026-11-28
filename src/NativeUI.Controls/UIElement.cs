@@ -366,7 +366,10 @@ public abstract class UIElement : BindableObject, ILayoutNode, IUIElement
     /// <summary>
     /// Gets the rendered bounds of this element in logical coordinates.
     /// </summary>
-    public Rect Bounds => GetValue(BoundsProperty);
+    /// <summary>
+    /// Gets the last published bounding box of this element.
+    /// </summary>
+    public Rect Bounds => _renderedBounds;
 
     /// <summary>
     /// Gets the rendered size of this element.
@@ -437,16 +440,12 @@ public abstract class UIElement : BindableObject, ILayoutNode, IUIElement
 
     internal Rect ComputeBounds()
     {
-        if (_nativeHandle is not null)
-        {
-            Rect? bounds = _nativeHandle.GetBounds();
-            if (bounds.HasValue)
-            {
-                return bounds.Value;
-            }
-        }
-
         return _renderedBounds;
+    }
+
+    void ILayoutNode.OnArranged(Rect bounds)
+    {
+        UpdateRenderedBounds(bounds);
     }
 
     /// <summary>
@@ -1414,6 +1413,8 @@ public abstract class UIElement : BindableObject, ILayoutNode, IUIElement
     internal bool IsArrangeValid => _layoutState?.IsArrangeValid ?? false;
 
     internal bool IsRelayoutBoundary => _layoutState?.IsRelayoutBoundary ?? false;
+
+    internal Rect DescendantBounds => _layoutState?.DescendantBounds ?? default;
 
     /// <summary>
     /// Invalidates the measurement of this element and ancestors up to the nearest relayout boundary, then requests a frame.

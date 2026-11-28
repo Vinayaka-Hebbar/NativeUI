@@ -1,4 +1,5 @@
 using NativeUI.Controls.MacOS;
+using NativeUI.Layout;
 using NativeUI.Tests;
 using SkiaSharp;
 
@@ -73,5 +74,59 @@ internal static class LayoutManagerTests
         Assert.True(child.IsMeasureValid);
         Assert.True(child.IsArrangeValid);
         Assert.False(detached.IsMeasureValid);
+    }
+
+    public static void VerifyPrepaintPublishesBoundsAndDescendantBounds()
+    {
+        using StackPanel root = new();
+        View container = new() { Width = 100, Height = 50 };
+        View overflowingChild = new() { Width = 220, Height = 120 };
+        container.Children.Add(overflowingChild);
+
+        View clippedContainer = new() { Width = 100, Height = 50, ClipToBounds = true };
+        View clippedChild = new() { Width = 220, Height = 120 };
+        clippedContainer.Children.Add(clippedChild);
+
+        root.Children.Add(container);
+        root.Children.Add(clippedContainer);
+
+        using Window window = new() { Width = 400, Height = 300, Content = root };
+        using SKImage? frame = window.RenderFrame();
+
+        Assert.Equal(100, container.Bounds.Width);
+        Assert.Equal(50, container.Bounds.Height);
+        Assert.Equal(220, container.DescendantBounds.Width);
+        Assert.Equal(120, container.DescendantBounds.Height);
+
+        Assert.Equal(100, clippedContainer.Bounds.Width);
+        Assert.Equal(50, clippedContainer.Bounds.Height);
+        Assert.Equal(100, clippedContainer.DescendantBounds.Width);
+        Assert.Equal(50, clippedContainer.DescendantBounds.Height);
+    }
+
+    public static void VerifyFramePhasesOrder()
+    {
+        List<string> phases = [];
+        using TestSource source = new(phases);
+        source.RunFrame();
+        Assert.Equal("render,accessibility", string.Join(',', phases));
+    }
+
+    private sealed class TestSource(List<string> phases) : PresentationSource
+    {
+        public void RunFrame()
+        {
+            UpdateFrame();
+        }
+
+        protected override void Render()
+        {
+            phases.Add("render");
+        }
+
+        protected override void UpdateAccessibility()
+        {
+            phases.Add("accessibility");
+        }
     }
 }

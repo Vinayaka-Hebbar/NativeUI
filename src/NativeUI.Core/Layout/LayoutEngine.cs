@@ -26,6 +26,16 @@ public interface ILayoutNode
     /// Gets or sets the retained desktop layout results of the element. Only <see cref="LayoutEngine"/> allocates it.
     /// </summary>
     internal LayoutState? LayoutState { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether descendants are clipped to this node's bounds.
+    /// </summary>
+    internal bool ClipsToBounds => false;
+
+    /// <summary>
+    /// Notifies the node after arrangement completes with its resolved bounds.
+    /// </summary>
+    internal void OnArranged(Rect bounds) { }
 }
 
 /// <summary>
@@ -270,6 +280,8 @@ public sealed partial class LayoutEngine
         _anchorLayout?.Record(node, new Rect(origin.X, origin.Y, state.RenderSize.Width, state.RenderSize.Height));
         if (!LaysOutChildren(node))
         {
+            state.DescendantBounds = state.Bounds;
+            node.OnArranged(state.Bounds);
             return;
         }
 
@@ -323,6 +335,31 @@ public sealed partial class LayoutEngine
                 }
             }
         }
+
+        if (style.ClipsOverflow || node.ClipsToBounds)
+        {
+            state.DescendantBounds = state.Bounds;
+            node.OnArranged(state.Bounds);
+            return;
+        }
+
+        Rect descendantBounds = state.Bounds;
+        for (int i = 0; i < children.Count; i++)
+        {
+            ILayoutNode child = children[i];
+            if (child.IsVisible && child.LayoutState is LayoutState childState)
+            {
+                Rect childBounds = childState.DescendantBounds;
+                descendantBounds = descendantBounds.Union(new Rect(
+                    childBounds.X + state.Bounds.X,
+                    childBounds.Y + state.Bounds.Y,
+                    childBounds.Width,
+                    childBounds.Height));
+            }
+        }
+
+        state.DescendantBounds = descendantBounds;
+        node.OnArranged(state.Bounds);
     }
 
     private void ArrangeChild(ILayoutNode child, Point parentOrigin, Rect containingBlock, Size viewport)
