@@ -38,9 +38,21 @@ public class CssStyleSheet : StyleSheet
     public ImmutableArray<CssKeyframes> Keyframes { get; }
 
     /// <summary>
+    /// Gets the scope of the view this stylesheet belongs to, or <see langword="null"/> for a stylesheet that is not paired
+    /// with a view. The rules of <see cref="RawCss"/> match only the element carrying this scope and its descendants, and
+    /// the scope is unique to one view type in one assembly.
+    /// </summary>
+    public string? Scope { get; }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="CssStyleSheet"/> class with a copy of <paramref name="rules"/>.
     /// </summary>
-    public CssStyleSheet(string id, string rawCss, IReadOnlyList<CssRule> rules, ImmutableArray<CssKeyframes> keyframes = default)
+    public CssStyleSheet(
+        string id,
+        string rawCss,
+        IReadOnlyList<CssRule> rules,
+        ImmutableArray<CssKeyframes> keyframes = default,
+        string? scope = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentNullException.ThrowIfNull(rawCss);
@@ -50,6 +62,7 @@ public class CssStyleSheet : StyleSheet
         RawCss = rawCss;
         CssRules = [.. rules];
         Keyframes = keyframes.IsDefault ? [] : keyframes;
+        Scope = scope;
     }
 
     /// <inheritdoc />

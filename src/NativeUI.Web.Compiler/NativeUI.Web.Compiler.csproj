@@ -17,4 +17,8 @@
     </Reference>
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../NativeUI.Css.Compiler/Emission/ViewScope.cs" Link="Emission/ViewScope.cs" />
+  </ItemGroup>
+
 </Project>

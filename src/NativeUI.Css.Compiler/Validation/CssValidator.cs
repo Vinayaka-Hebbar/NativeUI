@@ -1,4 +1,3 @@
-using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -46,7 +45,6 @@ public sealed record ValidatedCssStylesheet(
     string Id,
     string FilePath,
     string RawCss,
-    string BrowserCss,
     IReadOnlyList<ValidatedCssRule> Rules,
     IReadOnlySet<string> DefinedClasses,
     IReadOnlyList<Diagnostic> Diagnostics,
@@ -112,18 +110,15 @@ public sealed class CssValidator : CssSyntaxVisitor
     };
 
     private readonly string _filePath;
-    private readonly string _rawCss;
     private readonly List<Diagnostic> _diagnostics = [];
     private readonly List<ValidatedCssRule> _rules = [];
     private readonly List<ValidatedCssKeyframes> _keyframes = [];
     private readonly HashSet<string> _definedClasses = new(StringComparer.Ordinal);
-    private readonly List<BrowserCssEdit> _browserCssEdits = [];
     private CssParsedColorScheme _currentColorScheme = CssParsedColorScheme.Any;
 
-    private CssValidator(string filePath, string rawCss)
+    private CssValidator(string filePath)
     {
         _filePath = filePath;
-        _rawCss = rawCss;
     }
 
     /// <summary>
@@ -133,7 +128,7 @@ public sealed class CssValidator : CssSyntaxVisitor
     {
         ArgumentNullException.ThrowIfNull(stylesheet);
 
-        CssValidator validator = new(stylesheet.FilePath, stylesheet.RawCss);
+        CssValidator validator = new(stylesheet.FilePath);
         stylesheet.Accept(validator);
 
         string id = stylesheetId ?? DeriveStylesheetId(stylesheet.FilePath);
@@ -141,7 +136,6 @@ public sealed class CssValidator : CssSyntaxVisitor
             id,
             stylesheet.FilePath,
             stylesheet.RawCss,
-            ApplyBrowserCssEdits(stylesheet.RawCss, validator._browserCssEdits),
             validator._rules,
             validator._definedClasses,
             validator._diagnostics,
@@ -191,11 +185,6 @@ public sealed class CssValidator : CssSyntaxVisitor
                 CssDiagnostics.CreateLocation(_filePath, node.QuerySpan),
                 $"Unsupported @media query '({node.FeatureName}: {node.FeatureValue})'."));
             return;
-        }
-
-        if (node.ColorScheme != CssParsedColorScheme.Any)
-        {
-            RemoveMediaBlockDelimiters(node);
         }
 
         CssParsedColorScheme previous = _currentColorScheme;
@@ -270,7 +259,6 @@ public sealed class CssValidator : CssSyntaxVisitor
                 _definedClasses.UnionWith(ancestor.Classes);
             }
 
-            AddBrowserSelectorEdits(selector);
             _rules.Add(new ValidatedCssRule(
                 selector.RawText,
                 selector.ElementType,
@@ -297,171 +285,6 @@ public sealed class CssValidator : CssSyntaxVisitor
                 CssDiagnostics.CreateLocation(_filePath, node.Span),
                 node.RawText));
         }
-    }
-
-    /// <summary>
-    /// Applies edits in source order, leaving all other source text unchanged. An insertion precedes a replacement at the same position.
-    /// </summary>
-    private static string ApplyBrowserCssEdits(string rawCss, IReadOnlyList<BrowserCssEdit> edits)
-    {
-        StringBuilder browserCss = new(rawCss.Length);
-        int position = 0;
-        foreach (BrowserCssEdit edit in edits.OrderBy(static e => e.Start).ThenBy(static e => e.Length))
-        {
-            browserCss.Append(rawCss, position, edit.Start - position).Append(edit.Replacement);
-            position = edit.Start + edit.Length;
-        }
-
-        return browserCss.Append(rawCss, position, rawCss.Length - position).ToString();
-    }
-
-    /// <summary>
-    /// Removes a color-scheme block's <c>@media</c> wrapper from browser CSS. A media query reports only the operating
-    /// system preference; <see cref="AddBrowserSelectorEdits"/> gates the block's rules on the root's effective theme instead.
-    /// </summary>
-    private void RemoveMediaBlockDelimiters(CssMediaRuleNode node)
-    {
-        int start = node.Span.StartPos;
-        if (node.Rules.Count == 0)
-        {
-            _browserCssEdits.Add(new BrowserCssEdit(start, node.Span.Length, string.Empty));
-            return;
-        }
-
-        _browserCssEdits.Add(new BrowserCssEdit(start, node.Rules[0].Span.StartPos - start, string.Empty));
-        _browserCssEdits.Add(new BrowserCssEdit(start + node.Span.Length - 1, 1, string.Empty));
-    }
-
-    /// <summary>
-    /// Maps a selector to browser CSS: NativeUI type names become the HTML elements created on Web, pseudo-classes that
-    /// browsers apply only to native form controls become the ARIA attributes that Web sets, <c>::part()</c> becomes a
-    /// descendant carrying <c>data-nui-part</c>, and rules in a color-scheme block match only under a <c>native-ui</c> root
-    /// with that theme. <c>:where</c> preserves specificity.
-    /// </summary>
-    private void AddBrowserSelectorEdits(CssSelectorNode selector)
-    {
-        if (_currentColorScheme != CssParsedColorScheme.Any)
-        {
-            string themedRoot = _currentColorScheme == CssParsedColorScheme.Dark
-                ? "native-ui[data-theme=\"dark\"]"
-                : "native-ui[data-theme=\"light\"]";
-            _browserCssEdits.Add(selector.IsRoot
-                ? new BrowserCssEdit(selector.Span.StartPos, selector.Span.Length, themedRoot)
-                : new BrowserCssEdit(selector.Span.StartPos, 0, $":where({themedRoot}) "));
-        }
-
-        foreach (CssSourceSpan span in selector.TypeSelectorSpans)
-        {
-            string? htmlTag = GetHtmlTag(_rawCss.Substring(span.StartPos, span.Length));
-            if (htmlTag is not null)
-            {
-                _browserCssEdits.Add(new BrowserCssEdit(span.StartPos, span.Length, htmlTag));
-            }
-        }
-
-        if (selector.PseudoClasses is not null)
-        {
-            foreach (CssPseudoClassNode pseudoClass in selector.PseudoClasses)
-            {
-                string? browserSelector = GetBrowserPseudoClass(pseudoClass.State);
-                if (browserSelector is not null)
-                {
-                    _browserCssEdits.Add(new BrowserCssEdit(pseudoClass.Span.StartPos, pseudoClass.Span.Length, browserSelector));
-                }
-            }
-        }
-
-        if (selector.Part is CssPartSelectorNode part)
-        {
-            _browserCssEdits.Add(new BrowserCssEdit(part.Span.StartPos, part.Span.Length, GetBrowserPart(part.Name)));
-        }
-    }
-
-    private static string? GetHtmlTag(string typeName)
-    {
-        return typeName.ToLowerInvariant() switch
-        {
-            "label" => "label",
-            "form" => "form",
-            "fieldset" => "fieldset",
-            "legend" => "legend",
-            "text" or "run" or "span" => "span",
-            "hyperlink" => "a",
-            "linebreak" => "br",
-            "view" or "radiogroup" => "div",
-            "button" => "button",
-            "input" => "input",
-            "splitview" => "nui-splitview",
-            "navigationview" => "nav",
-            "navigationviewitem" => "nui-navitem",
-            "navigationviewitemheader" => "nui-navitem-header",
-            "navigationviewitemseparator" => "hr",
-            "switch" => "nui-switch",
-            "tabcontrol" => "nui-tabcontrol",
-            "tabitem" => "nui-tabitem",
-            "radiogroupitem" => "nui-radiogroupitem",
-            "radiobutton" => ":is(nui-radiobutton, nui-radiogroupitem)",
-            "checkbox" => "nui-checkbox",
-            "toggle" => "nui-toggle",
-            "togglegroup" => "nui-togglegroup",
-            "list" => "nui-list",
-            "virtualizedlist" => "nui-virtualizedlist",
-            "listitem" => "nui-listitem",
-            "table" => "nui-table",
-            "virtualizedtable" => "nui-virtualizedtable",
-            "tablerow" => "nui-tablerow",
-            "tablecell" => "nui-tablecell",
-            "separator" => ":is(nui-separator, nui-menuseparator)",
-            "menuseparator" => "nui-menuseparator",
-            "menugroup" => "nui-menugroup",
-            "badge" => "nui-badge",
-            "avatar" => "nui-avatar",
-            "breadcrumb" => "nui-breadcrumb",
-            "breadcrumbitem" => "nui-breadcrumbitem",
-            "buttongroup" => "nui-buttongroup",
-            "dropdownmenu" => ":is(nui-dropdownmenu, nui-contextmenu)",
-            "contextmenu" => "nui-contextmenu",
-            "menuitem" => "nui-menuitem",
-            "select" => "nui-select",
-            "popover" => "nui-popover",
-            "sheet" => "nui-sheet",
-            "tooltip" => "nui-tooltip",
-            _ => null
-        };
-    }
-
-    /// <summary>
-    /// Returns the browser selector for a pseudo-class whose state Web exposes through ARIA or data attributes, or null when
-    /// browsers match the pseudo-class natively. <c>:disabled</c> also matches elements that are not form controls.
-    /// </summary>
-    private static string? GetBrowserPseudoClass(string state)
-    {
-        return state switch
-        {
-            "Valid" => "[data-valid]",
-            "UserInvalid" => "[data-user-invalid]",
-            "Invalid" => "[aria-invalid=\"true\"]",
-            "Disabled" => ":is(:disabled, [aria-disabled=\"true\"])",
-            "Checked" => "[aria-checked=\"true\"]",
-            "Unchecked" => "[aria-checked=\"false\"]",
-            "Indeterminate" => "[aria-checked=\"mixed\"]",
-            "On" => "[aria-pressed=\"true\"]",
-            "Off" => "[aria-pressed=\"false\"]",
-            "Selected" => ":is([aria-selected=\"true\"], [aria-current=\"page\"], [data-selected])",
-            "PopoverOpen" => "[data-open]",
-            "Open" => "[data-open]",
-            _ => null
-        };
-    }
-
-    /// <summary>
-    /// Returns the browser selector for <c>::part(name)</c>: a descendant of the subject whose <c>data-nui-part</c> is
-    /// <paramref name="name"/>. <c>:is(*, div)</c> matches any element and has the specificity of one type selector, which
-    /// equals the specificity of <c>::part()</c>.
-    /// </summary>
-    private static string GetBrowserPart(string name)
-    {
-        return $" :is(*, div):where([data-nui-part=\"{name}\"])";
     }
 
     private void ValidateSelectionDeclarations(IReadOnlyList<CssDeclarationNode> declarations)
@@ -513,6 +336,4 @@ public sealed class CssValidator : CssSyntaxVisitor
         validated = new ValidatedCssDeclaration(propName, valueExpr, colorLiteral);
         return true;
     }
-
-    private readonly record struct BrowserCssEdit(int Start, int Length, string Replacement);
 }

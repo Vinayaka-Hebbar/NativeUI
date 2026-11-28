@@ -53,7 +53,7 @@
           Returns="$(_NativeUIViewsAssembly)">
     <MakeDir Directories="$(_NativeUIViewsDir)" />
     <WriteLinesToFile File="$(_NativeUIViewsEditorConfig)"
-                      Lines="is_global = true;build_property.NativeUIViewsDirectory = $(_NativeUIViewsDir);build_property.MSBuildProjectDirectory = $(MSBuildProjectDirectory);build_property.IntermediateOutputPath = $(IntermediateOutputPath)"
+                      Lines="is_global = true;build_property.NativeUIViewsDirectory = $(_NativeUIViewsDir);build_property.MSBuildProjectDirectory = $(MSBuildProjectDirectory);build_property.IntermediateOutputPath = $(IntermediateOutputPath);build_property.AssemblyName = $(AssemblyName)"
                       Overwrite="true"
                       WriteOnlyWhenDifferent="true" />
     <PropertyGroup>

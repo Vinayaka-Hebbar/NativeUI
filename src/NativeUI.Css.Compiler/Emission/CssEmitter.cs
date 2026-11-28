@@ -14,18 +14,22 @@ public static class CssEmitter
 {
     /// <summary>
     /// Builds a Roslyn <see cref="CompilationUnitSyntax"/> for the given <paramref name="stylesheet"/>
-    /// in <paramref name="targetNamespace"/> and formats it as C# source text.
+    /// in <paramref name="targetNamespace"/> and formats it as C# source text. <paramref name="browserCss"/> is the
+    /// stylesheet text installed on Web, and <paramref name="viewScope"/> is the scope of the view it belongs to, or null.
     /// </summary>
     public static string Emit(
         ValidatedCssStylesheet stylesheet,
+        string browserCss,
         string targetNamespace,
         Accessibility accessibility = Accessibility.Public,
-        string? generatedCssPath = null)
+        string? generatedCssPath = null,
+        string? viewScope = null)
     {
         ArgumentNullException.ThrowIfNull(stylesheet);
+        ArgumentNullException.ThrowIfNull(browserCss);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetNamespace);
 
-        CompilationUnitSyntax unit = BuildCompilationUnit(stylesheet, targetNamespace, accessibility, generatedCssPath);
+        CompilationUnitSyntax unit = BuildCompilationUnit(stylesheet, browserCss, targetNamespace, accessibility, generatedCssPath, viewScope);
         return unit.NormalizeWhitespace().ToFullString();
     }
 
@@ -34,11 +38,14 @@ public static class CssEmitter
     /// </summary>
     public static CompilationUnitSyntax BuildCompilationUnit(
         ValidatedCssStylesheet stylesheet,
+        string browserCss,
         string targetNamespace,
         Accessibility accessibility = Accessibility.Public,
-        string? generatedCssPath = null)
+        string? generatedCssPath = null,
+        string? viewScope = null)
     {
         ArgumentNullException.ThrowIfNull(stylesheet);
+        ArgumentNullException.ThrowIfNull(browserCss);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetNamespace);
 
         string safeClassName = SanitizeIdentifier(stylesheet.Id) + "StyleSheet";
@@ -67,7 +74,7 @@ public static class CssEmitter
 
         members.Add(BuildInstanceProperty());
         members.Add(BuildRegisterMethod());
-        members.Add(BuildCreateMethod(stylesheet));
+        members.Add(BuildCreateMethod(stylesheet, browserCss, viewScope));
 
         SyntaxKind accessKeyword = accessibility == Accessibility.Internal
             ? SyntaxKind.InternalKeyword
@@ -193,7 +200,7 @@ public static class CssEmitter
             .WithBody(Block(SingletonList<StatementSyntax>(registerCall)));
     }
 
-    private static MethodDeclarationSyntax BuildCreateMethod(ValidatedCssStylesheet stylesheet)
+    private static MethodDeclarationSyntax BuildCreateMethod(ValidatedCssStylesheet stylesheet, string browserCss, string? viewScope)
     {
         TypeSyntax ruleType = IdentifierName("CssRule");
         TypeSyntax listType = ParseTypeName("List<CssRule>");
@@ -218,13 +225,19 @@ public static class CssEmitter
         List<ArgumentSyntax> sheetArguments =
         [
             Argument(CssValueSyntaxBuilder.StringLiteral(stylesheet.Id)),
-            Argument(CssValueSyntaxBuilder.StringLiteral(stylesheet.BrowserCss)),
+            Argument(CssValueSyntaxBuilder.StringLiteral(browserCss)),
             Argument(IdentifierName("rules"))
         ];
 
         if (stylesheet.Keyframes is { Count: > 0 } keyframes)
         {
             sheetArguments.Add(Argument(BuildImmutableArrayCreation(keyframes.Select(BuildKeyframesCreation))));
+        }
+
+        if (viewScope is not null)
+        {
+            sheetArguments.Add(Argument(CssValueSyntaxBuilder.StringLiteral(viewScope))
+                .WithNameColon(NameColon(IdentifierName("scope"))));
         }
 
         ObjectCreationExpressionSyntax sheetCreation = ObjectCreationExpression(IdentifierName("CssStyleSheet"))

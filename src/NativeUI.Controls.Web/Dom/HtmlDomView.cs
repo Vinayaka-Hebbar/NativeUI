@@ -281,9 +281,12 @@ public class HtmlDomView : HtmlDomElement
     {
         switch (_view.StyleSheet)
         {
+            case CssStyleSheet { Scope: string scope } compiled:
+                SetViewScope(scope);
+                ReplaceStyleSheet(scope, compiled.RawCss);
+                break;
             case CssStyleSheet compiled:
-                // Browser CSS compiled from a view stylesheet matches the element whose scope is the stylesheet identifier.
-                SetViewScope(compiled.Id);
+                ClearViewScope();
                 ReplaceStyleSheet(compiled.Id, compiled.RawCss);
                 break;
             case StyleSheet { Rules.Count: > 0 } sheet:

@@ -17,6 +17,7 @@ int exitCode = TestRunner.RunSuite("NativeUI.Css.Compiler.Tests",
     ("CssEmitter translates only type selectors for browser CSS and emits selector metadata", TestBrowserCssAndSelectorEmission),
     ("CssEmitter compiles cursor property and active/disabled pseudo-classes", TestButtonAndCursorCssEmission),
     ("Browser CSS gates color-scheme rules on the root's theme instead of the OS preference", TestBrowserCssThemeRules),
+    ("Browser CSS with a view scope matches only that view, except :root and @keyframes rules", TestBrowserCssViewScope),
     ("CssEmitter compiles width: fit-content and rejects it on other properties", TestFitContentWidthEmission),
     ("CssEmitter compiles position relative, absolute, fixed, and offset lengths", TestPositionAndOffsetsCssEmission),
     ("CssCompiler compiles platform-specific styling rules", TestPlatformSpecificStyling),
@@ -56,7 +57,7 @@ static void TestCssEmitterCleanSyntaxFactoryOutput()
 
     Assert.Equal(0, validated.Diagnostics.Count);
 
-    string emittedCSharp = CssEmitter.Emit(validated, "NativeUI.Sample.Shared", Accessibility.Public);
+    string emittedCSharp = CssEmitter.Emit(validated, string.Empty, "NativeUI.Sample.Shared", Accessibility.Public);
 
     Assert.Contains("using NativeUI.Css;", emittedCSharp);
     Assert.Contains("using NativeUI.Media;", emittedCSharp);
@@ -69,7 +70,7 @@ static void TestCssEmitterCleanSyntaxFactoryOutput()
     Assert.Contains("Color.FromHsl(", emittedCSharp);
     Assert.False(emittedCSharp.Contains("global::", StringComparison.Ordinal), "Generated C# must not contain global:: clutter.");
 
-    string internalCSharp = CssEmitter.Emit(validated, "NativeUI.Sample.Shared", Accessibility.Internal);
+    string internalCSharp = CssEmitter.Emit(validated, string.Empty, "NativeUI.Sample.Shared", Accessibility.Internal);
     Assert.Contains("internal partial class SampleThemeStyleSheet", internalCSharp);
 }
 
@@ -122,15 +123,16 @@ static void TestUnsupportedSelectorDiagnostics()
 
 static void TestBrowserCssAndSelectorEmission()
 {
-    ValidatedCssStylesheet validated = CssValidator.Validate(
-        CssParser.Parse("HoverSelectors.css", TestRunner.ReadFixture("HoverSelectors.css")));
+    CssStylesheetNode ast = CssParser.Parse("HoverSelectors.css", TestRunner.ReadFixture("HoverSelectors.css"));
+    ValidatedCssStylesheet validated = CssValidator.Validate(ast);
+    string browserCss = BrowserCssEmitter.Emit(ast, viewScope: null);
 
-    Assert.Contains("span.title:hover", validated.BrowserCss);
-    Assert.Contains("div .card:hover span.title::selection", validated.BrowserCss);
-    Assert.Contains(".text {", validated.BrowserCss);
+    Assert.Contains("span.title:hover", browserCss);
+    Assert.Contains("div .card:hover span.title::selection", browserCss);
+    Assert.Contains(".text {", browserCss);
     Assert.Contains("text.title:hover", validated.RawCss);
 
-    string emitted = CssEmitter.Emit(validated, "NativeUI.Sample.Shared", Accessibility.Public);
+    string emitted = CssEmitter.Emit(validated, browserCss, "NativeUI.Sample.Shared", Accessibility.Public);
     Assert.Contains("using NativeUI.Core;", emitted);
     Assert.Contains("State(ElementStates.Hover)", emitted);
     Assert.Contains("using System.Collections.Immutable;", emitted);
@@ -144,7 +146,7 @@ static void TestFitContentWidthEmission()
 {
     ValidatedCssStylesheet valid = CssValidator.Validate(CssParser.Parse("Fit.css", ".fit { width: fit-content; }"));
     Assert.Equal(0, valid.Diagnostics.Count);
-    Assert.Contains("[\"width\"] = new CssFitContentValue()", CssEmitter.Emit(valid, "TestApp", Accessibility.Public));
+    Assert.Contains("[\"width\"] = new CssFitContentValue()", CssEmitter.Emit(valid, string.Empty, "TestApp", Accessibility.Public));
 
     ValidatedCssStylesheet invalid = CssValidator.Validate(CssParser.Parse("Fit.css", ".fit { height: fit-content; }"));
     Assert.True(invalid.Diagnostics.Count > 0, "fit-content is supported only on width.");
@@ -163,15 +165,48 @@ static void TestBrowserCssThemeRules()
         }
         """;
 
-    ValidatedCssStylesheet validated = CssValidator.Validate(CssParser.Parse("Themed.css", Css));
+    CssStylesheetNode ast = CssParser.Parse("Themed.css", Css);
+    ValidatedCssStylesheet validated = CssValidator.Validate(ast);
+    string browserCss = BrowserCssEmitter.Emit(ast, viewScope: null);
 
     Assert.Equal(0, validated.Diagnostics.Count);
-    Assert.False(validated.BrowserCss.Contains("@media", StringComparison.Ordinal), "Theme rules must not follow the OS preference.");
-    Assert.Contains(":root { --surface: #fff; }", validated.BrowserCss);
-    Assert.Contains("native-ui[data-theme=\"dark\"] { --surface: #000; }", validated.BrowserCss);
-    Assert.Contains(":where(native-ui[data-theme=\"dark\"]) span.title, :where(native-ui[data-theme=\"dark\"]) .card:hover { color: #fff; }", validated.BrowserCss);
-    Assert.Contains(":where(native-ui[data-theme=\"light\"]) .card { color: #000; }", validated.BrowserCss);
+    Assert.False(browserCss.Contains("@media", StringComparison.Ordinal), "Theme rules must not follow the OS preference.");
+    Assert.Contains(":root { --surface: #fff; }", browserCss);
+    Assert.Contains("native-ui[data-theme=\"dark\"] { --surface: #000; }", browserCss);
+    Assert.Contains(":where(native-ui[data-theme=\"dark\"]) span.title, :where(native-ui[data-theme=\"dark\"]) .card:hover { color: #fff; }", browserCss);
+    Assert.Contains(":where(native-ui[data-theme=\"light\"]) .card { color: #000; }", browserCss);
     Assert.Contains("@media (prefers-color-scheme: dark)", validated.RawCss);
+}
+
+static void TestBrowserCssViewScope()
+{
+    const string Css = """
+        :root { --surface: #fff; }
+        @media (prefers-color-scheme: dark) {
+            :root { --surface: #000; }
+            .page { color: #fff; }
+        }
+        @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+        .page { color: #000; }
+        Popover::part(content) { padding: 16px; }
+        Popover[data-starting-style]::part(content) { opacity: 0; }
+        .page text.title:hover { color: #111; }
+        """;
+    const string Scope = ":where([data-nui-view-scope=\"v0a1b2c3d\"], [data-nui-view-scope=\"v0a1b2c3d\"] *)";
+
+    CssStylesheetNode view = CssParser.Parse("PopupSampleView.xaml.css", Css);
+    string browserCss = BrowserCssEmitter.Emit(view, "v0a1b2c3d");
+
+    Assert.Contains(":root { --surface: #fff; }", browserCss);
+    Assert.Contains("native-ui[data-theme=\"dark\"] { --surface: #000; }", browserCss);
+    Assert.Contains("@keyframes fade { from { opacity: 0; } to { opacity: 1; } }", browserCss);
+    Assert.Contains($":where(native-ui[data-theme=\"dark\"]) .page{Scope} {{ color: #fff; }}", browserCss);
+    Assert.Contains($".page{Scope} {{ color: #000; }}", browserCss);
+    Assert.Contains($"nui-popover{Scope} :is(*, div):where([data-nui-part=\"content\"]) {{ padding: 16px; }}", browserCss);
+    Assert.Contains($"nui-popover[data-starting-style]{Scope} :is(*, div):where([data-nui-part=\"content\"])", browserCss);
+    Assert.Contains($".page{Scope} span.title:hover", browserCss);
+
+    Assert.False(BrowserCssEmitter.Emit(view, viewScope: null).Contains("data-nui-view-scope", StringComparison.Ordinal), "A stylesheet without a view scope is not scoped.");
 }
 
 static void TestButtonAndCursorCssEmission()
@@ -180,7 +215,7 @@ static void TestButtonAndCursorCssEmission()
         CssParser.Parse("ButtonTheme.css", TestRunner.ReadFixture("ButtonTheme.css")));
 
     Assert.Equal(0, validated.Diagnostics.Count);
-    string emitted = CssEmitter.Emit(validated, "NativeUI.Sample.Shared", Accessibility.Public);
+    string emitted = CssEmitter.Emit(validated, string.Empty, "NativeUI.Sample.Shared", Accessibility.Public);
 
     Assert.Contains("new CssCursorValue(Cursor.Pointer)", emitted);
     Assert.Contains("new CssCursorValue(Cursor.NotAllowed)", emitted);
@@ -207,7 +242,7 @@ static void TestPositionAndOffsetsCssEmission()
         CssParser.Parse("PositionTheme.css", css));
 
     Assert.Equal(0, validated.Diagnostics.Count);
-    string emitted = CssEmitter.Emit(validated, "NativeUI.Sample.Shared", Accessibility.Public);
+    string emitted = CssEmitter.Emit(validated, string.Empty, "NativeUI.Sample.Shared", Accessibility.Public);
 
     Assert.Contains("new CssPositionValue(Position.Absolute)", emitted);
     Assert.Contains("new CssPositionValue(Position.Fixed)", emitted);
@@ -251,7 +286,7 @@ static void TestPlatformSpecificStyling()
     Assert.Equal("data-platform", validated.Rules[2].Ancestors![0].Attributes![0].Name);
     Assert.Equal("web", validated.Rules[2].Ancestors![0].Attributes![0].Value);
 
-    string emitted = CssEmitter.Emit(validated, "NativeUI.Sample.Shared", Accessibility.Public);
+    string emitted = CssEmitter.Emit(validated, string.Empty, "NativeUI.Sample.Shared", Accessibility.Public);
     Assert.Contains("CssSelector.Attribute(\"data-platform\", \"android\")", emitted);
     Assert.Contains("CssSelector.Attribute(\"data-platform\", \"macos\")", emitted);
     Assert.Contains("CssSelector.Attribute(\"data-platform\", \"web\")", emitted);
@@ -262,7 +297,7 @@ static void TestAnchorCompilation()
 {
     ValidatedCssStylesheet validated = CssValidator.Validate(CssParser.Parse("AnchorTheme.css", TestRunner.ReadFixture("AnchorTheme.css")));
     Assert.Equal(0, validated.Diagnostics.Count);
-    string generated = CssEmitter.Emit(validated, "AnchorTests");
+    string generated = CssEmitter.Emit(validated, string.Empty, "AnchorTests");
     string[] platformAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? string.Empty).Split(Path.PathSeparator);
     IEnumerable<string> assemblies = platformAssemblies.Concat(new[]
     {

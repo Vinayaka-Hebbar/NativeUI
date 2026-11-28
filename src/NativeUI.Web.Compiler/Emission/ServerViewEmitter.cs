@@ -298,6 +298,10 @@ internal static class ViewWriter
             statements.Add(ExpressionStatement(InvocationExpression(
                 IdentifierName("WriteRootAttributes"),
                 ArgumentList(SingletonSeparatedList(Argument(IdentifierName("writer")))))));
+            if (ctx.ViewScope is string viewScope)
+            {
+                statements.Add(WriteLiteralAttributeStatement("data-nui-view-scope", viewScope));
+            }
         }
 
         if (svgInner is not null)

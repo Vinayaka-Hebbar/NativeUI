@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
+using NativeUI.Css.Compiler;
 
 namespace NativeUI.Web.Compiler;
 
@@ -26,13 +27,15 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
                 provider.GlobalOptions.TryGetValue("build_property.NativeUIViewsDirectory", out string? dir);
                 provider.GlobalOptions.TryGetValue("build_property.MSBuildProjectDirectory", out string? projectDir);
                 provider.GlobalOptions.TryGetValue("build_property.IntermediateOutputPath", out string? intermediateDir);
+                provider.GlobalOptions.TryGetValue("build_property.AssemblyName", out string? assemblyName);
                 string? cssDir = !string.IsNullOrWhiteSpace(projectDir) && !string.IsNullOrWhiteSpace(intermediateDir)
                     ? Path.GetFullPath(Path.Combine(projectDir, intermediateDir, "css"))
                     : null;
                 return new GeneratorConfig(
                     string.IsNullOrWhiteSpace(dir) ? null : dir,
                     cssDir,
-                    string.IsNullOrWhiteSpace(projectDir) ? null : projectDir);
+                    string.IsNullOrWhiteSpace(projectDir) ? null : projectDir,
+                    string.IsNullOrWhiteSpace(assemblyName) ? null : assemblyName);
             });
 
         IncrementalValueProvider<ImmutableArray<IAdditionalInput>> inputFiles = context.AdditionalTextsProvider
@@ -62,7 +65,7 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
                 return;
             }
 
-            GenerateViews(spc, cfg.OutputDir!, cfg.CssDir, cfg.ProjectDir, data.Left.Right, data.Right);
+            GenerateViews(spc, cfg.OutputDir!, cfg.CssDir, cfg.ProjectDir, cfg.AssemblyName, data.Left.Right, data.Right);
         });
     }
 
@@ -71,9 +74,13 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
         string outputDir,
         string? cssDir,
         string? projectDir,
+        string? projectAssemblyName,
         ImmutableArray<IAdditionalInput> files,
         Compilation compilation)
     {
+        // The views compilation writes a temporary assembly, so the view scope uses the project's assembly name, as the
+        // CSS compiler does.
+        string assemblyName = projectAssemblyName ?? compilation.AssemblyName ?? string.Empty;
         Directory.CreateDirectory(outputDir);
         foreach (string existing in Directory.GetFiles(outputDir, "*.g.cs"))
         {
@@ -146,7 +153,8 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
                 Enums = enums,
                 GeneratedCssClasses = generatedCssClasses,
                 SvgResources = svgResources,
-                ProjectDir = projectDir
+                ProjectDir = projectDir,
+                ViewScope = File.Exists(xamlInput.File.Path + ".css") ? ViewScope.Create(assemblyName, xClass!) : null
             };
             string code = ServerViewEmitter.EmitViewClass(xClass!, routeTemplate, hasServerAssembly, root, dataTypeSymbol, buildContext);
             File.WriteAllText(Path.Combine(outputDir, xClass!.Replace('.', '_') + ".View.g.cs"), code, Encoding.UTF8);
@@ -198,7 +206,7 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
         }
     }
 
-    private sealed record GeneratorConfig(string? OutputDir, string? CssDir, string? ProjectDir);
+    private sealed record GeneratorConfig(string? OutputDir, string? CssDir, string? ProjectDir, string? AssemblyName);
 
     private interface IAdditionalInput
     {
