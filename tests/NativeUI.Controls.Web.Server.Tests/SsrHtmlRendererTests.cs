@@ -12,7 +12,8 @@ return TestRunner.RunSuite("NativeUI.Controls.Web.Server.Tests",
     ("Static SSR renders semantic HTML, classes, inline styles, and escapes text", RenderBasicTree),
     ("Static SSR renders CanvasView to inline SVG without WASM or Skia", RenderCanvasToSvg),
     ("Static SSR RenderDocument includes compiled base CSS and title", RenderFullDocument),
-    ("Static SSR renders ARIA and state attributes for interactive controls", RenderControlStates)
+    ("Static SSR renders ARIA and state attributes for interactive controls", RenderControlStates),
+    ("Static SSR renders document theme and table/tab layout attributes", RenderThemeAndTableRow)
 ]);
 
 static void RenderBasicTree()
@@ -84,4 +85,19 @@ static void RenderControlStates()
     Assert.True(html.Contains("role=\"checkbox\" aria-checked=\"true\" data-checked", StringComparison.Ordinal));
     Assert.True(html.Contains("role=\"switch\" aria-checked=\"false\"", StringComparison.Ordinal));
     Assert.True(html.Contains("role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"42\"", StringComparison.Ordinal));
+}
+
+static void RenderThemeAndTableRow()
+{
+    using View root = new();
+    root.Children.Add(new Grid { Columns = [GridLength.Pixels(100), GridLength.Star(1)] });
+    root.Children.Add(new Separator());
+    using StringWriter writer = new();
+
+    HtmlRenderer.RenderDocument(root, writer, new HtmlDocumentOptions { Theme = Theme.Dark });
+    string doc = writer.ToString();
+
+    Assert.True(doc.Contains("<native-ui data-theme=\"dark\">", StringComparison.Ordinal));
+    Assert.True(doc.Contains("display:grid;grid-template-columns:100px 1fr;", StringComparison.Ordinal));
+    Assert.True(doc.Contains("role=\"separator\"", StringComparison.Ordinal));
 }

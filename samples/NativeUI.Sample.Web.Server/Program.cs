@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Primitives;
 using NativeUI.Controls.Web.Server;
+using NativeUI.Core;
 using NativeUI.Sample;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -34,8 +35,25 @@ app.MapGet("/", async (HttpContext context) =>
         DataContext = viewModel
     };
 
+    Theme? theme = null;
+    if (context.Request.Query.TryGetValue("theme", out StringValues themeQuery))
+    {
+        string value = themeQuery.ToString();
+        if (string.Equals(value, "dark", StringComparison.OrdinalIgnoreCase))
+        {
+            theme = Theme.Dark;
+        }
+        else if (string.Equals(value, "light", StringComparison.OrdinalIgnoreCase))
+        {
+            theme = Theme.Light;
+        }
+    }
+
     context.Response.ContentType = "text/html; charset=utf-8";
-    HtmlRenderer.RenderDocument(view, context.Response.BodyWriter, new HtmlDocumentOptions { Title = "NativeUI SSR Sample" });
+    HtmlRenderer.RenderDocument(
+        view,
+        context.Response.BodyWriter,
+        new HtmlDocumentOptions { Title = "NativeUI SSR Sample", Theme = theme });
     await context.Response.BodyWriter.FlushAsync(context.RequestAborted);
 });
 

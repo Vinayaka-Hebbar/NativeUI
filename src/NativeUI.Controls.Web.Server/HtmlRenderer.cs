@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Net;
 using System.Text;
+using NativeUI.Core;
 using NativeUI.Css;
 using NativeUI.Layout;
 using NativeUI.Media;
@@ -79,7 +80,15 @@ public static class HtmlRenderer
 
         writer.Write("<link rel=\"stylesheet\" href=\"");
         writer.Write(WebUtility.HtmlEncode(styleSheetHref));
-        writer.Write("\" /></head><body><native-ui>");
+        writer.Write("\" /></head><body><native-ui");
+        if (options?.Theme is Theme theme)
+        {
+            writer.Write(" data-theme=\"");
+            writer.Write(theme == Theme.Dark ? "dark" : "light");
+            writer.Write('"');
+        }
+
+        writer.Write('>');
         RenderElement(root, writer);
         writer.Write("</native-ui></body></html>");
     }

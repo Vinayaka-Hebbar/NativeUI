@@ -14,7 +14,7 @@ namespace NativeUI.Controls.Web;
 /// Operations must run on the browser's UI thread.
 /// </summary>
 [SupportedOSPlatform("browser")]
-public class HtmlDomElement : IElementHandler, IDisposable
+public class HtmlDomElement : IElementHandler, IHtmlWriter, IDisposable
 {
     private static readonly Dictionary<int, HtmlDomElement> s_attachedElements = [];
 

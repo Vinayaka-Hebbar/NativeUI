@@ -134,6 +134,22 @@ internal static class HtmlAttributeMapping
 
                 break;
 
+            case TabItem tabItem:
+                writer.SetAttribute("role", "tab");
+                writer.SetAttribute("aria-selected", tabItem.IsSelected ? "true" : "false");
+                writer.SetAttribute("data-selected", tabItem.IsSelected ? string.Empty : null);
+                break;
+
+            case TableRow tableRow:
+                writer.SetStyleProperty("display", "grid");
+                writer.SetStyleProperty("grid-template-columns", FormatGridTracks(tableRow.ColumnWidths));
+                writer.SetAttribute("data-selected", tableRow.IsSelected ? string.Empty : null);
+                break;
+
+            case Separator:
+                writer.SetAttribute("role", "separator");
+                break;
+
             case Dialog dialog:
                 writer.SetAttribute("open", dialog.IsOpen ? string.Empty : null);
                 break;
