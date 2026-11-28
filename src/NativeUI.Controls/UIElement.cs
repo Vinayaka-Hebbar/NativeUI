@@ -11,14 +11,13 @@ namespace NativeUI.Controls;
 /// <see cref="IStyleResolver"/> inheritance, inline C# <see cref="Controls.Style"/>, desktop layout/rendering,
 /// and Web DOM synchronization.
 /// </summary>
-public abstract class UIElement : BindableObject, ILayoutNode, IUIElement
+public abstract partial class UIElement : BindableObject, IUIElement
 {
     private IReadOnlyList<string> _classes = [];
     private ComputedStyle _computedStyle = ComputedStyle.Default;
     private SelectionStyle _selectionStyle = SelectionStyle.Default;
     private Theme _computedTheme = Theme.Light;
     private UIElement? _parent;
-    private LayoutState? _layoutState;
     private Control? _templatedParent;
     private string? _partName;
     private INativeHandle? _nativeHandle;
@@ -441,11 +440,6 @@ public abstract class UIElement : BindableObject, ILayoutNode, IUIElement
     internal Rect ComputeBounds()
     {
         return _renderedBounds;
-    }
-
-    void ILayoutNode.OnArranged(Rect bounds)
-    {
-        UpdateRenderedBounds(bounds);
     }
 
     /// <summary>
@@ -1114,16 +1108,6 @@ public abstract class UIElement : BindableObject, ILayoutNode, IUIElement
         States = enabled ? States | state : States & ~state;
     }
 
-    /// <inheritdoc />
-    IReadOnlyList<ILayoutNode> ILayoutNode.LayoutChildren => GetLayoutChildren();
-
-    /// <inheritdoc />
-    LayoutState? ILayoutNode.LayoutState
-    {
-        get => _layoutState;
-        set => _layoutState = value;
-    }
-
     /// <summary>
     /// Invalidates and recomputes the element's <see cref="ComputedStyle"/> and propagates style invalidation.
     /// </summary>
@@ -1408,87 +1392,6 @@ public abstract class UIElement : BindableObject, ILayoutNode, IUIElement
         _parent?.InvalidateVisual();
     }
 
-    internal bool IsMeasureValid => _layoutState?.IsMeasureValid ?? false;
-
-    internal bool IsArrangeValid => _layoutState?.IsArrangeValid ?? false;
-
-    internal bool IsRelayoutBoundary => _layoutState?.IsRelayoutBoundary ?? false;
-
-    internal Rect DescendantBounds => _layoutState?.DescendantBounds ?? default;
-
-    /// <summary>
-    /// Invalidates the measurement of this element and ancestors up to the nearest relayout boundary, then requests a frame.
-    /// </summary>
-    public void InvalidateMeasure()
-    {
-        for (UIElement? element = this; element is not null; element = element._parent)
-        {
-            LayoutState? state = element._layoutState;
-            if (state is null || !state.IsMeasureValid)
-            {
-                break;
-            }
-
-            state.InvalidateMeasure();
-            if (state.IsRelayoutBoundary || element._parent is null)
-            {
-                PresentationSource.FromVisual(this)?.LayoutManager.InvalidateMeasure(element);
-                break;
-            }
-        }
-
-        InvalidateVisual();
-    }
-
-    /// <summary>
-    /// Invalidates the arrangement of this element and ancestors up to the nearest relayout boundary, then requests a frame.
-    /// </summary>
-    public void InvalidateArrange()
-    {
-        for (UIElement? element = this; element is not null; element = element._parent)
-        {
-            LayoutState? state = element._layoutState;
-            if (state is null || !state.IsArrangeValid)
-            {
-                break;
-            }
-
-            state.InvalidateArrange();
-            if (state.IsRelayoutBoundary || element._parent is null)
-            {
-                PresentationSource.FromVisual(this)?.LayoutManager.InvalidateArrange(element);
-                break;
-            }
-        }
-
-        InvalidateVisual();
-    }
-
-    /// <summary>
-    /// Releases the retained layout results of this element and of its descendants, which disposes their text layouts.
-    /// </summary>
-    internal void ReleaseLayout()
-    {
-        _layoutState?.ReleaseTextLayout();
-        _layoutState = null;
-        IReadOnlyList<ILayoutNode> children = GetLayoutChildren();
-        for (int i = 0; i < children.Count; i++)
-        {
-            if (children[i] is UIElement child)
-            {
-                child.ReleaseLayout();
-            }
-        }
-    }
-
-    /// <summary>
-    /// Returns the child layout nodes for container controls.
-    /// </summary>
-    protected virtual IReadOnlyList<ILayoutNode> GetLayoutChildren()
-    {
-        return [];
-    }
-
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
@@ -1502,7 +1405,7 @@ public abstract class UIElement : BindableObject, ILayoutNode, IUIElement
 
             _animator?.Cancel();
             _animator = null;
-            _layoutState?.ReleaseTextLayout();
+            ReleaseLayoutText();
             _nativeHandle?.Dispose();
             _nativeHandle = null;
             _routedHandlers?.Dispose();
