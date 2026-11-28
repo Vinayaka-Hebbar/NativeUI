@@ -362,12 +362,32 @@ public abstract partial class UIElement : BindableObject, IUIElement
     }
 
     /// <summary>
-    /// Gets the rendered bounds of this element in logical coordinates.
-    /// </summary>
-    /// <summary>
-    /// Gets the last published bounding box of this element.
+    /// Gets the last published bounding box of this element. On desktop, it is the border box relative to the parent
+    /// border box after the parent's scroll offset; on Web, it carries the observed size only. Use
+    /// <see cref="TranslatePoint"/> to convert positions between elements on every platform.
     /// </summary>
     public Rect Bounds => _renderedBounds;
+
+    /// <summary>
+    /// Converts <paramref name="point"/> from the coordinates of this element to the coordinates of
+    /// <paramref name="relativeTo"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The elements have no common root.</exception>
+    public Point TranslatePoint(Point point, UIElement relativeTo)
+    {
+        ArgumentNullException.ThrowIfNull(relativeTo);
+        if (ReferenceEquals(this, relativeTo))
+        {
+            return point;
+        }
+
+        if (PresentationSource.FromVisual(this) is PresentationSource source)
+        {
+            return source.TranslatePoint(this, point, relativeTo);
+        }
+
+        return PresentationSource.TranslatePointByBounds(this, point, relativeTo);
+    }
 
     /// <summary>
     /// Gets the rendered size of this element.

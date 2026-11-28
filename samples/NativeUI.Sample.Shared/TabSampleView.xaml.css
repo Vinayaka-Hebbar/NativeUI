@@ -59,10 +59,6 @@ TabItem:selected {
     color: var(--foreground);
 }
 
-TabItem:focus-visible {
-    box-shadow: 0 0 0 2px var(--ring);
-}
-
 TabControl::part(content) {
     padding: 20px 0;
 }
@@ -82,6 +78,7 @@ TabControl::part(indicator) {
 
 .segmented-tabs TabItem {
     padding: 4px 10px;
+    border-radius: 7px;
 }
 
 .segmented-tabs::part(indicator) {

@@ -208,16 +208,16 @@ internal static class TabControlTests
         Assert.Equal(Position.Relative, headers.ComputedStyle.Position);
         Assert.Equal(1, headers.ComputedStyle.ZIndex);
         tabs.Strip!.UpdateRenderedBounds(new Rect(10, 20, 400, 40));
-        first.UpdateRenderedBounds(new Rect(10, 20, 80, 40));
-        second.UpdateRenderedBounds(new Rect(90, 20, 160, 40));
+        first.UpdateRenderedBounds(new Rect(0, 0, 80, 40));
+        second.UpdateRenderedBounds(new Rect(80, 0, 160, 40));
         tabs.SelectedIndex = 1;
         Assert.Equal(80d, tabs.Indicator!.Left);
         Assert.Equal(WidthValue.Pixels(160), tabs.Indicator.Width);
-        second.UpdateRenderedBounds(new Rect(110, 20, 180, 40));
+        second.UpdateRenderedBounds(new Rect(100, 0, 180, 40));
         Assert.Equal(100d, tabs.Indicator.Left);
         Assert.Equal(WidthValue.Pixels(180), tabs.Indicator.Width);
         tabs.TabStripPlacement = Dock.Right;
-        second.UpdateRenderedBounds(new Rect(10, 70, 180, 40));
+        second.UpdateRenderedBounds(new Rect(0, 50, 180, 40));
         Assert.Equal(50d, tabs.Indicator.Top);
         Assert.Equal(40d, tabs.Indicator.Height);
         Assert.True(tabs.Indicator.Left is null);
@@ -228,5 +228,26 @@ internal static class TabControlTests
         Assert.True(second.Page.Parent is null);
         second.Width = WidthValue.Pixels(200);
         Assert.Equal(-1, tabs.SelectedIndex);
+    }
+
+    public static void VerifyIndicatorWithInsetHeaderRow()
+    {
+        using TabControl tabs = new();
+        TabItem first = new() { Header = "First" };
+        TabItem second = new() { Header = "Second" };
+        tabs.Items.Add(first);
+        tabs.Items.Add(second);
+
+        View strip = tabs.Strip!;
+        StackPanel headers = strip.Children.OfType<StackPanel>().Single();
+
+        strip.UpdateRenderedBounds(new Rect(0, 0, 400, 48));
+        headers.UpdateRenderedBounds(new Rect(16, 8, 368, 32));
+        first.UpdateRenderedBounds(new Rect(0, 0, 80, 32));
+        second.UpdateRenderedBounds(new Rect(80, 0, 120, 32));
+
+        tabs.SelectedIndex = 1;
+        Assert.Equal(96d, tabs.Indicator!.Left);
+        Assert.Equal(WidthValue.Pixels(120), tabs.Indicator.Width);
     }
 }

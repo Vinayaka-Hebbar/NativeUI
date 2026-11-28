@@ -561,7 +561,7 @@ public abstract class TableBase : Selector
         {
             if (ReferenceEquals(column, _columns[index]) && cell.ActualWidth > 0)
             {
-                double left = cell.Bounds.X - Bounds.X - ComputedStyle.BorderWidth + HorizontalOffset;
+                double left = cell.TranslatePoint(default, this).X - ComputedStyle.BorderWidth + HorizontalOffset;
                 x = GetAlignedOffset(left, cell.ActualWidth, ViewportWidth, HorizontalOffset, alignment);
                 return true;
             }
@@ -958,13 +958,15 @@ public abstract class TableBase : Selector
             return;
         }
 
-        double headerX = _columnHeader.Bounds.X;
-        _columnDrag.Left = drag.Cell.Bounds.X - headerX + (pointerX - drag.StartX);
+        double borderWidth = _columnHeader.ComputedStyle.BorderWidth;
+        _columnDrag.Left = drag.Cell.TranslatePoint(default, _columnHeader).X - borderWidth + (pointerX - drag.StartX);
 
         int index = GetInsertionIndex(pointerX);
         IList<TableCell> cells = _columnHeader.Cells;
-        double boundary = index < cells.Count ? cells[index].Bounds.X : cells[^1].Bounds.Right;
-        _dropIndicator.Left = boundary - headerX - (DropIndicatorWidth / 2);
+        double boundary = index < cells.Count
+            ? cells[index].TranslatePoint(default, _columnHeader).X - borderWidth
+            : cells[^1].TranslatePoint(new Point(cells[^1].ActualWidth, 0), _columnHeader).X - borderWidth;
+        _dropIndicator.Left = boundary - (DropIndicatorWidth / 2);
     }
 
     private void HideColumnDrag()
@@ -988,16 +990,28 @@ public abstract class TableBase : Selector
     /// </summary>
     private int GetInsertionIndex(double x)
     {
+        UIElement root = PresentationSource.FromVisual(this)?.RootVisual ?? GetRootElement();
         IList<TableCell> cells = _columnHeader.Cells;
         for (int i = 0; i < cells.Count; i++)
         {
-            if (x < cells[i].Bounds.X + (cells[i].ActualWidth / 2))
+            if (x < cells[i].TranslatePoint(new Point(cells[i].ActualWidth / 2, 0), root).X)
             {
                 return i;
             }
         }
 
         return cells.Count;
+    }
+
+    private UIElement GetRootElement()
+    {
+        UIElement current = this;
+        while (current.Parent is UIElement parent)
+        {
+            current = parent;
+        }
+
+        return current;
     }
 
     /// <summary>

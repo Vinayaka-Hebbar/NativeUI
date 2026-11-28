@@ -334,4 +334,17 @@ export class DomInterop {
   static warnConsole(message) {
     console.warn(message);
   }
+
+  /**
+   * Measures the offset of an element relative to another element.
+   *
+   * @param {Element} element The source element.
+   * @param {Element} relativeTo The target element.
+   * @returns {{ x: number, y: number }} The offset.
+   */
+  static getOffset(element, relativeTo) {
+    const bounds = element.getBoundingClientRect();
+    const origin = relativeTo.getBoundingClientRect();
+    return { x: bounds.left - origin.left, y: bounds.top - origin.top };
+  }
 }

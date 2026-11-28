@@ -208,7 +208,7 @@ public abstract class Selector : ItemsControl
     {
         if (GetItemElement(index) is UIElement element && element.ActualHeight > 0)
         {
-            top = element.Bounds.Y - Bounds.Y - ComputedStyle.BorderWidth + VerticalOffset;
+            top = element.TranslatePoint(default, this).Y - ComputedStyle.BorderWidth + VerticalOffset;
             height = element.ActualHeight;
             return true;
         }

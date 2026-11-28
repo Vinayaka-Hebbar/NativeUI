@@ -203,6 +203,6 @@ internal abstract class VirtualizingPanel : View
             return 0;
         }
 
-        return Math.Max(0, Bounds.Y - _owner.Bounds.Y - _owner.ComputedStyle.BorderWidth + _owner.VerticalOffset);
+        return Math.Max(0, TranslatePoint(default, _owner).Y - _owner.ComputedStyle.BorderWidth + _owner.VerticalOffset);
     }
 }

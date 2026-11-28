@@ -406,6 +406,13 @@ public static partial class DomInterop
     [JSImport("warnConsole", "nativeui-dom")]
     internal static partial void WarnConsole(string message);
 
+    /// <summary>
+    /// Returns the offset of <paramref name="element"/> relative to <paramref name="relativeTo"/> as an object with
+    /// <c>x</c> and <c>y</c>.
+    /// </summary>
+    [JSImport("getOffset", "nativeui-dom")]
+    public static partial JSObject GetOffset(JSObject element, JSObject relativeTo);
+
     [JSImport("openWindow", "nativeui-window")]
     internal static partial JSObject? OpenWindow(
         string? url,

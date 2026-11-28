@@ -95,6 +95,43 @@ public abstract class PresentationSource : IDisposable
     protected internal virtual IDisposable? ObserveBounds(UIElement element) => null;
 
     /// <summary>
+    /// Converts <paramref name="point"/> from the coordinates of <paramref name="element"/> to the coordinates of
+    /// <paramref name="relativeTo"/>.
+    /// </summary>
+    protected internal virtual Point TranslatePoint(UIElement element, Point point, UIElement relativeTo)
+    {
+        return TranslatePointByBounds(element, point, relativeTo);
+    }
+
+    internal static Point TranslatePointByBounds(UIElement element, Point point, UIElement relativeTo)
+    {
+        (UIElement elementRoot, double elementX, double elementY) = AccumulateOffsetToRoot(element);
+        (UIElement targetRoot, double targetX, double targetY) = AccumulateOffsetToRoot(relativeTo);
+        if (!ReferenceEquals(elementRoot, targetRoot))
+        {
+            throw new InvalidOperationException("The elements have no common root.");
+        }
+
+        return new Point(point.X + elementX - targetX, point.Y + elementY - targetY);
+    }
+
+    private static (UIElement Root, double X, double Y) AccumulateOffsetToRoot(UIElement element)
+    {
+        double x = 0;
+        double y = 0;
+        UIElement current = element;
+        while (current.Parent is UIElement parent)
+        {
+            Rect bounds = current.Bounds;
+            x += bounds.X;
+            y += bounds.Y;
+            current = parent;
+        }
+
+        return (current, x, y);
+    }
+
+    /// <summary>
     /// Loads the image of <paramref name="image"/> with this source's decoder.
     /// </summary>
     protected internal virtual void LoadImage(Image image)

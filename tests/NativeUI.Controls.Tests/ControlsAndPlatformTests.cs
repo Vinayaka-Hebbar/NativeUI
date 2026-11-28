@@ -40,6 +40,7 @@ if (args.Contains("--tabs"))
         ("Keyboard navigation skips unavailable tabs and header buttons stay independent", TabControlTests.VerifyKeyboardAndHeaderButtons),
         ("Data templates and observable collection changes preserve unaffected pages", TabControlTests.VerifyTemplatesAndCollectionChanges),
         ("The separate indicator follows header bounds and strip placement", TabControlTests.VerifyIndicatorAndPlacement),
+        ("The indicator follows header row insets inside the strip", TabControlTests.VerifyIndicatorWithInsetHeaderRow),
         ("Compiled tab templates bind editor values and use vector close buttons", TabControlTests.VerifyCompiledSample),
         ("Editor close icons align and vertical indicators animate through the shared clock", TabControlTests.VerifyAlignmentAndAnimatedVerticalTabs)
     ]);
@@ -185,6 +186,9 @@ int exitCode = TestRunner.RunSuite("NativeUI.Controls.Tests",
         ("Queued selection notifications survive disposal of a selected item", RadioButtonTests.VerifyQueuedNotificationsAfterDisposal),
         ("Radio groups remain isolated and follow moves between roots", RadioButtonTests.VerifyRootChanges),
     ("Explicit auto width overrides natural control size in vertical groups", ViewStyleSheetTests.VerifyExplicitAutoWidth),
+    ("TranslatePoint converts across ancestors and siblings", TranslatePointTests.VerifyAncestorsAndSiblings),
+    ("TranslatePoint rejects elements without a common root", TranslatePointTests.VerifySeparateTreesThrow),
+    ("The indicator follows header row insets inside the strip", TabControlTests.VerifyIndicatorWithInsetHeaderRow),
     ("Forms validate, submit, gate commands, and reset through bindings", FormTests.VerifySubmissionAndReset),
     ("Fieldsets preserve the first legend exemption and ancestor restrictions", FormTests.VerifyFieldsetLegendSemantics),
     ("Binding errors work outside forms and unsubscribe when sources change", FormTests.VerifyIndependentBindingErrors),

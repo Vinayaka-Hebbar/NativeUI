@@ -68,3 +68,4 @@
 :where(native-ui a:focus-visible) { text-decoration: underline; }
 :where(native-ui span) { overflow-wrap: anywhere; flex-shrink: 0; }
 :where(native-ui nui-tabcontrol, native-ui nui-tabitem) { display: block; }
+:where(native-ui nui-tabitem:focus) { outline: none; }

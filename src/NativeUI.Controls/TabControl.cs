@@ -382,8 +382,10 @@ public class TabControl : Selector
         }
 
         bool vertical = TabStripPlacement is Dock.Left or Dock.Right;
-        indicator.Left = vertical ? null : selected.Bounds.X - strip.Bounds.X;
-        indicator.Top = vertical ? selected.Bounds.Y - strip.Bounds.Y : null;
+        Point offset = selected.TranslatePoint(default, strip);
+        double borderWidth = strip.ComputedStyle.BorderWidth;
+        indicator.Left = vertical ? null : offset.X - borderWidth;
+        indicator.Top = vertical ? offset.Y - borderWidth : null;
         indicator.Width = vertical ? null : WidthValue.Pixels(selected.ActualWidth);
         indicator.Height = vertical ? selected.ActualHeight : null;
     }

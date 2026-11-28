@@ -120,6 +120,22 @@ internal sealed class HtmlDomRoot : PresentationSource
         return (element.Handler as HtmlDomElement)?.CreateSizeObserver();
     }
 
+    /// <inheritdoc />
+    protected internal override Point TranslatePoint(UIElement element, Point point, UIElement relativeTo)
+    {
+        if (element.Handler is HtmlDomElement { Element: JSObject from } &&
+            relativeTo.Handler is HtmlDomElement { Element: JSObject to } &&
+            ReferenceEquals(FromVisual(relativeTo), this))
+        {
+            using JSObject offset = DomInterop.GetOffset(from, to);
+            return new Point(
+                point.X + offset.GetPropertyAsDouble("x"),
+                point.Y + offset.GetPropertyAsDouble("y"));
+        }
+
+        return base.TranslatePoint(element, point, relativeTo);
+    }
+
     /// <summary>
     /// Mounts the root into a browser container. This type owns DOM references, but does not dispose shared controls.
     /// </summary>
