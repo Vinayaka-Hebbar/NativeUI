@@ -11,7 +11,8 @@ return TestRunner.RunSuite("NativeUI.Controls.Web.Server.Tests",
 [
     ("Static SSR renders semantic HTML, classes, inline styles, and escapes text", RenderBasicTree),
     ("Static SSR renders CanvasView to inline SVG without WASM or Skia", RenderCanvasToSvg),
-    ("Static SSR RenderDocument includes compiled base CSS and title", RenderFullDocument)
+    ("Static SSR RenderDocument includes compiled base CSS and title", RenderFullDocument),
+    ("Static SSR renders ARIA and state attributes for interactive controls", RenderControlStates)
 ]);
 
 static void RenderBasicTree()
@@ -69,4 +70,18 @@ static void RenderFullDocument()
     Assert.True(doc.Contains("<link rel=\"stylesheet\" href=\"/_nativeui/styles.css\" />", StringComparison.Ordinal));
     Assert.True(doc.Contains("<body><native-ui><div><span>SSR Page</span></div></native-ui></body></html>", StringComparison.Ordinal));
     Assert.True(HtmlRenderer.RenderStyleSheet().Length > 0);
+}
+
+static void RenderControlStates()
+{
+    using View root = new();
+    root.Children.Add(new CheckBox { IsChecked = true });
+    root.Children.Add(new Switch { IsChecked = false });
+    root.Children.Add(new ProgressBar { Maximum = 100, Value = 42 });
+
+    string html = HtmlRenderer.Render(root);
+
+    Assert.True(html.Contains("role=\"checkbox\" aria-checked=\"true\" data-checked", StringComparison.Ordinal));
+    Assert.True(html.Contains("role=\"switch\" aria-checked=\"false\"", StringComparison.Ordinal));
+    Assert.True(html.Contains("role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"42\"", StringComparison.Ordinal));
 }

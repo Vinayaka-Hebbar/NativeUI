@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Primitives;
 using NativeUI.Controls.Web.Server;
 using NativeUI.Sample;
 
@@ -14,6 +15,20 @@ app.MapGet("/_nativeui/styles.css", async (HttpContext context) =>
 app.MapGet("/", async (HttpContext context) =>
 {
     GalleryViewModel viewModel = new();
+    if (context.Request.Query.TryGetValue("page", out StringValues pageQuery) &&
+        pageQuery.ToString() is { Length: > 0 } pageName)
+    {
+        foreach (NavigationItemViewModel item in viewModel.NavigationItems)
+        {
+            if (string.Equals(item.Tag, pageName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(item.Name, pageName, StringComparison.OrdinalIgnoreCase))
+            {
+                viewModel.SelectedPage = item;
+                break;
+            }
+        }
+    }
+
     using GalleryView view = new()
     {
         DataContext = viewModel

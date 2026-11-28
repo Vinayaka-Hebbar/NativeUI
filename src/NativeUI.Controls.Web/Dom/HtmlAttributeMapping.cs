@@ -82,6 +82,34 @@ internal static class HtmlAttributeMapping
                 writer.SetAttribute("type", "button");
                 break;
 
+            case CheckBox checkBox:
+                WriteCheckedControl(writer, "checkbox", checkBox.IsChecked);
+                break;
+
+            case RadioButton radioButton:
+                WriteCheckedControl(writer, "radio", radioButton.IsChecked);
+                break;
+
+            case Switch toggleSwitch:
+                WriteCheckedControl(writer, "switch", toggleSwitch.IsChecked);
+                break;
+
+            case Toggle toggle:
+                writer.SetAttribute("aria-pressed", toggle.IsPressed ? "true" : "false");
+                writer.SetAttribute("data-pressed", toggle.IsPressed ? string.Empty : null);
+                break;
+
+            case ProgressBar progressBar:
+                writer.SetAttribute("role", "progressbar");
+                writer.SetAttribute("aria-valuemin", "0");
+                writer.SetAttribute("aria-valuemax", progressBar.Maximum.ToString("R", CultureInfo.InvariantCulture));
+                if (!progressBar.IsIndeterminate)
+                {
+                    writer.SetAttribute("aria-valuenow", progressBar.Value.ToString("R", CultureInfo.InvariantCulture));
+                }
+
+                break;
+
             case Input input:
                 writer.SetAttribute("type", "text");
                 writer.SetAttribute("value", string.IsNullOrEmpty(input.Value) ? null : input.Value);
@@ -114,6 +142,19 @@ internal static class HtmlAttributeMapping
                 writer.SetAttribute("data-open", portal.IsOpen ? string.Empty : null);
                 break;
         }
+    }
+
+    private static void WriteCheckedControl(IHtmlWriter writer, string role, bool? isChecked)
+    {
+        writer.SetAttribute("role", role);
+        string ariaChecked = isChecked switch
+        {
+            true => "true",
+            false => "false",
+            null => "mixed"
+        };
+        writer.SetAttribute("aria-checked", ariaChecked);
+        writer.SetAttribute("data-checked", isChecked == true ? string.Empty : null);
     }
 
     private static string? FormatGridTracks(IReadOnlyList<GridLength> tracks)
