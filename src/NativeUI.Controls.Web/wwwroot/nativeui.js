@@ -15,6 +15,7 @@ import { LabelElement } from "./elements/nativeui-label.js";
 import { StyleSheetInterop } from "./nativeui-styles.js";
 import { ThemeInterop } from "./nativeui-theme.js";
 import { WebGpuInterop } from "./nativeui-webgpu.js";
+import { WindowInterop } from "./nativeui-window.js";
 
 const runtime = await dotnet.create();
 runtime.setModuleImports("nativeui-dom", DomInterop);
@@ -33,5 +34,6 @@ runtime.setModuleImports("nativeui-form", FormElement);
 runtime.setModuleImports("nativeui-label", LabelElement);
 runtime.setModuleImports("nativeui-styles", StyleSheetInterop);
 runtime.setModuleImports("nativeui-theme", ThemeInterop);
+runtime.setModuleImports("nativeui-window", WindowInterop);
 runtime.setModuleImports("nativeui-webgpu", WebGpuInterop);
 await dotnet.run();

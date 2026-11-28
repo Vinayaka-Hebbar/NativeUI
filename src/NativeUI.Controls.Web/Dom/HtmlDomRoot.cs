@@ -134,6 +134,16 @@ internal sealed class HtmlDomRoot : PresentationSource
         MountCore(root, useBrowserInterop: true);
     }
 
+    internal void Mount(UIElement root, JSObject container)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(container);
+        Unmount();
+        _container = container;
+        MountCore(root, useBrowserInterop: true);
+    }
+
     /// <summary>
     /// Adopts prerendered DOM nodes under <c>native-ui</c> and applies serialized state and route values before
     /// attaching interactive bindings.

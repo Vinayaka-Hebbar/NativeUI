@@ -21,6 +21,11 @@ public class HtmlDomView : HtmlDomElement
     private readonly List<HtmlDomElement> _children = [];
     private readonly Dictionary<Portal, HtmlDomElement> _portals = [];
     private string? _viewScopeId;
+
+    /// <summary>
+    /// The scope identifier generated for this view, which a runtime stylesheet of this view is written against.
+    /// </summary>
+    private string? _instanceScopeId;
     private AdoptedStyleSheet? _styleSheet;
     private JSObject? _scrollEvents;
 
@@ -277,7 +282,8 @@ public class HtmlDomView : HtmlDomElement
         switch (_view.StyleSheet)
         {
             case CssStyleSheet compiled:
-                ClearViewScope();
+                // Browser CSS compiled from a view stylesheet matches the element whose scope is the stylesheet identifier.
+                SetViewScope(compiled.Id);
                 ReplaceStyleSheet(compiled.Id, compiled.RawCss);
                 break;
             case StyleSheet { Rules.Count: > 0 } sheet:
@@ -309,13 +315,18 @@ public class HtmlDomView : HtmlDomElement
 
     private string EnsureViewScope()
     {
-        if (_viewScopeId is null)
-        {
-            _viewScopeId = $"v{++s_lastViewScopeId}";
-            SetAttribute(StyleSheetCss.ViewScopeAttribute, _viewScopeId);
-        }
+        _instanceScopeId ??= $"v{++s_lastViewScopeId}";
+        SetViewScope(_instanceScopeId);
+        return _instanceScopeId;
+    }
 
-        return _viewScopeId;
+    private void SetViewScope(string viewScopeId)
+    {
+        if (!string.Equals(_viewScopeId, viewScopeId, StringComparison.Ordinal))
+        {
+            _viewScopeId = viewScopeId;
+            SetAttribute(StyleSheetCss.ViewScopeAttribute, viewScopeId);
+        }
     }
 
     private void ClearViewScope()

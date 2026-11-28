@@ -405,4 +405,20 @@ public static partial class DomInterop
 
     [JSImport("warnConsole", "nativeui-dom")]
     internal static partial void WarnConsole(string message);
+
+    [JSImport("openWindow", "nativeui-window")]
+    internal static partial JSObject? OpenWindow(
+        string title,
+        double width,
+        double height,
+        [JSMarshalAs<JSType.Function>] Action onClosed);
+
+    [JSImport("getWindowContainer", "nativeui-window")]
+    internal static partial JSObject? GetWindowContainer(JSObject handle);
+
+    [JSImport("setWindowTitle", "nativeui-window")]
+    internal static partial void SetWindowTitle(JSObject handle, string title);
+
+    [JSImport("closeWindow", "nativeui-window")]
+    internal static partial void CloseWindow(JSObject handle);
 }

@@ -22,11 +22,10 @@ public class WebApplication : Application
     }
 
     /// <inheritdoc />
-    /// <remarks>Opening a browser popup window is not implemented yet.</remarks>
-    /// <exception cref="PlatformNotSupportedException">Always.</exception>
     public override IWindow OpenWindow(IView content, string title, Size size)
     {
-        throw new PlatformNotSupportedException("Opening windows is not implemented on Web yet.");
+        ArgumentNullException.ThrowIfNull(content);
+        return new WebWindow(content, title, size);
     }
 
     /// <inheritdoc />
