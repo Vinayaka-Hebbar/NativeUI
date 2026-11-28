@@ -22,4 +22,37 @@
                              CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
+
+  <Target Name="IncludeNativeUIWebStaticAssets"
+          BeforeTargets="ResolveProjectStaticWebAssets"
+          Condition="Exists('$(MSBuildThisFileDirectory)..\..\NativeUI.Controls.Web\wwwroot\nativeui.js')">
+    <PropertyGroup>
+      <_NativeUIWebWwwRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..\..\NativeUI.Controls.Web\wwwroot'))</_NativeUIWebWwwRoot>
+    </PropertyGroup>
+    <ItemGroup>
+      <_NativeUIWebJsCandidate Include="$(_NativeUIWebWwwRoot)**\*.js" />
+      <_NativeUIWebJsCandidate Update="@(_NativeUIWebJsCandidate)"
+                               RelativePath="_content/NativeUI.Controls.Web/%(RecursiveDir)%(Filename)%(Extension)" />
+      <_NativeUIWebJsCandidate Update="@(_NativeUIWebJsCandidate)"
+                               Condition="$([System.String]::Copy('%(Filename)%(Extension)').EndsWith('.lib.module.js'))"
+                               RelativePath="_content/NativeUI.Controls.Web/%(RecursiveDir)$([System.String]::Copy('%(Filename)').Replace('.lib.module', ''))#[.{fingerprint}].lib.module%(Extension)" />
+    </ItemGroup>
+    <DefineStaticWebAssets CandidateAssets="@(_NativeUIWebJsCandidate)"
+                          SourceId="NativeUI.Controls.Web"
+                          SourceType="Computed"
+                          BasePath="_content/NativeUI.Controls.Web"
+                          ContentRoot="$(_NativeUIWebWwwRoot)"
+                          AssetKind="All"
+                          CopyToOutputDirectory="PreserveNewest">
+      <Output TaskParameter="Assets" ItemName="_NativeUIWebStaticAsset" />
+    </DefineStaticWebAssets>
+    <DefineStaticWebAssetEndpoints CandidateAssets="@(_NativeUIWebStaticAsset)"
+                                   ExistingEndpoints="@(StaticWebAssetEndpoint)"
+                                   ContentTypeMappings="@(StaticWebAssetContentTypeMapping)">
+      <Output TaskParameter="Endpoints" ItemName="StaticWebAssetEndpoint" />
+    </DefineStaticWebAssetEndpoints>
+    <ItemGroup>
+      <StaticWebAsset Include="@(_NativeUIWebStaticAsset)" />
+    </ItemGroup>
+  </Target>
 </Project>

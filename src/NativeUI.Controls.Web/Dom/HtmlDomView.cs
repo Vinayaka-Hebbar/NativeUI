@@ -12,7 +12,7 @@ namespace NativeUI.Controls.Web;
 /// Synchronizes a view with a div element and owns the DOM elements for its children.
 /// </summary>
 [SupportedOSPlatform("browser")]
-[HtmlElement(typeof(View), "nui-view")]
+[HtmlElement(typeof(View), "div")]
 public class HtmlDomView : HtmlDomElement
 {
     private static int s_lastViewScopeId;

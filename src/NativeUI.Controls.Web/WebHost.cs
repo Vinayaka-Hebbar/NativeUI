@@ -8,6 +8,51 @@ namespace NativeUI.Controls.Web;
 /// </summary>
 public static class WebHost
 {
+    private static readonly Dictionary<string, Func<UIElement>> s_routes = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Maps a route template to a view factory for client-side hydration.
+    /// </summary>
+    public static void MapView(string route, Func<UIElement> factory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(route);
+        ArgumentNullException.ThrowIfNull(factory);
+        s_routes[route] = factory;
+    }
+
+    /// <summary>
+    /// Registers compile-time discovered routes that were not explicitly mapped via <see cref="MapView"/>.
+    /// </summary>
+    public static void MapViews(IReadOnlyList<(string Template, Func<UIElement> Factory)> routes)
+    {
+        ArgumentNullException.ThrowIfNull(routes);
+        foreach ((string template, Func<UIElement> factory) in routes)
+        {
+            s_routes.TryAdd(template, factory);
+        }
+    }
+
+    /// <summary>
+    /// Hydrates the view matching the current browser path from registered routes.
+    /// </summary>
+    public static Task HydrateAsync()
+    {
+        if (!OperatingSystem.IsBrowser())
+        {
+            throw new PlatformNotSupportedException("Run this application with the WebAssembly SDK in a browser.");
+        }
+
+        string path = DomInterop.GetCurrentPath();
+        if (!s_routes.TryGetValue(path, out Func<UIElement>? factory) &&
+            !s_routes.TryGetValue("/", out factory))
+        {
+            throw new InvalidOperationException($"No view mapped for route '{path}'.");
+        }
+
+        UIElement root = factory();
+        return HydrateAsync(root);
+    }
+
     /// <summary>
     /// Mounts the UI and keeps the application's entry point alive.
     /// </summary>

@@ -1,11 +1,8 @@
+using NativeUI.Controls;
 using NativeUI.Controls.Web;
 using NativeUI.Sample;
 
-GalleryViewModel viewModel = new();
-GalleryView view = new()
-{
-    DataContext = viewModel
-};
+WebHost.MapViews(NativeUIRoutes.Entries);
+WebHost.MapView("/", static () => new GalleryView { DataContext = new GalleryViewModel() });
 
-
-await WebHost.RunAsync(view);
+await WebHost.HydrateAsync();

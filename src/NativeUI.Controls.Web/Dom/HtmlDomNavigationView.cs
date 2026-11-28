@@ -8,6 +8,8 @@ namespace NativeUI.Controls.Web;
 /// Synchronizes a <see cref="NavigationView"/> with its HTML navigation landmark and state attributes.
 /// </summary>
 [SupportedOSPlatform("browser")]
+[HtmlElement(typeof(NavigationView), "nui-navigationview")]
+[HtmlItemsSource(nameof(NavigationView.MenuItemsSource), nameof(NavigationView.ItemTemplate))]
 public sealed class HtmlDomNavigationView : HtmlDomControl
 {
     private readonly NavigationView _navigationView;

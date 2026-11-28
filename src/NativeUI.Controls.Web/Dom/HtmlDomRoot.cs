@@ -220,15 +220,14 @@ internal sealed class HtmlDomRoot : PresentationSource
     {
         string expectedTag = HtmlTagMapping.GetTag(element);
         JSObject? existing = DomInterop.GetChildElementAt(parentElement, childIndex);
-        if (existing is not null &&
-            string.Equals(DomInterop.GetTagName(existing), expectedTag, StringComparison.OrdinalIgnoreCase))
-        {
-            return HtmlDomElement.Create(element, parentElement);
-        }
-
         if (existing is not null)
         {
-            DomInterop.WarnConsole($"Hydration mismatch for {element.GetType().Name}: expected <{expectedTag}>, found <{DomInterop.GetTagName(existing)}>.");
+            string actualTag = DomInterop.GetTagName(existing);
+            if (!string.Equals(actualTag, expectedTag, StringComparison.OrdinalIgnoreCase))
+            {
+                DomInterop.WarnConsole($"Hydration mismatch for {element.GetType().Name}: expected <{expectedTag}>, found <{actualTag}>.");
+            }
+
             HtmlDomElement replacement = HtmlDomElement.Create(element, parentElement);
             if (replacement.Element is JSObject newEl)
             {
