@@ -1,0 +1,146 @@
+using System.Globalization;
+using NativeUI.Layout;
+using NativeUI.Media;
+
+namespace NativeUI.Controls.Web;
+
+/// <summary>
+/// Maps shared <see cref="UIElement"/> attributes and layout styles onto an <see cref="IHtmlWriter"/>.
+/// </summary>
+internal static class HtmlAttributeMapping
+{
+    public static void WriteElement(UIElement element, IHtmlWriter writer)
+    {
+        WriteCommon(element, writer);
+        WriteControl(element, writer);
+    }
+
+    public static void WriteCommon(UIElement element, IHtmlWriter writer)
+    {
+        string className = element.Class.ToString();
+        writer.SetAttribute("class", string.IsNullOrEmpty(className) ? null : className);
+        writer.SetAttribute("part", string.IsNullOrEmpty(element.PartName) ? null : element.PartName);
+        writer.SetAttribute("disabled", element.IsEnabled ? null : string.Empty);
+
+        if (element.Style is Style inlineStyle)
+        {
+            foreach ((string property, string? value) in StyleCssDeclarations.Get(inlineStyle))
+            {
+                writer.SetStyleProperty(property, value);
+            }
+        }
+
+        if (element.Parent is Grid)
+        {
+            WriteGridPlacement(writer, "grid-row", Grid.GetRow(element), Grid.GetRowSpan(element), alwaysWrite: true);
+            WriteGridPlacement(writer, "grid-column", Grid.GetColumn(element), Grid.GetColumnSpan(element), alwaysWrite: true);
+        }
+    }
+
+    private static void WriteGridPlacement(IHtmlWriter writer, string property, int index, int span, bool alwaysWrite = false)
+    {
+        if (!alwaysWrite && index <= 0 && span <= 1)
+        {
+            return;
+        }
+
+        if (span > 1)
+        {
+            writer.SetStyleProperty(property, string.Create(CultureInfo.InvariantCulture, $"{index + 1} / span {span}"));
+            return;
+        }
+
+        writer.SetStyleProperty(property, (index + 1).ToString(CultureInfo.InvariantCulture));
+    }
+
+    public static void WriteControl(UIElement element, IHtmlWriter writer)
+    {
+        switch (element)
+        {
+            case StackPanel panel:
+                writer.SetStyleProperty("display", "flex");
+                writer.SetStyleProperty("flex-direction", panel.Orientation == Orientation.Horizontal ? "row" : "column");
+                writer.SetStyleProperty("gap", panel.Spacing > 0 ? panel.Spacing.ToString("R", CultureInfo.InvariantCulture) + "px" : null);
+                break;
+
+            case Grid grid:
+                writer.SetStyleProperty("display", "grid");
+                writer.SetStyleProperty("grid-template-rows", FormatGridTracks(grid.Rows));
+                writer.SetStyleProperty("grid-template-columns", FormatGridTracks(grid.Columns));
+                writer.SetStyleProperty("row-gap", grid.RowSpacing > 0 ? grid.RowSpacing.ToString("R", CultureInfo.InvariantCulture) + "px" : null);
+                writer.SetStyleProperty("column-gap", grid.ColumnSpacing > 0 ? grid.ColumnSpacing.ToString("R", CultureInfo.InvariantCulture) + "px" : null);
+                break;
+
+            case SplitView splitView:
+                writer.SetAttribute("data-open", splitView.GetAttribute("data-open"));
+                writer.SetAttribute("data-closed", splitView.GetAttribute("data-closed"));
+                writer.SetAttribute("data-side", splitView.GetAttribute("data-side"));
+                writer.SetAttribute("data-display-mode", splitView.GetAttribute("data-display-mode"));
+                break;
+
+            case Button:
+                writer.SetAttribute("type", "button");
+                break;
+
+            case Input input:
+                writer.SetAttribute("type", "text");
+                writer.SetAttribute("value", string.IsNullOrEmpty(input.Value) ? null : input.Value);
+                writer.SetAttribute("placeholder", string.IsNullOrEmpty(input.Placeholder) ? null : input.Placeholder);
+                writer.SetAttribute("readonly", input.IsReadOnly ? string.Empty : null);
+                break;
+
+            case Image image:
+                if (image.Source is BitmapImage bitmap && !string.IsNullOrEmpty(bitmap.Uri))
+                {
+                    writer.SetAttribute("src", bitmap.Uri);
+                }
+
+                if (image.IsDecorative)
+                {
+                    writer.SetAttribute("alt", string.Empty);
+                }
+                else if (!string.IsNullOrEmpty(image.AltText))
+                {
+                    writer.SetAttribute("alt", image.AltText);
+                }
+
+                break;
+
+            case Dialog dialog:
+                writer.SetAttribute("open", dialog.IsOpen ? string.Empty : null);
+                break;
+
+            case Portal portal:
+                writer.SetAttribute("data-open", portal.IsOpen ? string.Empty : null);
+                break;
+        }
+    }
+
+    private static string? FormatGridTracks(IReadOnlyList<GridLength> tracks)
+    {
+        if (tracks.Count == 0)
+        {
+            return null;
+        }
+
+        string[] parts = new string[tracks.Count];
+        for (int i = 0; i < tracks.Count; i++)
+        {
+            GridLength track = tracks[i];
+            if (track.IsAuto)
+            {
+                parts[i] = "auto";
+            }
+            else if (track.IsStar)
+            {
+                parts[i] = track.Value.ToString("R", CultureInfo.InvariantCulture) + "fr";
+            }
+            else
+            {
+                parts[i] = track.Value.ToString("R", CultureInfo.InvariantCulture) + "px";
+            }
+        }
+
+        return string.Join(' ', parts);
+    }
+}

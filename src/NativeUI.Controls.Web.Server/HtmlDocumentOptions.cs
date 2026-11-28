@@ -1,0 +1,17 @@
+namespace NativeUI.Controls.Web.Server;
+
+/// <summary>
+/// Configures document metadata and stylesheet links written by <see cref="HtmlRenderer"/>.
+/// </summary>
+public sealed class HtmlDocumentOptions
+{
+    /// <summary>
+    /// Gets or sets the document <c>&lt;title&gt;</c> text.
+    /// </summary>
+    public string? Title { get; set; }
+
+    /// <summary>
+    /// Gets or sets the stylesheet URL linked from <c>&lt;head&gt;</c>. Defaults to <c>/_nativeui/styles.css</c>.
+    /// </summary>
+    public string StyleSheetHref { get; set; } = "/_nativeui/styles.css";
+}

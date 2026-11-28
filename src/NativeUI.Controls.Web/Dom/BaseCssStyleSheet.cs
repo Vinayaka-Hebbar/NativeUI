@@ -98,6 +98,29 @@ internal sealed class BaseCssStyleSheet : CssStyleSheet
     {
         rules.Add(Rule(
             CssSelector.Where(
+                CssSelector.Type("html"),
+                CssSelector.Type("body")),
+            new()
+            {
+                ["margin"] = "0",
+                ["padding"] = "0",
+                ["width"] = "100%",
+                ["height"] = "100%",
+                ["font-family"] = "system-ui, -apple-system, sans-serif"
+            }));
+
+        rules.Add(Rule(
+            CssSelector.Where(CssSelector.Type("native-ui")),
+            new()
+            {
+                ["display"] = "flex",
+                ["flex-direction"] = "column",
+                ["width"] = "100%",
+                ["height"] = "100%"
+            }));
+
+        rules.Add(Rule(
+            CssSelector.Where(
                 CssSelector.Type("native-ui"),
                 CssSelector.Descendant(CssSelector.Type("native-ui"), CssSelector.All())),
             new()

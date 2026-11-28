@@ -1,0 +1,72 @@
+using NativeUI.Controls;
+using NativeUI.Controls.Web.Server;
+using NativeUI.Core;
+using NativeUI.Graphics;
+using NativeUI.Layout;
+using NativeUI.Media;
+using NativeUI.Styling;
+using NativeUI.Tests;
+
+return TestRunner.RunSuite("NativeUI.Controls.Web.Server.Tests",
+[
+    ("Static SSR renders semantic HTML, classes, inline styles, and escapes text", RenderBasicTree),
+    ("Static SSR renders CanvasView to inline SVG without WASM or Skia", RenderCanvasToSvg),
+    ("Static SSR RenderDocument includes compiled base CSS and title", RenderFullDocument)
+]);
+
+static void RenderBasicTree()
+{
+    using View root = new()
+    {
+        Class = ["card"],
+        Style = new Style { Padding = new Thickness(12) }
+    };
+    root.Children.Add(new Text { Value = "Hello <SSR> & \"World\"" });
+    root.Children.Add(new Button { Text = "Save", IsEnabled = false });
+    root.Children.Add(new Input { Placeholder = "Email", IsReadOnly = true });
+    root.Children.Add(new Text { Value = "Hidden", IsVisible = false });
+
+    string html = HtmlRenderer.Render(root);
+
+    Assert.True(html.Contains("<div class=\"card\"", StringComparison.Ordinal));
+    Assert.True(html.Contains("padding:12px;", StringComparison.Ordinal));
+    Assert.True(html.Contains("<span>Hello &lt;SSR&gt; &amp; &quot;World&quot;</span>", StringComparison.Ordinal));
+    Assert.True(html.Contains("<button disabled type=\"button\">Save</button>", StringComparison.Ordinal));
+    Assert.True(html.Contains("<input type=\"text\" placeholder=\"Email\" readonly />", StringComparison.Ordinal));
+    Assert.False(html.Contains("Hidden", StringComparison.Ordinal));
+    Assert.False(html.Contains("data-node-id", StringComparison.Ordinal));
+}
+
+static void RenderCanvasToSvg()
+{
+    using CanvasView canvas = new()
+    {
+        Style = new Style { Width = 120, Height = 60 }
+    };
+    canvas.Draw += (_, args) =>
+    {
+        args.Context.DrawRectangle(new Rect(10, 10, 40, 20), new Paint(Color.FromRgbBytes(255, 0, 0), 1));
+    };
+
+    string html = HtmlRenderer.Render(canvas);
+
+    Assert.True(html.Contains("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"60\" viewBox=\"0 0 120 60\">", StringComparison.Ordinal));
+    Assert.True(html.Contains("<rect x=\"10\" y=\"10\" width=\"40\" height=\"20\" fill=\"#ff0000\" />", StringComparison.Ordinal));
+    Assert.True(html.Contains("</svg>", StringComparison.Ordinal));
+}
+
+static void RenderFullDocument()
+{
+    using View root = new();
+    root.Children.Add(new Text { Value = "SSR Page" });
+    using StringWriter writer = new();
+
+    HtmlRenderer.RenderDocument(root, writer, new HtmlDocumentOptions { Title = "My <Title>" });
+    string doc = writer.ToString();
+
+    Assert.True(doc.StartsWith("<!DOCTYPE html><html><head>", StringComparison.Ordinal));
+    Assert.True(doc.Contains("<title>My &lt;Title&gt;</title>", StringComparison.Ordinal));
+    Assert.True(doc.Contains("<link rel=\"stylesheet\" href=\"/_nativeui/styles.css\" />", StringComparison.Ordinal));
+    Assert.True(doc.Contains("<body><native-ui><div><span>SSR Page</span></div></native-ui></body></html>", StringComparison.Ordinal));
+    Assert.True(HtmlRenderer.RenderStyleSheet().Length > 0);
+}

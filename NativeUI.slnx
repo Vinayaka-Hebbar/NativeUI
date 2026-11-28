@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/NativeUI.Build/NativeUI.Build.csproj" />
     <Project Path="src/NativeUI.Controls.MacOS/NativeUI.Controls.MacOS.csproj" />
+    <Project Path="src/NativeUI.Controls.Web.Server/NativeUI.Controls.Web.Server.csproj" />
     <Project Path="src/NativeUI.Controls.Web/NativeUI.Controls.Web.csproj" />
     <Project Path="src/NativeUI.Controls/NativeUI.Controls.csproj" />
     <Project Path="src/NativeUI.Core/NativeUI.Core.csproj" />
@@ -18,10 +19,12 @@
     <Project Path="samples/HelloWorld.Web/HelloWorld.Web.csproj" />
     <Project Path="samples/NativeUI.Sample.MacOS/NativeUI.Sample.MacOS.csproj" />
     <Project Path="samples/NativeUI.Sample.Shared/NativeUI.Sample.Shared.csproj" />
+    <Project Path="samples/NativeUI.Sample.Web.Server/NativeUI.Sample.Web.Server.csproj" />
     <Project Path="samples/NativeUI.Sample.Web/NativeUI.Sample.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NativeUI.Controls.Tests/NativeUI.Controls.Tests.csproj" />
+    <Project Path="tests/NativeUI.Controls.Web.Server.Tests/NativeUI.Controls.Web.Server.Tests.csproj" />
     <Project Path="tests/NativeUI.Controls.Web.Tests/NativeUI.Controls.Web.Tests.csproj" />
     <Project Path="tests/NativeUI.Core.Tests/NativeUI.Core.Tests.csproj" />
     <Project Path="tests/NativeUI.Css.Compiler.Tests/NativeUI.Css.Compiler.Tests.csproj" />
