@@ -182,6 +182,7 @@ public class HtmlDomElement : IElementHandler, IHtmlWriter, IDisposable
             Image image => new HtmlDomImage(image, element),
             Svg svg => new HtmlDomVector(svg, element),
             Shapes.Shape shape => new HtmlDomVector(shape, element),
+            Viewport3D viewport3D => new HtmlDomViewport3D(viewport3D, element),
             CanvasView canvasView => new HtmlDomCanvas(canvasView, element),
             Button button => new HtmlDomButton(button, element),
             Input input => new HtmlDomInput(input, element),

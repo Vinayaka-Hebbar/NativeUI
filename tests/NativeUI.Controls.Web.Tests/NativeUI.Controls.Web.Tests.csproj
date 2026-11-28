@@ -16,6 +16,7 @@
     <ProjectReference Include="..\..\src\NativeUI.Css\NativeUI.Css.csproj" />
     <ProjectReference Include="..\..\src\NativeUI.Xaml\NativeUI.Xaml.csproj" />
     <ProjectReference Include="..\..\src\NativeUI.Controls\NativeUI.Controls.csproj" />
+    <ProjectReference Include="..\..\src\NativeUI.Graphics3D\NativeUI.Graphics3D.csproj" />
     <ProjectReference Include="..\..\src\NativeUI.Controls.Web\NativeUI.Controls.Web.csproj" />
     <ProjectReference Include="..\..\samples\NativeUI.Sample.Shared\NativeUI.Sample.Shared.csproj" />
   </ItemGroup>

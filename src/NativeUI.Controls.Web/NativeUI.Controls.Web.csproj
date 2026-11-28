@@ -13,6 +13,11 @@
     <ProjectReference Include="..\NativeUI.Core\NativeUI.Core.csproj" />
     <ProjectReference Include="..\NativeUI.Css\NativeUI.Css.csproj" />
     <ProjectReference Include="..\NativeUI.Controls\NativeUI.Controls.csproj" />
+    <ProjectReference Include="..\NativeUI.Graphics3D\NativeUI.Graphics3D.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Shaders\Scene.wgsl" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,9 +1,12 @@
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using NativeUI.Controls;
 using NativeUI.Controls.Web;
 using NativeUI.Core;
 using NativeUI.Css;
 using NativeUI.Graphics;
+using NativeUI.Graphics3D;
 using NativeUI.Layout;
 using NativeUI.Media;
 using NativeUI.Sample;
@@ -57,7 +60,8 @@ int exitCode = TestRunner.RunSuite("NativeUI.Controls.Web.Tests",
     ("Select mounts as nui-select custom element and manages selection attributes", TestSelectDomProxy),
     ("Image uses native roots and Portal uses a custom root while Dialog retains native semantics", TestCustomElementRoots),
     ("UIElement SizeChanged event tracks rendered dimensions and notifies peer", TestSizeChangedSubscription),
-    ("HtmlDomRoot derives from PresentationSource and shares monotonic NodeIds with elements", TestPresentationSourceAndNodeId)
+    ("HtmlDomRoot derives from PresentationSource and shares monotonic NodeIds with elements", TestPresentationSourceAndNodeId),
+    ("WebGPU WGSL structs match Graphics3D buffer layouts and Viewport3D mounts headlessly", TestWebGpuLayoutsAndViewport)
 ]);
 
 return exitCode;
@@ -1122,6 +1126,37 @@ static void TestPresentationSourceAndNodeId()
     int secondNodeId = child.NodeId;
     Assert.True(secondNodeId > firstNodeId);
     Assert.Equal(secondNodeId, GetElement(child).NodeId);
+}
+
+static void TestWebGpuLayoutsAndViewport()
+{
+    Assert.Equal(336, Unsafe.SizeOf<SceneFrame>());
+    Assert.Equal(32, Unsafe.SizeOf<SceneLight>());
+    Assert.Equal(176, Unsafe.SizeOf<MeshInstance>());
+    Assert.Equal(40, Unsafe.SizeOf<SceneVertex>());
+    Assert.Equal(96, Unsafe.SizeOf<PostProcessFrame>());
+
+    Assert.Equal((nint)0, Marshal.OffsetOf<SceneFrame>(nameof(SceneFrame.ViewProjection)));
+    Assert.Equal((nint)64, Marshal.OffsetOf<SceneFrame>(nameof(SceneFrame.InverseViewProjection)));
+    Assert.Equal((nint)128, Marshal.OffsetOf<SceneFrame>(nameof(SceneFrame.SkyTopColor)));
+    Assert.Equal((nint)320, Marshal.OffsetOf<SceneFrame>(nameof(SceneFrame.AmbientLight)));
+    Assert.Equal((nint)324, Marshal.OffsetOf<SceneFrame>(nameof(SceneFrame.LightCount)));
+
+    Assert.Equal((nint)0, Marshal.OffsetOf<MeshInstance>(nameof(MeshInstance.World)));
+    Assert.Equal((nint)64, Marshal.OffsetOf<MeshInstance>(nameof(MeshInstance.NormalTransform)));
+    Assert.Equal((nint)128, Marshal.OffsetOf<MeshInstance>(nameof(MeshInstance.Color)));
+    Assert.Equal((nint)160, Marshal.OffsetOf<MeshInstance>(nameof(MeshInstance.MaterialParameters)));
+
+    Assert.Equal((nint)0, Marshal.OffsetOf<PostProcessFrame>(nameof(PostProcessFrame.Tonemap)));
+    Assert.Equal((nint)80, Marshal.OffsetOf<PostProcessFrame>(nameof(PostProcessFrame.VignetteParameters)));
+
+    using Stream? shaderStream = typeof(HtmlDomViewport3D).Assembly.GetManifestResourceStream("NativeUI.Controls.Web.Shaders.Scene.wgsl");
+    Assert.True(shaderStream is not null && shaderStream.Length > 0);
+
+    using Viewport3D viewport = new() { Scene = new Scene3D() };
+    using HtmlDomRoot host = new();
+    host.MountHeadless(viewport);
+    Assert.True(viewport.Handler is HtmlDomViewport3D);
 }
 
 static HtmlDomElement GetElement(UIElement element)
