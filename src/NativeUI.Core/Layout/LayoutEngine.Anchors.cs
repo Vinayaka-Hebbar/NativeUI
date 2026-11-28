@@ -45,12 +45,12 @@ public sealed partial class LayoutEngine
         private readonly Dictionary<ILayoutNode, Rect> _external = new(ReferenceEqualityComparer.Instance);
         private readonly List<Entry> _pending = [];
 
-        internal AnchorLayout(LayoutEngine engine, ILayoutNode root, IReadOnlyList<LayoutBox> precedingTrees)
+        internal AnchorLayout(LayoutEngine engine, ILayoutNode root, IReadOnlyList<ILayoutNode> precedingTrees)
         {
             _engine = engine;
             _root = root;
             Index(root, null, null);
-            foreach (LayoutBox tree in precedingTrees)
+            foreach (ILayoutNode tree in precedingTrees)
             {
                 IndexExternal(tree);
             }
@@ -113,16 +113,19 @@ public sealed partial class LayoutEngine
             }
         }
 
-        private void IndexExternal(LayoutBox box)
+        private void IndexExternal(ILayoutNode node)
         {
-            if (box.Element is ILayoutNode node)
+            if (!node.IsVisible || node.LayoutState is not LayoutState state)
             {
-                _external[node] = box.Style.Transform is StyleTransform transform
-                    ? transform.TransformBounds(box.BorderBox, box.BorderBox)
-                    : box.BorderBox;
+                return;
             }
 
-            foreach (LayoutBox child in box.Children)
+            Rect borderBox = state.BorderBox;
+            _external[node] = node.ComputedStyle.Transform is StyleTransform transform
+                ? transform.TransformBounds(borderBox, borderBox)
+                : borderBox;
+
+            foreach (ILayoutNode child in node.LayoutChildren)
             {
                 IndexExternal(child);
             }

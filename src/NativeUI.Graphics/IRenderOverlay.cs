@@ -1,3 +1,4 @@
+using NativeUI.Controls;
 using NativeUI.Core;
 using NativeUI.Layout;
 
@@ -6,16 +7,16 @@ namespace NativeUI.Graphics;
 /// <summary>
 /// Describes a completed layout pass to an <see cref="IRenderOverlay"/>.
 /// </summary>
-/// <param name="Root">The root layout box, in logical coordinates.</param>
+/// <param name="Root">The root element, in logical coordinates.</param>
 /// <param name="Viewport">The logical size of the drawing area.</param>
 /// <param name="LayoutDuration">The time this pass spent computing layout.</param>
 /// <param name="TextMeasurer">Creates text layouts for the overlay, which the overlay owns and disposes.</param>
-public readonly record struct RenderPass(LayoutBox Root, Size Viewport, TimeSpan LayoutDuration, ITextMeasurer TextMeasurer)
+public readonly record struct RenderPass(UIElement Root, Size Viewport, TimeSpan LayoutDuration, ITextMeasurer TextMeasurer)
 {
     /// <summary>
-    /// Gets the completed portal layouts in drawing order, excluding portals hosted in their own windows.
+    /// Gets the completed portals in drawing order, excluding portals hosted in their own windows.
     /// </summary>
-    public IReadOnlyList<LayoutBox> PortalBoxes { get; init; } = [];
+    public IReadOnlyList<Portal> Portals { get; init; } = [];
 }
 
 /// <summary>

@@ -44,14 +44,14 @@ internal static class ViewStyleSheetTests
         group.Items.Add(bottom);
         root.Children.Add(group);
         LayoutEngine engine = new(SkiaTextShaper.Shared);
-        LayoutBox layout = engine.ComputeLayout(group, new Size(400, 200));
+        engine.ComputeLayout(group, new Size(400, 200));
         Assert.True(top.ComputedStyle.Width.IsAuto);
-        Assert.Equal(layout.Children[2].BorderBox.Width, layout.Children[0].BorderBox.Width);
-        Assert.Equal(layout.Children[2].BorderBox.Width, layout.Children[1].BorderBox.Width);
+        Assert.Equal(((ILayoutNode)bottom).LayoutState!.BorderBox.Width, ((ILayoutNode)top).LayoutState!.BorderBox.Width);
+        Assert.Equal(((ILayoutNode)bottom).LayoutState!.BorderBox.Width, ((ILayoutNode)middle).LayoutState!.BorderBox.Width);
         group.Orientation = Orientation.Horizontal;
-        layout = engine.ComputeLayout(group, new Size(400, 200));
+        engine.ComputeLayout(group, new Size(400, 200));
         Assert.True(top.ComputedStyle.Width.IsFitContent);
-        Assert.True(layout.Children[0].BorderBox.Width < layout.Children[2].BorderBox.Width);
+        Assert.True(((ILayoutNode)top).LayoutState!.BorderBox.Width < ((ILayoutNode)bottom).LayoutState!.BorderBox.Width);
     }
 
     internal static void VerifyScopedApplicationAndDescendants()

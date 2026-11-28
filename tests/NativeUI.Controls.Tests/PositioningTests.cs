@@ -24,11 +24,11 @@ internal static class PositioningTests
         root.Children.Add(trigger);
         root.Children.Add(popup);
         LayoutEngine engine = new(SkiaTextShaper.Shared);
-        LayoutBox box = engine.ComputeLayout(root, new Size(400, 300));
-        Assert.Equal(new Rect(30, 60, 80, 30), box.Children[1].BorderBox);
+        engine.ComputeLayout(root, new Size(400, 300));
+        Assert.Equal(new Rect(30, 60, 80, 30), ((ILayoutNode)popup).LayoutState!.BorderBox);
         trigger.Height = 70;
-        box = engine.ComputeLayout(root, new Size(400, 300));
-        Assert.Equal(90.0, box.Children[1].BorderBox.Y);
+        engine.ComputeLayout(root, new Size(400, 300));
+        Assert.Equal(90.0, ((ILayoutNode)popup).LayoutState!.BorderBox.Y);
     }
 
     public static void VerifyAnchorInsetsAndFallbacks()
@@ -46,16 +46,16 @@ internal static class PositioningTests
         root.Children.Add(trigger);
         root.Children.Add(popup);
         LayoutEngine engine = new(SkiaTextShaper.Shared);
-        LayoutBox box = engine.ComputeLayout(root, new Size(300, 100));
+        engine.ComputeLayout(root, new Size(300, 100));
         // Neither side fits, so the authored position remains in use.
-        Assert.Equal(60.0, box.Children[1].BorderBox.Y);
+        Assert.Equal(60.0, ((ILayoutNode)popup).LayoutState!.BorderBox.Y);
         trigger.Style = new Style { Width = 100, Height = 20, AnchorName = "--trigger", Margin = new ThicknessValue(60, 0, 0, 20) };
         trigger.Height = 20;
-        box = engine.ComputeLayout(root, new Size(300, 100));
-        Assert.Equal(10.0, box.Children[1].BorderBox.Y);
+        engine.ComputeLayout(root, new Size(300, 100));
+        Assert.Equal(10.0, ((ILayoutNode)popup).LayoutState!.BorderBox.Y);
         popup.Style = new Style { Position = Position.Fixed, Width = 80, Height = 50, Top = InsetValue.Anchor(AnchorSide.Bottom, "--trigger"), Right = InsetValue.Anchor(AnchorSide.Right, "--trigger") };
-        box = engine.ComputeLayout(root, new Size(300, 100));
-        Assert.Equal(new Rect(40, 80, 80, 50), box.Children[1].BorderBox);
+        engine.ComputeLayout(root, new Size(300, 100));
+        Assert.Equal(new Rect(40, 80, 80, 50), ((ILayoutNode)popup).LayoutState!.BorderBox);
     }
 
     public static void VerifyLaterInFlowAnchor()
@@ -65,9 +65,8 @@ internal static class PositioningTests
         View trigger = new() { Style = new Style { Width = 100, Height = 40, AnchorName = "--later" } };
         root.Children.Add(popup);
         root.Children.Add(trigger);
-        LayoutBox box = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(300, 200));
-        LayoutBox popupBox = box.Children.Single(child => ReferenceEquals(child.Element, popup));
-        Assert.Equal(40.0, popupBox.BorderBox.Y);
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(300, 200));
+        Assert.Equal(40.0, ((ILayoutNode)popup).LayoutState!.BorderBox.Y);
     }
 
     /// <summary>Verifies that area constraints do not leak into descendant measurement or replace computed styles.</summary>
@@ -96,13 +95,12 @@ internal static class PositioningTests
         root.Children.Add(popup);
         ComputedStyle style = popup.ComputedStyle;
 
-        LayoutBox result = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(300, 300));
-        LayoutBox popupBox = result.Children.Single(child => ReferenceEquals(child.Element, popup));
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(300, 300));
+        LayoutState popupState = ((ILayoutNode)popup).LayoutState!;
 
-        Assert.Equal(new Rect(20, 60, 140, 120), popupBox.BorderBox);
-        Assert.Equal(new Size(70, 60), popupBox.Children[0].BorderBox.Size);
+        Assert.Equal(new Rect(20, 60, 140, 120), popupState.BorderBox);
+        Assert.Equal(new Size(70, 60), ((ILayoutNode)content).LayoutState!.BorderBox.Size);
         Assert.Same(style, popup.ComputedStyle);
-        Assert.Same(style, popupBox.Style);
     }
 
     /// <summary>Verifies that diagonal fallback swaps size limits without modifying the computed style.</summary>
@@ -126,10 +124,9 @@ internal static class PositioningTests
         root.Children.Add(popup);
         ComputedStyle style = popup.ComputedStyle;
 
-        LayoutBox result = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(300, 200));
-        LayoutBox popupBox = result.Children.Single(child => ReferenceEquals(child.Element, popup));
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(300, 200));
 
-        Assert.Equal(new Rect(80, 100, 100, 60), popupBox.BorderBox);
+        Assert.Equal(new Rect(80, 100, 100, 60), ((ILayoutNode)popup).LayoutState!.BorderBox);
         Assert.Same(style, popup.ComputedStyle);
         Assert.Equal(WidthValue.Pixels(40), style.Width);
         Assert.Equal(HeightValue.Pixels(100), style.Height);
@@ -155,14 +152,14 @@ internal static class PositioningTests
         root.Children.Add(popup);
         LayoutEngine engine = new(SkiaTextShaper.Shared);
 
-        LayoutBox initial = engine.ComputeLayout(root, new Size(300, 200));
-        Assert.Equal(80.0, initial.Children[1].BorderBox.Y);
+        engine.ComputeLayout(root, new Size(300, 200));
+        Assert.Equal(80.0, ((ILayoutNode)popup).LayoutState!.BorderBox.Y);
         trigger.Style.Margin = new ThicknessValue(80, 0, 0, 0);
-        LayoutBox moved = engine.ComputeLayout(root, new Size(300, 200));
-        Assert.Equal(20.0, moved.Children[1].BorderBox.Y);
+        engine.ComputeLayout(root, new Size(300, 200));
+        Assert.Equal(20.0, ((ILayoutNode)popup).LayoutState!.BorderBox.Y);
         popupStyle.Height = 50;
-        LayoutBox resized = engine.ComputeLayout(root, new Size(300, 200));
-        Assert.Equal(100.0, resized.Children[1].BorderBox.Y);
+        engine.ComputeLayout(root, new Size(300, 200));
+        Assert.Equal(100.0, ((ILayoutNode)popup).LayoutState!.BorderBox.Y);
     }
 
     /// <summary>Verifies that moving an anchor does not remeasure an unrelated intrinsic-size sibling.</summary>
@@ -189,10 +186,10 @@ internal static class PositioningTests
 
         engine.ComputeLayout(root, new Size(300, 300));
         trigger.Height = 70;
-        LayoutBox moved = engine.ComputeLayout(root, new Size(300, 300));
+        engine.ComputeLayout(root, new Size(300, 300));
 
         Assert.Equal(count, sibling.MeasureCount);
-        Assert.Equal(70.0, moved.Children.Single(child => ReferenceEquals(child.Element, popup)).BorderBox.Y);
+        Assert.Equal(70.0, ((ILayoutNode)popup).LayoutState!.BorderBox.Y);
         Assert.Same(style, popup.ComputedStyle);
     }
 
@@ -225,10 +222,10 @@ internal static class PositioningTests
         root.Children.Add(second);
         root.Children.Add(third);
 
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(300, 500));
-        LayoutBox firstBox = layout.Children[0];
-        LayoutBox secondBox = layout.Children[1];
-        LayoutBox thirdBox = layout.Children[2];
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(300, 500));
+        LayoutState firstBox = ((ILayoutNode)first).LayoutState!;
+        LayoutState secondBox = ((ILayoutNode)second).LayoutState!;
+        LayoutState thirdBox = ((ILayoutNode)third).LayoutState!;
 
         // First child is at (0, 0) with height 40
         Assert.Equal(0.0, firstBox.BorderBox.X);
@@ -262,10 +259,8 @@ internal static class PositioningTests
         };
         card.Children.Add(badge);
 
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(card, new Size(600, 600));
-        Assert.Equal(1, layout.Children.Count);
-
-        LayoutBox badgeBox = layout.Children[0];
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(card, new Size(600, 600));
+        LayoutState badgeBox = ((ILayoutNode)badge).LayoutState!;
         // Right: 12 on a 400px card -> X = 400 - 12 - 60 = 328
         Assert.Equal(328.0, badgeBox.BorderBox.X);
         Assert.Equal(8.0, badgeBox.BorderBox.Y);
@@ -292,8 +287,8 @@ internal static class PositioningTests
         };
         card.Children.Add(banner);
 
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(card, new Size(600, 600));
-        LayoutBox bannerBox = layout.Children[0];
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(card, new Size(600, 600));
+        LayoutState bannerBox = ((ILayoutNode)banner).LayoutState!;
 
         // Left 20, Right 30 -> Width = 400 - 20 - 30 = 350, X = 20
         Assert.Equal(20.0, bannerBox.BorderBox.X);
@@ -320,8 +315,8 @@ internal static class PositioningTests
         };
         card.Children.Add(badgeText);
 
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(card, new Size(600, 600));
-        LayoutBox badgeBox = layout.Children[0];
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(card, new Size(600, 600));
+        LayoutState badgeBox = ((ILayoutNode)badgeText).LayoutState!;
 
         // An absolute element with unset width must shrink to fit content rather than filling the 500px card
         Assert.True(badgeBox.BorderBox.Width < 200, "Unset width on absolute element must shrink to fit content.");
@@ -346,13 +341,14 @@ internal static class PositioningTests
         container.Children.Add(absoluteOverlay);
         container.Children.Add(inFlowSecond);
 
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(container, new Size(300, 300));
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(container, new Size(300, 300));
+        IReadOnlyList<ILayoutNode> painted = LayoutEngine.OrderForPainting(((ILayoutNode)container).LayoutChildren);
 
-        // In-flow children must come first in child list, followed by positioned children
-        Assert.Equal(3, layout.Children.Count);
-        Assert.Same(inFlowFirst, layout.Children[0].Element);
-        Assert.Same(inFlowSecond, layout.Children[1].Element);
-        Assert.Same(absoluteOverlay, layout.Children[2].Element);
+        // In-flow children must come first in paint order, followed by positioned children
+        Assert.Equal(3, painted.Count);
+        Assert.Same(inFlowFirst, painted[0]);
+        Assert.Same(inFlowSecond, painted[1]);
+        Assert.Same(absoluteOverlay, painted[2]);
     }
 
     public static void VerifyPortalDefaultsToFixedPositionAndSkipsFlow()
@@ -365,11 +361,10 @@ internal static class PositioningTests
         root.Children.Add(content);
         root.Children.Add(portal);
 
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(400, 300));
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(400, 300));
 
-        // Fixed portal must not participate in in-flow layout box tree
-        Assert.Equal(1, layout.Children.Count);
-        Assert.Same(content, layout.Children[0].Element);
+        // Fixed portal must not participate in layout
+        Assert.Null(((ILayoutNode)portal).LayoutState);
     }
 
     public static void VerifyAbsoluteChildExtendsScrollExtentAndScrolls()
@@ -395,18 +390,17 @@ internal static class PositioningTests
         scroll.Children.Add(farChild);
 
         LayoutEngine engine = new(SkiaTextShaper.Shared);
-        LayoutBox layout = engine.ComputeLayout(scroll, new Size(200, 150));
+        engine.ComputeLayout(scroll, new Size(200, 150));
 
         // Extent must encompass the absolute child at top: 300, height: 60 -> 360
         Assert.True(scroll.ExtentHeight >= 360, $"ExtentHeight should be at least 360, got {scroll.ExtentHeight}");
 
         // Scroll down to 100px
         scroll.ScrollTo(0, 100);
-        LayoutBox scrolledLayout = engine.ComputeLayout(scroll, new Size(200, 150));
+        engine.ComputeLayout(scroll, new Size(200, 150));
 
         // Far child must be translated by -100px: 300 - 100 = 200
-        LayoutBox scrolledFarChild = scrolledLayout.Children[1];
-        Assert.Equal(200.0, scrolledFarChild.BorderBox.Y);
+        Assert.Equal(200.0, ((ILayoutNode)farChild).LayoutState!.BorderBox.Y);
     }
 
     public static void VerifyAbsolutePositioningAppliesMarginOnce()
@@ -433,8 +427,8 @@ internal static class PositioningTests
         card.Children.Add(badge);
 
         Assert.Equal(new Thickness(5, 0, 0, 10), badge.ComputedStyle.Margin);
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(card, new Size(300, 200));
-        LayoutBox badgeBox = layout.Children[0];
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(card, new Size(300, 200));
+        LayoutState badgeBox = ((ILayoutNode)badge).LayoutState!;
 
         Assert.Equal(30.0, badgeBox.BorderBox.X);
         Assert.Equal(20.0, badgeBox.BorderBox.Y);
@@ -473,9 +467,8 @@ internal static class PositioningTests
         staticPanel.Children.Add(absText);
         outer.Children.Add(staticPanel);
 
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(outer, new Size(400, 300));
-        LayoutBox panelBox = layout.Children[0];
-        LayoutBox textBox = panelBox.Children[0];
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(outer, new Size(400, 300));
+        LayoutState textBox = ((ILayoutNode)absText).LayoutState!;
 
         Assert.Equal(20.0, textBox.BorderBox.X);
         Assert.Equal(10.0, textBox.BorderBox.Y);
@@ -508,19 +501,17 @@ internal static class PositioningTests
         scroll.Children.Add(fixedOverlay);
 
         LayoutEngine engine = new(SkiaTextShaper.Shared);
-        LayoutBox layout = engine.ComputeLayout(scroll, new Size(300, 400));
+        engine.ComputeLayout(scroll, new Size(300, 400));
 
-        Assert.Equal(2, layout.Children.Count);
-        LayoutBox fixedBox = layout.Children[1];
+        LayoutState fixedBox = ((ILayoutNode)fixedOverlay).LayoutState!;
         Assert.Equal(25.0, fixedBox.BorderBox.X);
         Assert.Equal(15.0, fixedBox.BorderBox.Y);
 
         scroll.ScrollTo(0, 100);
-        LayoutBox scrolledLayout = engine.ComputeLayout(scroll, new Size(300, 400));
-        LayoutBox scrolledFixedBox = scrolledLayout.Children[1];
+        engine.ComputeLayout(scroll, new Size(300, 400));
 
-        Assert.Equal(25.0, scrolledFixedBox.BorderBox.X);
-        Assert.Equal(15.0, scrolledFixedBox.BorderBox.Y);
+        Assert.Equal(25.0, fixedBox.BorderBox.X);
+        Assert.Equal(15.0, fixedBox.BorderBox.Y);
     }
 
     public static void VerifyTextMeasurementObeysFitContent()
@@ -533,8 +524,8 @@ internal static class PositioningTests
         };
         root.Children.Add(fitText);
 
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(500, 200));
-        LayoutBox textBox = layout.Children[0];
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(500, 200));
+        LayoutState textBox = ((ILayoutNode)fitText).LayoutState!;
 
         Assert.True(textBox.BorderBox.Width < 150, $"Expected fit-content width < 150, got {textBox.BorderBox.Width}");
     }

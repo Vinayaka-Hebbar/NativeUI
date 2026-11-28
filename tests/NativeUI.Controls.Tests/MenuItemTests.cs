@@ -17,15 +17,16 @@ internal static class MenuItemTests
         menu.Children.Add(plain);
         menu.Children.Add(checkable);
 
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(menu, new Size(220, 300));
-        LayoutBox row = layout.Children[0];
-        LayoutBox checkedRow = layout.Children[1];
-        LayoutBox icon = row.Children[0];
-        LayoutBox label = row.Children[1];
-        LayoutBox shortcut = row.Children[2];
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(menu, new Size(220, 300));
+        LayoutState row = ((ILayoutNode)plain).LayoutState!;
+        LayoutState checkedRow = ((ILayoutNode)checkable).LayoutState!;
+        LayoutState icon = ((ILayoutNode)plain.Children[0]).LayoutState!;
+        LayoutState label = ((ILayoutNode)plain.Children[1]).LayoutState!;
+        LayoutState shortcut = ((ILayoutNode)plain.Children[2]).LayoutState!;
+        LayoutState checkedLabel = ((ILayoutNode)checkable.Children[1]).LayoutState!;
 
         Assert.Equal(label.BorderBox.Y, shortcut.BorderBox.Y, "The shortcut must share the label's top edge, without a vertical margin.");
-        Assert.Equal(label.BorderBox.X, checkedRow.Children[1].BorderBox.X, "Labels must align across checked and unchecked items.");
+        Assert.Equal(label.BorderBox.X, checkedLabel.BorderBox.X, "Labels must align across checked and unchecked items.");
         Assert.True(label.BorderBox.X >= icon.BorderBox.Right + 8, "The icon gutter must include horizontal spacing.");
         Assert.True(shortcut.BorderBox.X >= label.BorderBox.Right + 16, "The shortcut must have horizontal spacing after the label.");
         Assert.Equal(row.BorderBox.Height, checkedRow.BorderBox.Height, "Shortcuts must not inflate the menu row height.");
@@ -61,8 +62,8 @@ internal static class MenuItemTests
 
         using View customIcon = new() { Width = 40, Height = 20 };
         item.Icon = customIcon;
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(item, new Size(220, 100));
-        Assert.Equal(40.0, layout.Children[0].BorderBox.Width, "The host must accommodate a wider custom icon.");
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(item, new Size(220, 100));
+        Assert.Equal(40.0, ((ILayoutNode)item.Children[0]).LayoutState!.BorderBox.Width, "The host must accommodate a wider custom icon.");
         item.IsCheckable = true;
         item.IsChecked = true;
         Assert.True(icon.ComputedStyle.Width.IsAuto, "Check state updates must not overwrite icon sizing.");

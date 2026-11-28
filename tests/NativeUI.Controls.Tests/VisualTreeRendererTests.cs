@@ -20,8 +20,8 @@ public static class VisualTreeRendererTests
         Text text1 = new() { Value = "Initial retained text" };
         root.Children.Add(text1);
 
-        LayoutBox firstPass = renderer.Render(context, root, new Size(200, 200));
-        ITextLayout retainedLayout = firstPass.Children[0].TextLayout!;
+        renderer.Render(context, root, new Size(200, 200));
+        ITextLayout retainedLayout = ((ILayoutNode)text1).LayoutState!.TextLayout!;
         Assert.NotNull(retainedLayout);
         Assert.False(inner.DisposedLayouts.Contains(retainedLayout));
 
@@ -136,7 +136,7 @@ public static class VisualTreeRendererTests
         Assert.Equal(1, sizeChanges);
         Assert.Equal(2, overlay.DrawCount);
         Assert.True(ReferenceEquals(pass.Root, overlay.LastPass.Root));
-        Assert.True(ReferenceEquals(pass.Root.Children[0].TextLayout, context.LastTextLayout));
+        Assert.True(ReferenceEquals(((ILayoutNode)text).LayoutState!.TextLayout, context.LastTextLayout));
         Assert.Equal("Completed layout", context.LastTextLayout?.Text);
         Assert.Equal(context.SaveCount, context.RestoreCount);
     }
@@ -154,13 +154,13 @@ public static class VisualTreeRendererTests
         renderer.Overlays.Add(overlay);
 
         RenderPass pass = renderer.ComputeLayout(root, new Size(400, 300));
-        Assert.Equal(1, pass.PortalBoxes.Count);
-        Assert.True(ReferenceEquals(pass.PortalBoxes, renderer.PortalBoxes));
+        Assert.Equal(1, pass.Portals.Count);
+        Assert.True(ReferenceEquals(pass.Portals, renderer.Portals));
         renderer.Draw(context, pass);
 
-        Assert.True(ReferenceEquals(pass.PortalBoxes, overlay.LastPass.PortalBoxes));
-        Assert.True(ReferenceEquals(pass.PortalBoxes[0], renderer.PortalBoxes[0]));
-        Assert.Equal(pass.PortalBoxes[0].BorderBox, portal.Bounds);
+        Assert.True(ReferenceEquals(pass.Portals, overlay.LastPass.Portals));
+        Assert.True(ReferenceEquals(pass.Portals[0], renderer.Portals[0]));
+        Assert.Equal(((ILayoutNode)pass.Portals[0]).LayoutState!.BorderBox, portal.Bounds);
     }
 
     public static void VerifyLayoutWithoutDrawingReleasesText()
@@ -169,7 +169,7 @@ public static class VisualTreeRendererTests
         VisualTreeRenderer renderer = new(measurer);
         Text root = new() { Value = "Measured without drawing" };
         RenderPass pass = renderer.ComputeLayout(root, new Size(200, 100));
-        ITextLayout textLayout = pass.Root.TextLayout ?? throw new InvalidOperationException("Missing text layout.");
+        ITextLayout textLayout = ((ILayoutNode)pass.Root).LayoutState?.TextLayout ?? throw new InvalidOperationException("Missing text layout.");
 
         renderer.Dispose();
 

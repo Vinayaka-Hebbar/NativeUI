@@ -8,7 +8,7 @@ using NativeUI.Media;
 namespace NativeUI.Graphics;
 
 /// <summary>
-/// Traverses a <see cref="UIElement"/> hierarchy, computes its <see cref="LayoutBox"/> geometry via <see cref="LayoutEngine"/>,
+/// Traverses a <see cref="UIElement"/> hierarchy, computes its layout via <see cref="LayoutEngine"/>,
 /// and issues drawing commands (including text selection highlights and shaped text layouts) to a <see cref="DrawingContext"/>.
 /// </summary>
 public sealed class VisualTreeRenderer : IDisposable
@@ -47,16 +47,16 @@ public sealed class VisualTreeRenderer : IDisposable
     public IList<IRenderOverlay> Overlays { get; } = [];
 
     /// <summary>
-    /// Gets the layout boxes of the open portals drawn in the last pass, in drawing order. A portal that
+    /// Gets the open portals drawn in the last pass, in drawing order. A portal that
     /// <see cref="IWindowHostedElement.HasOwnWindow"/> is not among them.
     /// </summary>
-    public IReadOnlyList<LayoutBox> PortalBoxes { get; private set; } = [];
+    public IReadOnlyList<Portal> Portals { get; private set; } = [];
 
     /// <summary>
     /// Computes layout for <paramref name="root"/> within <paramref name="logicalViewport"/> and draws the visual tree
     /// into <paramref name="context"/> at the specified DPI <paramref name="scaleFactor"/>.
     /// </summary>
-    public LayoutBox Render(
+    public void Render(
         DrawingContext context,
         UIElement root,
         Size logicalViewport,
@@ -69,7 +69,6 @@ public sealed class VisualTreeRenderer : IDisposable
 
         RenderPass pass = ComputeLayout(root, logicalViewport, context.ImageDecoder);
         Draw(context, pass, scaleFactor, background);
-        return pass.Root;
     }
 
     /// <summary>
@@ -79,7 +78,7 @@ public sealed class VisualTreeRenderer : IDisposable
     /// <param name="logicalViewport">The available size in logical pixels.</param>
     /// <param name="imageDecoder">The decoder used to attach image sources before measurement.</param>
     /// <returns>
-    /// The completed geometry, borrowing retained text resources until a subsequent successful layout or disposal.
+    /// The completed pass metadata, borrowing retained text resources until a subsequent successful layout or disposal.
     /// </returns>
     public RenderPass ComputeLayout(UIElement root, Size logicalViewport, IImageDecoder? imageDecoder = null)
     {
@@ -96,23 +95,23 @@ public sealed class VisualTreeRenderer : IDisposable
         _images.Clear();
         _images.UnionWith(currentImages);
         long layoutStart = Stopwatch.GetTimestamp();
-        LayoutBox rootBox = _layoutEngine.ComputeLayout(root, logicalViewport);
-        IReadOnlyList<LayoutBox> portalBoxes = LayoutPortals(root, rootBox, logicalViewport).AsReadOnly();
-        PortalBoxes = portalBoxes;
+        _layoutEngine.ComputeLayout(root, logicalViewport);
+        IReadOnlyList<Portal> portals = LayoutPortals(root, logicalViewport).AsReadOnly();
+        Portals = portals;
         _currentRoot = root;
 
         if (PresentationSource.FromVisual(root) is null)
         {
-            NotifySizeChanged(rootBox);
-            foreach (LayoutBox portalBox in portalBoxes)
+            NotifySizeChanged(root);
+            foreach (Portal portal in portals)
             {
-                NotifySizeChanged(portalBox);
+                NotifySizeChanged(portal);
             }
         }
 
-        return new RenderPass(rootBox, logicalViewport, Stopwatch.GetElapsedTime(layoutStart), _overlayTextMeasurer)
+        return new RenderPass(root, logicalViewport, Stopwatch.GetElapsedTime(layoutStart), _overlayTextMeasurer)
         {
-            PortalBoxes = portalBoxes
+            Portals = portals
         };
     }
 
@@ -128,13 +127,10 @@ public sealed class VisualTreeRenderer : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(pass.Root);
-        if (pass.Root.Element is not UIElement root)
-        {
-            throw new ArgumentException("The layout root must be a UIElement.", nameof(pass));
-        }
 
+        UIElement root = pass.Root;
         _currentRoot = root;
-        PortalBoxes = pass.PortalBoxes;
+        Portals = pass.Portals;
         _pixelScale = scaleFactor > 0 ? scaleFactor : 1;
         context.UseResources(_resources);
         _resources.BeginPass();
@@ -144,11 +140,11 @@ public sealed class VisualTreeRenderer : IDisposable
             try
             {
                 context.Scale(scaleFactor, scaleFactor);
-                context.Clear(background ?? pass.Root.Style.BackgroundColor ?? Colors.Transparent);
-                DrawBoxRecursive(context, pass.Root);
-                foreach (LayoutBox portalBox in pass.PortalBoxes)
+                context.Clear(background ?? root.ComputedStyle.BackgroundColor ?? Colors.Transparent);
+                DrawElementRecursive(context, root);
+                foreach (Portal portal in pass.Portals)
                 {
-                    DrawBoxRecursive(context, portalBox);
+                    DrawElementRecursive(context, portal);
                 }
 
                 foreach (IRenderOverlay overlay in Overlays)
@@ -168,8 +164,7 @@ public sealed class VisualTreeRenderer : IDisposable
     }
 
     /// <summary>
-    /// Releases the retained layout of the last rendered tree. Layout boxes returned by
-    /// <see cref="Render"/> can no longer be drawn.
+    /// Releases the retained layout of the last rendered tree.
     /// </summary>
     public void Dispose()
     {
@@ -180,9 +175,9 @@ public sealed class VisualTreeRenderer : IDisposable
 
         _disposed = true;
         _currentRoot?.ReleaseLayout();
-        foreach (LayoutBox portalBox in PortalBoxes)
+        foreach (Portal portal in Portals)
         {
-            (portalBox.Element as UIElement)?.ReleaseLayout();
+            portal.ReleaseLayout();
         }
 
         foreach (Image image in _images) image.Detach();
@@ -193,67 +188,62 @@ public sealed class VisualTreeRenderer : IDisposable
     /// <summary>
     /// Lays out each open portal at the origin to learn its size, then moves it to its position against its anchor.
     /// </summary>
-    private List<LayoutBox> LayoutPortals(UIElement root, LayoutBox rootBox, Size viewport)
+    private List<Portal> LayoutPortals(UIElement root, Size viewport)
     {
         List<Portal> portals = [];
         CollectOpenPortals(root, portals);
         OverlayManager? overlayManager = OverlayManager.FindFor(root);
         overlayManager?.OrderForLayout(portals);
 
-        List<LayoutBox> boxes = [];
+        List<ILayoutNode> precedingTrees = [root];
         Rect area = new(0, 0, viewport.Width, viewport.Height);
         foreach (Portal portal in portals)
         {
-            List<LayoutBox> precedingTrees = [rootBox, .. boxes];
             bool isElementAnchored = portal.Anchor is not null && portal.AnchorPoint is null;
-            LayoutBox box = isElementAnchored
-                ? _layoutEngine.ComputeLayout(portal, viewport, precedingTrees)
-                : _layoutEngine.ComputeLayout(portal, viewport);
-            Rect? anchor = portal.Anchor is UIElement element ? FindAnchorBounds(element, rootBox, boxes) : null;
+            if (isElementAnchored)
+            {
+                _layoutEngine.ComputeLayout(portal, viewport, precedingTrees);
+            }
+            else
+            {
+                _layoutEngine.ComputeLayout(portal, viewport);
+            }
+
+            LayoutState? portalState = ((ILayoutNode)portal).LayoutState;
+            Rect? anchor = portal.Anchor is UIElement element && ((ILayoutNode)element).LayoutState is LayoutState anchorState
+                ? anchorState.BorderBox
+                : null;
             PortalSide side = portal.Side;
-            LayoutBox translated = box;
-            if (!isElementAnchored)
+            if (portalState is not null)
             {
-                Point position = PortalPlacement.Compute(portal, anchor, box.BorderBox.Size, area, area, out side);
-                translated = box.Translated(position.X - box.BorderBox.X, position.Y - box.BorderBox.Y);
-            }
-            else if (anchor is Rect placedAnchor)
-            {
-                side = box.BorderBox.Bottom <= placedAnchor.Y ? PortalSide.Top
-                    : box.BorderBox.Y >= placedAnchor.Bottom ? PortalSide.Bottom
-                    : box.BorderBox.Right <= placedAnchor.X ? PortalSide.Left : PortalSide.Right;
-            }
-            if (anchor is Rect anchorBounds)
-            {
-                translated = PositionPortalArrow(portal, side, translated, anchorBounds);
-            }
-
-            boxes.Add(translated);
-        }
-
-        if (overlayManager is null)
-        {
-            return boxes;
-        }
-
-        overlayManager.OrderOverlays(portals);
-        List<LayoutBox> stackedBoxes = [];
-        foreach (Portal portal in portals)
-        {
-            foreach (LayoutBox box in boxes)
-            {
-                if (ReferenceEquals(box.Element, portal))
+                Rect borderBox = portalState.BorderBox;
+                if (!isElementAnchored)
                 {
-                    stackedBoxes.Add(box);
-                    break;
+                    Point position = PortalPlacement.Compute(portal, anchor, borderBox.Size, area, area, out side);
+                    LayoutEngine.Translate(portal, position.X - borderBox.X, position.Y - borderBox.Y, moveBounds: true);
+                    borderBox = portalState.BorderBox;
+                }
+                else if (anchor is Rect placedAnchor)
+                {
+                    side = borderBox.Bottom <= placedAnchor.Y ? PortalSide.Top
+                        : borderBox.Y >= placedAnchor.Bottom ? PortalSide.Bottom
+                        : borderBox.Right <= placedAnchor.X ? PortalSide.Left : PortalSide.Right;
+                }
+
+                if (anchor is Rect anchorBounds)
+                {
+                    PositionPortalArrow(portal, side, borderBox, anchorBounds);
                 }
             }
+
+            precedingTrees.Add(portal);
         }
 
-        return stackedBoxes;
+        overlayManager?.OrderOverlays(portals);
+        return portals;
     }
 
-    private static LayoutBox PositionPortalArrow(Portal portal, PortalSide side, LayoutBox portalBox, Rect anchorBounds)
+    private static void PositionPortalArrow(Portal portal, PortalSide side, Rect portalBorderBox, Rect anchorBounds)
     {
         (UIElement? arrow, double arrowPadding) = portal.TemplatedParent switch
         {
@@ -262,39 +252,21 @@ public sealed class VisualTreeRenderer : IDisposable
             _ => (null, 0.0)
         };
 
-        if (arrow is null)
+        if (arrow is null || ((ILayoutNode)arrow).LayoutState is not LayoutState arrowState)
         {
-            return portalBox;
+            return;
         }
 
-        List<LayoutBox> children = new(portalBox.Children.Count);
-        foreach (LayoutBox child in portalBox.Children)
-        {
-            if (ReferenceEquals(child.Element, arrow))
-            {
-                Point offset = PortalPlacement.ComputeArrowPosition(
-                    side,
-                    portalBox.BorderBox,
-                    anchorBounds,
-                    child.BorderBox.Size,
-                    arrowPadding);
-                double targetX = portalBox.BorderBox.X + offset.X;
-                double targetY = portalBox.BorderBox.Y + offset.Y;
-                children.Add(child.Translated(targetX - child.BorderBox.X, targetY - child.BorderBox.Y));
-            }
-            else
-            {
-                children.Add(child);
-            }
-        }
-
-        return new LayoutBox(
-            portalBox.Element,
-            portalBox.Style,
-            portalBox.BorderBox,
-            portalBox.ContentBox,
-            children,
-            portalBox.TextLayout);
+        Rect arrowBox = arrowState.BorderBox;
+        Point offset = PortalPlacement.ComputeArrowPosition(
+            side,
+            portalBorderBox,
+            anchorBounds,
+            arrowBox.Size,
+            arrowPadding);
+        double targetX = portalBorderBox.X + offset.X;
+        double targetY = portalBorderBox.Y + offset.Y;
+        LayoutEngine.Translate(arrow, targetX - arrowBox.X, targetY - arrowBox.Y, moveBounds: true);
     }
 
     private static void CollectOpenPortals(UIElement element, List<Portal> portals)
@@ -321,59 +293,30 @@ public sealed class VisualTreeRenderer : IDisposable
         }
     }
 
-    private static Rect? FindAnchorBounds(UIElement anchor, LayoutBox rootBox, List<LayoutBox> portalBoxes)
-    {
-        LayoutBox? found = FindBox(rootBox, anchor);
-        foreach (LayoutBox portalBox in portalBoxes)
-        {
-            found ??= FindBox(portalBox, anchor);
-        }
-
-        return found?.BorderBox;
-    }
-
-    private static LayoutBox? FindBox(LayoutBox box, UIElement target)
-    {
-        if (ReferenceEquals(box.Element, target))
-        {
-            return box;
-        }
-
-        foreach (LayoutBox child in box.Children)
-        {
-            LayoutBox? found = FindBox(child, target);
-            if (found is not null)
-            {
-                return found;
-            }
-        }
-
-        return null;
-    }
-
     private UIElement? _currentRoot;
     private Rect? _portalPaddingBox;
     // TODO: Use the actual pixel scale of the drawing context instead of a fixed value. This is needed for snapping to device pixels.
     private double _pixelScale = 1;
 
-    private void DrawBoxRecursive(DrawingContext context, LayoutBox box)
+    private void DrawElementRecursive(DrawingContext context, UIElement element)
     {
-        if (box.Element is UIElement { IsVisible: false })
+        if (!element.IsVisible || ((ILayoutNode)element).LayoutState is not LayoutState state)
         {
             return;
         }
 
-        if (box.Element is IWindowHostedElement { HasOwnWindow: true } && !ReferenceEquals(box.Element, _currentRoot))
+        if (element is IWindowHostedElement { HasOwnWindow: true } && !ReferenceEquals(element, _currentRoot))
         {
             return;
         }
 
-        (box.Element as UIElement)?.MarkRendered();
+        element.MarkRendered();
 
-        bool clipArrowInterior = box.Element is UIElement { PartName: "arrow", Parent: Portal } && _portalPaddingBox is not null;
-        if (box.Style.Transform is not { IsIdentity: false } transform && !clipArrowInterior)
+        ComputedStyle style = element.ComputedStyle;
+        bool clipArrowInterior = element is { PartName: "arrow", Parent: Portal } && _portalPaddingBox is not null;
+        if (style.Transform is not { IsIdentity: false } && !clipArrowInterior)
         {
-            DrawBoxContents(context, box);
+            DrawElementContents(context, element, state);
             return;
         }
 
@@ -385,9 +328,9 @@ public sealed class VisualTreeRenderer : IDisposable
                 context.ClipRegion([portalPaddingBox], ClipMode.Exclude);
             }
 
-            if (box.Style.Transform is { IsIdentity: false } activeTransform)
+            if (style.Transform is { IsIdentity: false } activeTransform)
             {
-                Rect bounds = box.BorderBox;
+                Rect bounds = state.BorderBox;
                 Point translation = activeTransform.GetTranslation(bounds.Size);
                 double centerX = bounds.X + (bounds.Width / 2.0);
                 double centerY = bounds.Y + (bounds.Height / 2.0);
@@ -401,7 +344,7 @@ public sealed class VisualTreeRenderer : IDisposable
                 context.Translate(-centerX, -centerY);
             }
 
-            DrawBoxContents(context, box);
+            DrawElementContents(context, element, state);
         }
         finally
         {
@@ -409,17 +352,20 @@ public sealed class VisualTreeRenderer : IDisposable
         }
     }
 
-    private void DrawBoxContents(DrawingContext context, LayoutBox box)
+    private void DrawElementContents(DrawingContext context, UIElement element, LayoutState state)
     {
-        ComputedStyle style = box.Style;
+        ComputedStyle style = element.ComputedStyle;
+        Rect borderBox = state.BorderBox;
+        Rect contentBox = state.ContentBox;
+        IReadOnlyList<ILayoutNode> children = LayoutEngine.OrderForPainting(((ILayoutNode)element).LayoutChildren);
 
         // Outer shadows lie outside the border box, which bounds the opacity layer.
-        DrawBoxShadows(context, box, isInset: false, style.Opacity);
+        DrawBoxShadows(context, style, borderBox, isInset: false, style.Opacity);
 
-        bool pushedLayer = style.Opacity < 1.0 && box.Children.Count > 0;
+        bool pushedLayer = style.Opacity < 1.0 && children.Count > 0;
         if (pushedLayer)
         {
-            context.SaveLayer(GetLayerBounds(box), style.Opacity);
+            context.SaveLayer(GetLayerBounds(element, state), style.Opacity);
         }
 
         try
@@ -429,8 +375,8 @@ public sealed class VisualTreeRenderer : IDisposable
             if (style.BackgroundColor is Color bgColor && bgColor.Alpha > 0)
             {
                 Paint bgPaint = new(bgColor, drawOpacity);
-                Rect background = SnapToPixels(box.BorderBox);
-                CornerRadius backgroundRadius = style.BorderRadius.Resolve(box.BorderBox.Size);
+                Rect background = SnapToPixels(borderBox);
+                CornerRadius backgroundRadius = style.BorderRadius.Resolve(borderBox.Size);
                 if (!backgroundRadius.IsZero)
                 {
                     context.DrawRoundedRectangle(background, backgroundRadius, bgPaint);
@@ -441,55 +387,55 @@ public sealed class VisualTreeRenderer : IDisposable
                 }
             }
 
-            DrawBoxShadows(context, box, isInset: true, drawOpacity);
+            DrawBoxShadows(context, style, borderBox, isInset: true, drawOpacity);
 
             // An element that clips its children draws its border after them. The clip edge and the border's inner edge
             // share an anti-aliased pixel, which the border then covers.
-            bool drawsBorderLast = box.Children.Count > 0 && ShouldClipChildren(box);
+            bool drawsBorderLast = children.Count > 0 && ShouldClipChildren(element, style);
             if (!drawsBorderLast)
             {
-                DrawBorder(context, box, drawOpacity);
+                DrawBorder(context, style, borderBox, drawOpacity);
             }
 
-            if (box.Element is Image image)
+            if (element is Image image)
             {
-                DrawImageControl(context, image, box.ContentBox, drawOpacity);
+                DrawImageControl(context, image, contentBox, drawOpacity);
             }
-            else if (box.Element is Controls.Shapes.Shape path)
+            else if (element is Controls.Shapes.Shape path)
             {
-                DrawPathControl(context, path, box.ContentBox, box.Style, drawOpacity);
+                DrawPathControl(context, path, contentBox, style, drawOpacity);
             }
-            else if (box.Element is Svg svg)
+            else if (element is Svg svg)
             {
-                DrawSvgControl(context, svg, box.ContentBox, svg.Stretch, drawOpacity);
+                DrawSvgControl(context, svg, contentBox, svg.Stretch, drawOpacity);
             }
-            else if (box.Element is Text textControl && !string.IsNullOrEmpty(textControl.TextContent) && box.TextLayout is ITextLayout textLayout)
+            else if (element is Text textControl && !string.IsNullOrEmpty(textControl.TextContent) && state.TextLayout is ITextLayout textLayout)
             {
-                textControl.UpdateTextLayout(textLayout, box.ContentBox);
+                textControl.UpdateTextLayout(textLayout, contentBox);
                 DrawSelectableText(
                     context,
-                    box,
+                    contentBox,
                     textControl,
                     textLayout,
                     new Paint(style.TextColor ?? Colors.Black, drawOpacity));
                 textControl.DrawInlineDecorations(context, textLayout,
-                    new Point(box.ContentBox.X, box.ContentBox.Y), drawOpacity);
+                    new Point(contentBox.X, contentBox.Y), drawOpacity);
             }
-            else if (box.Element is Button button && !string.IsNullOrEmpty(button.Text) && button.Children.Count == 0 && box.TextLayout is ITextLayout buttonLayout)
+            else if (element is Button button && !string.IsNullOrEmpty(button.Text) && button.Children.Count == 0 && state.TextLayout is ITextLayout buttonLayout)
             {
-                double offsetX = box.ContentBox.X + (box.ContentBox.Width - buttonLayout.Size.Width) / 2.0;
-                double offsetY = box.ContentBox.Y + (box.ContentBox.Height - buttonLayout.Size.Height) / 2.0;
-                Point origin = new(Math.Max(box.ContentBox.X, offsetX), Math.Max(box.ContentBox.Y, offsetY));
+                double offsetX = contentBox.X + (contentBox.Width - buttonLayout.Size.Width) / 2.0;
+                double offsetY = contentBox.Y + (contentBox.Height - buttonLayout.Size.Height) / 2.0;
+                Point origin = new(Math.Max(contentBox.X, offsetX), Math.Max(contentBox.Y, offsetY));
                 Paint textPaint = new(style.TextColor ?? Colors.Black, drawOpacity);
                 context.DrawTextLayout(buttonLayout, origin, textPaint);
             }
-            else if (box.Element is CanvasView canvasView && box.ContentBox.Width > 0 && box.ContentBox.Height > 0)
+            else if (element is CanvasView canvasView && contentBox.Width > 0 && contentBox.Height > 0)
             {
-                Rect localBounds = new(0, 0, box.ContentBox.Width, box.ContentBox.Height);
+                Rect localBounds = new(0, 0, contentBox.Width, contentBox.Height);
                 context.Save();
                 try
                 {
-                    context.Translate(box.ContentBox.X, box.ContentBox.Y);
+                    context.Translate(contentBox.X, contentBox.Y);
                     context.ClipRect(localBounds);
                     canvasView.RenderCanvas(context, localBounds);
                 }
@@ -499,27 +445,30 @@ public sealed class VisualTreeRenderer : IDisposable
                 }
             }
 
-            if (box.Children.Count > 0)
+            if (children.Count > 0)
             {
                 Rect? previousPortalPaddingBox = _portalPaddingBox;
-                if (box.Element is Portal)
+                if (element is Portal)
                 {
-                    _portalPaddingBox = style.BorderWidth > 0 ? GetPaddingBox(box) : null;
+                    _portalPaddingBox = style.BorderWidth > 0 ? GetPaddingBox(style, borderBox) : null;
                 }
 
                 try
                 {
-                    bool clipChildren = ShouldClipChildren(box);
+                    bool clipChildren = ShouldClipChildren(element, style);
                     if (clipChildren)
                     {
                         context.Save();
                         try
                         {
-                            ClipToPaddingBox(context, box);
+                            ClipToPaddingBox(context, style, borderBox);
 
-                            foreach (LayoutBox child in box.Children)
+                            for (int i = 0; i < children.Count; i++)
                             {
-                                DrawBoxRecursive(context, child);
+                                if (children[i] is UIElement child)
+                                {
+                                    DrawElementRecursive(context, child);
+                                }
                             }
                         }
                         finally
@@ -529,9 +478,12 @@ public sealed class VisualTreeRenderer : IDisposable
                     }
                     else
                     {
-                        foreach (LayoutBox child in box.Children)
+                        for (int i = 0; i < children.Count; i++)
                         {
-                            DrawBoxRecursive(context, child);
+                            if (children[i] is UIElement child)
+                            {
+                                DrawElementRecursive(context, child);
+                            }
                         }
                     }
                 }
@@ -543,10 +495,10 @@ public sealed class VisualTreeRenderer : IDisposable
 
             if (drawsBorderLast)
             {
-                DrawBorder(context, box, drawOpacity);
+                DrawBorder(context, style, borderBox, drawOpacity);
             }
 
-            DrawScrollIndicators(context, box, drawOpacity);
+            DrawScrollIndicators(context, element, style, borderBox, drawOpacity);
         }
         finally
         {
@@ -557,16 +509,10 @@ public sealed class VisualTreeRenderer : IDisposable
         }
     }
 
-    /// <summary>
-    /// Clips to the padding box, the area inside the border, as CSS clips overflow. The corner radii of the clip are
-    /// <see cref="ComputedStyle.BorderRadius"/> reduced by the border width, which follows the inner edge of the border.
-    /// The clip edges lie on device pixels, as do the backgrounds and border edges they meet.
-    /// </summary>
-    private void ClipToPaddingBox(DrawingContext context, LayoutBox box)
+    private void ClipToPaddingBox(DrawingContext context, ComputedStyle style, Rect borderBox)
     {
-        ComputedStyle style = box.Style;
-        Rect paddingBox = GetPaddingBox(box);
-        CornerRadius radius = style.BorderRadius.Resolve(box.BorderBox.Size).Deflate(Math.Max(0, style.BorderWidth));
+        Rect paddingBox = GetPaddingBox(style, borderBox);
+        CornerRadius radius = style.BorderRadius.Resolve(borderBox.Size).Deflate(Math.Max(0, style.BorderWidth));
         if (!radius.IsZero)
         {
             context.ClipRoundedRectangle(paddingBox, radius);
@@ -577,45 +523,31 @@ public sealed class VisualTreeRenderer : IDisposable
         }
     }
 
-    /// <summary>
-    /// Strokes the border between the border box and the padding box, so its outer edge follows
-    /// <see cref="ComputedStyle.BorderRadius"/>. Both edges lie on device pixels.
-    /// </summary>
-    private void DrawBorder(DrawingContext context, LayoutBox box, double opacity)
+    private void DrawBorder(DrawingContext context, ComputedStyle style, Rect borderBox, double opacity)
     {
-        ComputedStyle style = box.Style;
         if (style.BorderWidth <= 0)
         {
             return;
         }
 
-        Rect outer = SnapToPixels(box.BorderBox);
-        Rect inner = GetPaddingBox(box);
+        Rect outer = SnapToPixels(borderBox);
+        Rect inner = GetPaddingBox(style, borderBox);
         double width = Math.Max(1 / _pixelScale, inner.Y - outer.Y);
         double inset = width / 2.0;
-        Rect outline = new(
-            outer.X + inset,
-            outer.Y + inset,
-            Math.Max(0, outer.Width - width),
-            Math.Max(0, outer.Height - width));
+        Rect outline = outer.Deflate(new Thickness(inset));
         Paint paint = new(style.BorderColor ?? style.TextColor ?? Colors.Black, opacity);
-        context.StrokeRoundedRectangle(outline, style.BorderRadius.Resolve(box.BorderBox.Size).Deflate(inset), width, paint);
+        context.StrokeRoundedRectangle(outline, style.BorderRadius.Resolve(borderBox.Size).Deflate(inset), width, paint);
     }
 
-    /// <summary>
-    /// Draws the outer or the inset shadows of <paramref name="box"/>, bottom to top. An outer shadow follows the border
-    /// box, and an inset shadow follows the padding box. A shadow without a color uses the text color.
-    /// </summary>
-    private void DrawBoxShadows(DrawingContext context, LayoutBox box, bool isInset, double opacity)
+    private void DrawBoxShadows(DrawingContext context, ComputedStyle style, Rect borderBox, bool isInset, double opacity)
     {
-        ComputedStyle style = box.Style;
         if (style.BoxShadows.IsDefaultOrEmpty)
         {
             return;
         }
 
-        Rect rect = isInset ? GetPaddingBox(box) : SnapToPixels(box.BorderBox);
-        CornerRadius borderRadius = style.BorderRadius.Resolve(box.BorderBox.Size);
+        Rect rect = isInset ? GetPaddingBox(style, borderBox) : SnapToPixels(borderBox);
+        CornerRadius borderRadius = style.BorderRadius.Resolve(borderBox.Size);
         CornerRadius radius = isInset ? borderRadius.Deflate(Math.Max(0, style.BorderWidth)) : borderRadius;
         for (int i = style.BoxShadows.Length - 1; i >= 0; i--)
         {
@@ -627,34 +559,33 @@ public sealed class VisualTreeRenderer : IDisposable
         }
     }
 
-    /// <summary>
-    /// Returns the painted bounds of <paramref name="box"/> and its unclipped descendants in the coordinate space of
-    /// <paramref name="box"/>.
-    /// </summary>
-    private Rect GetLayerBounds(LayoutBox box)
+    private Rect GetLayerBounds(UIElement element, LayoutState state)
     {
-        Rect bounds = GetDrawingBounds(box);
-        if (ShouldClipChildren(box))
+        ComputedStyle style = element.ComputedStyle;
+        Rect bounds = GetDrawingBounds(style, state.BorderBox);
+        if (ShouldClipChildren(element, style))
         {
             return bounds;
         }
 
-        foreach (LayoutBox child in box.Children)
+        IReadOnlyList<ILayoutNode> children = ((ILayoutNode)element).LayoutChildren;
+        for (int i = 0; i < children.Count; i++)
         {
-            if (child.Element is UIElement { IsVisible: false })
+            if (children[i] is not UIElement { IsVisible: true } child ||
+                ((ILayoutNode)child).LayoutState is not LayoutState childState)
             {
                 continue;
             }
 
-            if (child.Element is IWindowHostedElement { HasOwnWindow: true } && !ReferenceEquals(child.Element, _currentRoot))
+            if (child is IWindowHostedElement { HasOwnWindow: true } && !ReferenceEquals(child, _currentRoot))
             {
                 continue;
             }
 
-            Rect childBounds = GetLayerBounds(child);
-            if (child.Style.Transform is { IsIdentity: false } transform)
+            Rect childBounds = GetLayerBounds(child, childState);
+            if (child.ComputedStyle.Transform is { IsIdentity: false } transform)
             {
-                childBounds = transform.TransformBounds(childBounds, child.BorderBox);
+                childBounds = transform.TransformBounds(childBounds, childState.BorderBox);
             }
 
             bounds = bounds.Union(childBounds);
@@ -663,13 +594,10 @@ public sealed class VisualTreeRenderer : IDisposable
         return bounds;
     }
 
-    /// <summary>
-    /// Returns the untransformed drawing bounds of <paramref name="box"/>, including its outer shadows.
-    /// </summary>
-    private static Rect GetDrawingBounds(LayoutBox box)
+    private static Rect GetDrawingBounds(ComputedStyle style, Rect borderBox)
     {
-        Rect bounds = box.BorderBox;
-        ImmutableArray<BoxShadow> shadows = box.Style.BoxShadows;
+        Rect bounds = borderBox;
+        ImmutableArray<BoxShadow> shadows = style.BoxShadows;
         if (shadows.IsDefaultOrEmpty)
         {
             return bounds;
@@ -683,28 +611,16 @@ public sealed class VisualTreeRenderer : IDisposable
             }
 
             double extent = shadow.SpreadRadius + (Math.Max(0, shadow.BlurRadius) * 2.0);
-            Rect shadowBounds = new(
-                box.BorderBox.X + shadow.OffsetX - extent,
-                box.BorderBox.Y + shadow.OffsetY - extent,
-                Math.Max(0, box.BorderBox.Width + (extent * 2.0)),
-                Math.Max(0, box.BorderBox.Height + (extent * 2.0)));
+            Rect shadowBounds = borderBox.Offset(shadow.OffsetX, shadow.OffsetY).Inflate(new Thickness(extent));
             bounds = bounds.Union(shadowBounds);
         }
 
         return bounds;
     }
 
-    /// <summary>
-    /// Returns the padding box of <paramref name="box"/> with its edges on device pixels.
-    /// </summary>
-    private Rect GetPaddingBox(LayoutBox box)
+    private Rect GetPaddingBox(ComputedStyle style, Rect borderBox)
     {
-        double width = Math.Max(0, box.Style.BorderWidth);
-        return SnapToPixels(new Rect(
-            box.BorderBox.X + width,
-            box.BorderBox.Y + width,
-            Math.Max(0, box.BorderBox.Width - (width * 2)),
-            Math.Max(0, box.BorderBox.Height - (width * 2))));
+        return SnapToPixels(borderBox.Deflate(new Thickness(Math.Max(0, style.BorderWidth))));
     }
 
     /// <summary>
@@ -798,39 +714,42 @@ public sealed class VisualTreeRenderer : IDisposable
         finally { context.Restore(); }
     }
 
-    private static bool ShouldClipChildren(LayoutBox box)
+    private static bool ShouldClipChildren(UIElement element, ComputedStyle style)
     {
-        return box.Style.ClipsOverflow || box.Element is View { ClipToBounds: true };
+        return style.ClipsOverflow || element is View { ClipToBounds: true };
     }
 
-    /// <summary>
-    /// Draws overlay scrollbars, which take no layout space, along the right and bottom edges of a scrolled view.
-    /// </summary>
-    private static void DrawScrollIndicators(DrawingContext context, LayoutBox box, double opacity)
+    private static void DrawScrollIndicators(DrawingContext context, UIElement element, ComputedStyle style, Rect borderBox, double opacity)
     {
-        foreach (ScrollbarGeometry scrollbar in GetScrollbars(box))
+        foreach (ScrollbarGeometry scrollbar in GetScrollbars(element, style, borderBox))
         {
-            DrawScrollIndicator(context, box.Style, scrollbar.Track, scrollbar.Thumb, opacity);
+            DrawScrollIndicator(context, style, scrollbar.Track, scrollbar.Thumb, opacity);
         }
     }
 
     /// <summary>
-    /// Returns the overlay scrollbars of <paramref name="box"/>: one along the right edge while its content scrolls
-    /// vertically, and one along the bottom edge while it scrolls horizontally.
+    /// Returns the overlay scrollbars of <paramref name="element"/>.
     /// </summary>
-    /// <param name="box">The laid-out box of a view.</param>
-    public static IReadOnlyList<ScrollbarGeometry> GetScrollbars(LayoutBox box)
+    public static IReadOnlyList<ScrollbarGeometry> GetScrollbars(UIElement element)
     {
-        ArgumentNullException.ThrowIfNull(box);
-        ComputedStyle style = box.Style;
-        if (box.Element is not View view || !style.ClipsOverflow || style.ScrollbarWidth == ScrollbarWidth.None)
+        ArgumentNullException.ThrowIfNull(element);
+        if (((ILayoutNode)element).LayoutState is not LayoutState state)
+        {
+            return [];
+        }
+
+        return GetScrollbars(element, element.ComputedStyle, state.BorderBox);
+    }
+
+    private static IReadOnlyList<ScrollbarGeometry> GetScrollbars(UIElement element, ComputedStyle style, Rect bounds)
+    {
+        if (element is not View view || !style.ClipsOverflow || style.ScrollbarWidth == ScrollbarWidth.None)
         {
             return [];
         }
 
         List<ScrollbarGeometry> scrollbars = [];
         double thickness = style.ScrollbarWidth == ScrollbarWidth.Thin ? ThinScrollIndicatorThickness : ScrollIndicatorThickness;
-        Rect bounds = box.BorderBox;
 
         if (style.IsUserScrollableY && view.ExtentHeight > view.ViewportHeight)
         {
@@ -860,20 +779,18 @@ public sealed class VisualTreeRenderer : IDisposable
     }
 
     /// <summary>
-    /// Returns the topmost scrollbar whose track contains <paramref name="point"/>, or <see langword="null"/> when there is
-    /// none. A view's scrollbars lie above its children, and later siblings lie above earlier ones, as they are drawn.
+    /// Returns the topmost scrollbar whose track contains <paramref name="point"/>, or <see langword="null"/> when there is none.
     /// </summary>
-    /// <param name="box">The laid-out box to search, with its descendants.</param>
-    /// <param name="point">The point in the coordinates of the layout.</param>
-    public static ScrollbarGeometry? HitTestScrollbar(LayoutBox box, Point point)
+    public static ScrollbarGeometry? HitTestScrollbar(UIElement element, Point point)
     {
-        ArgumentNullException.ThrowIfNull(box);
-        if (box.Element is UIElement { IsVisible: false })
+        ArgumentNullException.ThrowIfNull(element);
+        if (!element.IsVisible || ((ILayoutNode)element).LayoutState is not LayoutState state)
         {
             return null;
         }
 
-        IReadOnlyList<ScrollbarGeometry> scrollbars = GetScrollbars(box);
+        ComputedStyle style = element.ComputedStyle;
+        IReadOnlyList<ScrollbarGeometry> scrollbars = GetScrollbars(element, style, state.BorderBox);
         for (int i = scrollbars.Count - 1; i >= 0; i--)
         {
             if (scrollbars[i].Track.Contains(point))
@@ -882,14 +799,15 @@ public sealed class VisualTreeRenderer : IDisposable
             }
         }
 
-        if (ShouldClipChildren(box) && !box.BorderBox.Contains(point))
+        if (ShouldClipChildren(element, style) && !state.BorderBox.Contains(point))
         {
             return null;
         }
 
-        for (int i = box.Children.Count - 1; i >= 0; i--)
+        IReadOnlyList<ILayoutNode> children = LayoutEngine.OrderForPainting(((ILayoutNode)element).LayoutChildren);
+        for (int i = children.Count - 1; i >= 0; i--)
         {
-            if (HitTestScrollbar(box.Children[i], point) is ScrollbarGeometry hit)
+            if (children[i] is UIElement child && HitTestScrollbar(child, point) is ScrollbarGeometry hit)
             {
                 return hit;
             }
@@ -932,13 +850,13 @@ public sealed class VisualTreeRenderer : IDisposable
     /// </summary>
     private static void DrawSelectableText(
         DrawingContext context,
-        LayoutBox box,
+        Rect contentBox,
         Text textControl,
         ITextLayout textLayout,
         Paint textPaint)
     {
-        Point origin = new(box.ContentBox.X, box.ContentBox.Y);
-        Rect[] region = GetSelectionRegion(box, textControl, textLayout);
+        Point origin = new(contentBox.X, contentBox.Y);
+        Rect[] region = GetSelectionRegion(contentBox, textControl, textLayout);
         if (region.Length == 0)
         {
             context.DrawTextLayout(textLayout, origin, textPaint);
@@ -990,7 +908,7 @@ public sealed class VisualTreeRenderer : IDisposable
         }
     }
 
-    private static Rect[] GetSelectionRegion(LayoutBox box, Text textControl, ITextLayout textLayout)
+    private static Rect[] GetSelectionRegion(Rect contentBox, Text textControl, ITextLayout textLayout)
     {
         if (!textControl.IsTextSelectionEnabled || !textControl.HasSelection)
         {
@@ -1004,8 +922,8 @@ public sealed class VisualTreeRenderer : IDisposable
         for (int i = 0; i < localRects.Length; i++)
         {
             Rect local = localRects[i];
-            Rect globalRect = new(box.ContentBox.X + local.X, box.ContentBox.Y + local.Y, local.Width, local.Height);
-            Rect clipped = globalRect.Intersect(box.ContentBox);
+            Rect globalRect = new(contentBox.X + local.X, contentBox.Y + local.Y, local.Width, local.Height);
+            Rect clipped = globalRect.Intersect(contentBox);
             if (clipped.Width > 0 && clipped.Height > 0)
             {
                 region.Add(clipped);
@@ -1025,25 +943,28 @@ public sealed class VisualTreeRenderer : IDisposable
     }
 
     /// <summary>
-    /// Traverses the computed layout box tree and raises <see cref="UIElement.SizeChanged"/> on elements whose rendered dimensions changed.
+    /// Traverses the laid-out tree and raises <see cref="UIElement.SizeChanged"/> on elements whose rendered dimensions changed.
     /// </summary>
-    /// <param name="box">The root layout box to traverse.</param>
-    public static void NotifyLayoutSizeChanged(LayoutBox box)
+    public static void NotifyLayoutSizeChanged(UIElement root)
     {
-        ArgumentNullException.ThrowIfNull(box);
-        NotifySizeChanged(box);
+        ArgumentNullException.ThrowIfNull(root);
+        NotifySizeChanged(root);
     }
 
-    private static void NotifySizeChanged(LayoutBox box)
+    private static void NotifySizeChanged(UIElement element)
     {
-        if (box.Element is UIElement element)
+        if (((ILayoutNode)element).LayoutState is LayoutState state)
         {
-            element.UpdateRenderedBounds(box.BorderBox);
+            element.UpdateRenderedBounds(state.Bounds);
         }
 
-        foreach (LayoutBox child in box.Children)
+        IReadOnlyList<ILayoutNode> children = ((ILayoutNode)element).LayoutChildren;
+        for (int i = 0; i < children.Count; i++)
         {
-            NotifySizeChanged(child);
+            if (children[i] is UIElement child)
+            {
+                NotifySizeChanged(child);
+            }
         }
     }
 }

@@ -324,9 +324,9 @@ internal static class PointerRoutingTests
 
     private static Point GetPointIn(Window window, UIElement element)
     {
-        LayoutBox box = FindBox(window.LastLayout!, element)
-            ?? throw new InvalidOperationException("The element has no layout box.");
-        return new Point(box.BorderBox.X + 2, box.BorderBox.Y + (box.BorderBox.Height / 2));
+        LayoutState state = ((ILayoutNode)element).LayoutState
+            ?? throw new InvalidOperationException("The element has no layout state.");
+        return new Point(state.BorderBox.X + 2, state.BorderBox.Y + (state.BorderBox.Height / 2));
     }
 
     private static readonly RoutedEvent<RoutedEventArgs> s_observableEvent =
@@ -377,24 +377,6 @@ internal static class PointerRoutingTests
 
         element.Dispose();
         Assert.Equal(2, observeStops);
-    }
-
-    private static LayoutBox? FindBox(LayoutBox box, UIElement element)
-    {
-        if (ReferenceEquals(box.Element, element))
-        {
-            return box;
-        }
-
-        foreach (LayoutBox child in box.Children)
-        {
-            if (FindBox(child, element) is LayoutBox match)
-            {
-                return match;
-            }
-        }
-
-        return null;
     }
 
     private sealed class HoverView : View;

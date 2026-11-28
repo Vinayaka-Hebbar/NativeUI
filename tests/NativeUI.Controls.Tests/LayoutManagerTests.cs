@@ -112,6 +112,33 @@ internal static class LayoutManagerTests
         Assert.Equal("render,accessibility", string.Join(',', phases));
     }
 
+    public static void VerifyDescendantBoundsHitTestingAndLastHitCache()
+    {
+        using StackPanel root = new() { Width = 400, Height = 300 };
+        View first = new() { Width = 100, Height = 50 };
+        View second = new() { Width = 100, Height = 50 };
+        root.Children.Add(first);
+        root.Children.Add(second);
+
+        int firstMoves = 0;
+        int secondMoves = 0;
+        first.PointerMoved += (_, _) => firstMoves++;
+        second.PointerMoved += (_, _) => secondMoves++;
+
+        using Window window = new() { Width = 400, Height = 300, Content = root };
+        using SKImage? frame = window.RenderFrame();
+
+        // Hit first twice (second hit exercises _lastHitElement fast path).
+        window.HandlePointerMoved(new Point(20, 20), isPressed: false);
+        window.HandlePointerMoved(new Point(25, 25), isPressed: false);
+        Assert.Equal(2, firstMoves);
+        Assert.Equal(0, secondMoves);
+
+        // Move to second.
+        window.HandlePointerMoved(new Point(20, 70), isPressed: false);
+        Assert.Equal(1, secondMoves);
+    }
+
     private sealed class TestSource(List<string> phases) : PresentationSource
     {
         public void RunFrame()

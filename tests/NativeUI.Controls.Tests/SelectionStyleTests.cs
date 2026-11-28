@@ -108,14 +108,15 @@ internal static class SelectionStyleTests
         using VisualTreeRenderer renderer = new(SkiaTextShaper.Shared);
         RecordingContext context = new();
         Size viewport = new(160, 400);
-        LayoutBox box = renderer.Render(context, root, viewport).Children[0];
-        ITextLayout layout = box.TextLayout!;
+        renderer.Render(context, root, viewport);
+        LayoutState state = ((ILayoutNode)text).LayoutState!;
+        ITextLayout layout = state.TextLayout!;
         Assert.Equal(1, context.TextDraws.Count);
 
         context = new RecordingContext();
         text.Select(0, text.Value.Length);
-        LayoutBox selectedBox = renderer.Render(context, root, viewport).Children[0];
-        Assert.Same(layout, selectedBox.TextLayout!);
+        renderer.Render(context, root, viewport);
+        Assert.Same(layout, state.TextLayout!);
         Assert.True(layout.HitTestTextRange(0, text.Value.Length).Length > 1, "The selection must span several rectangles.");
         Assert.Equal(
             "Save,Scale,Clear,Save,Clip:Intersect,Rect,Restore,Save,Clip:Exclude,Text,Restore,Save,Clip:Intersect,Text,Restore,Restore",
@@ -126,13 +127,14 @@ internal static class SelectionStyleTests
         Assert.Equal(Colors.White, context.TextDraws[1].Color);
 
         text.Style!.Color = Colors.Green;
-        LayoutBox recoloredBox = renderer.Render(new RecordingContext(), root, viewport).Children[0];
-        Assert.Same(layout, recoloredBox.TextLayout!);
+        renderer.Render(new RecordingContext(), root, viewport);
+        Assert.Same(layout, state.TextLayout!);
 
         SkiaTextLayout replaced = (SkiaTextLayout)layout;
         text.Value = "Replacement";
-        LayoutBox replacedBox = renderer.Render(new RecordingContext(), root, viewport).Children[0];
-        Assert.False(ReferenceEquals(layout, replacedBox.TextLayout));
+        renderer.Render(new RecordingContext(), root, viewport);
+        ITextLayout replacedLayout = state.TextLayout!;
+        Assert.False(ReferenceEquals(layout, replacedLayout));
 
         using SkiaSurface surface = new(10, 10);
         bool disposed = false;
@@ -147,8 +149,8 @@ internal static class SelectionStyleTests
 
         Assert.True(disposed, "Replaced layouts must be disposed.");
 
-        LayoutBox resizedBox = renderer.Render(new RecordingContext(), root, new Size(80, 400)).Children[0];
-        Assert.False(ReferenceEquals(replacedBox.TextLayout, resizedBox.TextLayout));
+        renderer.Render(new RecordingContext(), root, new Size(80, 400));
+        Assert.False(ReferenceEquals(replacedLayout, state.TextLayout));
     }
 
     internal static void VerifyClipPaintsTranslucentRegionOnce()

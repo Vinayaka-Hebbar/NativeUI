@@ -88,33 +88,16 @@ internal static class SelectTests
         using SelectSampleView page = new();
         Select select = page.Children.OfType<View>().SelectMany(static view => view.Children).OfType<Select>().First();
         StackPanel trigger = (StackPanel)select.Children[0];
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(page, new Size(700, 1200));
-        LayoutBox box = FindBox(layout, trigger) ?? throw new InvalidOperationException("Select trigger was not laid out.");
-        double center = box.ContentBox.Y + box.ContentBox.Height / 2;
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(page, new Size(700, 1200));
+        LayoutState state = ((ILayoutNode)trigger).LayoutState ?? throw new InvalidOperationException("Select trigger was not laid out.");
+        double center = state.ContentBox.Y + state.ContentBox.Height / 2;
         Assert.Equal(Alignment.Center, trigger.ComputedStyle.AlignItems);
-        foreach (LayoutBox child in box.Children)
+        foreach (UIElement child in trigger.Children)
         {
-            Assert.Equal(center, child.BorderBox.Y + child.BorderBox.Height / 2,
-                $"Select part {((UIElement)child.Element).PartName} is not centered: trigger {box.BorderBox}, child {child.BorderBox}.");
+            LayoutState childState = ((ILayoutNode)child).LayoutState!;
+            Assert.Equal(center, childState.BorderBox.Y + childState.BorderBox.Height / 2,
+                $"Select part {child.PartName} is not centered: trigger {state.BorderBox}, child {childState.BorderBox}.");
         }
-    }
-
-    private static LayoutBox? FindBox(LayoutBox box, UIElement element)
-    {
-        if (ReferenceEquals(box.Element, element))
-        {
-            return box;
-        }
-
-        foreach (LayoutBox child in box.Children)
-        {
-            if (FindBox(child, element) is LayoutBox found)
-            {
-                return found;
-            }
-        }
-
-        return null;
     }
 
     private static string GetValueText(Select select)

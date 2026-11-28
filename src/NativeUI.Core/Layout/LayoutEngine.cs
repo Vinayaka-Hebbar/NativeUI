@@ -62,30 +62,30 @@ public sealed partial class LayoutEngine
     }
 
     /// <summary>
-    /// Computes the <see cref="LayoutBox"/> tree for <paramref name="root"/> within the given <paramref name="viewport"/> size.
+    /// Computes layout for <paramref name="root"/> within <paramref name="viewport"/>.
     /// </summary>
-    public LayoutBox ComputeLayout(ILayoutNode root, Size viewport)
+    public void ComputeLayout(ILayoutNode root, Size viewport)
     {
         ArgumentNullException.ThrowIfNull(root);
         if (!root.IsVisible)
         {
-            return new LayoutBox(root, root.ComputedStyle, Rect.Empty, Rect.Empty, []);
+            return;
         }
 
-        return ComputeLayout(root, viewport, []);
+        ComputeLayout(root, viewport, []);
     }
 
     /// <summary>Computes a tree using preceding top-layer trees as additional anchor sources.</summary>
     /// <param name="root">The tree being laid out.</param>
     /// <param name="viewport">The viewport in logical pixels.</param>
     /// <param name="precedingTrees">The main tree and any lower portal trees in the same window.</param>
-    public LayoutBox ComputeLayout(ILayoutNode root, Size viewport, IReadOnlyList<LayoutBox> precedingTrees)
+    public void ComputeLayout(ILayoutNode root, Size viewport, IReadOnlyList<ILayoutNode> precedingTrees)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(precedingTrees);
         if (!root.IsVisible)
         {
-            return new LayoutBox(root, root.ComputedStyle, Rect.Empty, Rect.Empty, []);
+            return;
         }
 
         Size size = new(Math.Max(0, viewport.Width), Math.Max(0, viewport.Height));
@@ -93,7 +93,7 @@ public sealed partial class LayoutEngine
         if (precedingTrees.Count == 0 && root is not IPortalLayoutNode && retained.IsMeasureValid && retained.IsArrangeValid &&
             retained.PreviousConstraints == new LayoutConstraints(size))
         {
-            return CreateBox(root, Point.Zero);
+            return;
         }
 
         AnchorLayout? context = ContainsAnchors(root) ? new(this, root, precedingTrees) : null;
@@ -120,7 +120,6 @@ public sealed partial class LayoutEngine
             }
 
             context?.Complete(constraints.Viewport);
-            return CreateBox(root, Point.Zero);
         }
         finally
         {
@@ -280,7 +279,7 @@ public sealed partial class LayoutEngine
         _anchorLayout?.Record(node, new Rect(origin.X, origin.Y, state.RenderSize.Width, state.RenderSize.Height));
         if (!LaysOutChildren(node))
         {
-            state.DescendantBounds = state.Bounds;
+            state.DescendantBounds = state.BorderBox;
             node.OnArranged(state.Bounds);
             return;
         }
@@ -336,25 +335,21 @@ public sealed partial class LayoutEngine
             }
         }
 
+        Rect borderBox = state.BorderBox;
         if (style.ClipsOverflow || node.ClipsToBounds)
         {
-            state.DescendantBounds = state.Bounds;
+            state.DescendantBounds = borderBox;
             node.OnArranged(state.Bounds);
             return;
         }
 
-        Rect descendantBounds = state.Bounds;
+        Rect descendantBounds = borderBox;
         for (int i = 0; i < children.Count; i++)
         {
             ILayoutNode child = children[i];
             if (child.IsVisible && child.LayoutState is LayoutState childState)
             {
-                Rect childBounds = childState.DescendantBounds;
-                descendantBounds = descendantBounds.Union(new Rect(
-                    childBounds.X + state.Bounds.X,
-                    childBounds.Y + state.Bounds.Y,
-                    childBounds.Width,
-                    childBounds.Height));
+                descendantBounds = descendantBounds.Union(childState.DescendantBounds);
             }
         }
 
@@ -362,10 +357,87 @@ public sealed partial class LayoutEngine
         node.OnArranged(state.Bounds);
     }
 
+    /// <summary>
+    /// Translates <paramref name="node"/> and its laid-out descendants by <paramref name="deltaX"/> and <paramref name="deltaY"/>.
+    /// </summary>
+    internal static void Translate(ILayoutNode node, double deltaX, double deltaY, bool moveBounds = false)
+    {
+        if (deltaX == 0 && deltaY == 0)
+        {
+            return;
+        }
+
+        if (node.LayoutState is LayoutState state)
+        {
+            state.ArrangeOrigin = state.ArrangeOrigin.Translate(deltaX, deltaY);
+            state.DescendantBounds = state.DescendantBounds.Offset(deltaX, deltaY);
+            if (moveBounds)
+            {
+                state.Bounds = state.Bounds.Offset(deltaX, deltaY);
+                node.OnArranged(state.Bounds);
+            }
+        }
+
+        IReadOnlyList<ILayoutNode> children = node.LayoutChildren;
+        for (int i = 0; i < children.Count; i++)
+        {
+            Translate(children[i], deltaX, deltaY);
+        }
+    }
+
+    /// <summary>
+    /// Orders <paramref name="children"/> for CSS painting: negative z-index positioned, in-flow, then non-negative positioned.
+    /// </summary>
+    internal static IReadOnlyList<ILayoutNode> OrderForPainting(IReadOnlyList<ILayoutNode> children)
+    {
+        bool hasPositioned = false;
+        for (int i = 0; i < children.Count; i++)
+        {
+            if (IsPositionedOutOfFlow(children[i]))
+            {
+                hasPositioned = true;
+                break;
+            }
+        }
+
+        if (!hasPositioned)
+        {
+            return children;
+        }
+
+        List<ILayoutNode> below = [];
+        List<ILayoutNode> inFlow = [];
+        List<ILayoutNode> above = [];
+        for (int i = 0; i < children.Count; i++)
+        {
+            ILayoutNode child = children[i];
+            if (!IsPositionedOutOfFlow(child))
+            {
+                inFlow.Add(child);
+            }
+            else if (child.ComputedStyle.ZIndex < 0)
+            {
+                below.Add(child);
+            }
+            else
+            {
+                above.Add(child);
+            }
+        }
+
+        List<ILayoutNode> ordered = new(children.Count);
+        below.Sort(static (left, right) => left.ComputedStyle.ZIndex.CompareTo(right.ComputedStyle.ZIndex));
+        above.Sort(static (left, right) => left.ComputedStyle.ZIndex.CompareTo(right.ComputedStyle.ZIndex));
+        ordered.AddRange(below);
+        ordered.AddRange(inFlow);
+        ordered.AddRange(above);
+        return ordered;
+    }
+
     private void ArrangeChild(ILayoutNode child, Point parentOrigin, Rect containingBlock, Size viewport)
     {
         Rect bounds = GetState(child).Bounds;
-        Arrange(child, new Point(parentOrigin.X + bounds.X, parentOrigin.Y + bounds.Y), containingBlock, viewport);
+        Arrange(child, parentOrigin.Translate(bounds.X, bounds.Y), containingBlock, viewport);
     }
 
     /// <summary>

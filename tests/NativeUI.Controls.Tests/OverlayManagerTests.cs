@@ -271,8 +271,7 @@ internal static class OverlayManagerTests
         using Window window = new() { Width = 300, Height = 200, Content = root };
         popup.Show(new Point(200, 120));
         window.RenderFrame()?.Dispose();
-        LayoutBox layout = window.LastLayout ?? throw new InvalidOperationException("Expected rendered layout.");
-        IReadOnlyList<ScrollbarGeometry> scrollbars = VisualTreeRenderer.GetScrollbars(layout);
+        IReadOnlyList<ScrollbarGeometry> scrollbars = VisualTreeRenderer.GetScrollbars(root);
         Assert.Equal(1, scrollbars.Count);
         Rect track = scrollbars[0].Track;
 

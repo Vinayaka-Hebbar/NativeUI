@@ -55,7 +55,8 @@ internal static class ImageAndGeometryTests
         using Svg svg = new() { Definition = definition };
         root.Children.Add(svg);
         LayoutEngine engine = new(SkiaTextShaper.Shared);
-        LayoutBox child = engine.ComputeLayout(root, new Size(200, 200)).Children[0];
+        engine.ComputeLayout(root, new Size(200, 200));
+        LayoutState child = ((ILayoutNode)svg).LayoutState!;
         Assert.True(double.IsFinite(child.ContentBox.Width) && double.IsFinite(child.ContentBox.Height));
         Assert.Equal(100d, child.ContentBox.Width);
         Assert.Equal(50d, child.ContentBox.Height);

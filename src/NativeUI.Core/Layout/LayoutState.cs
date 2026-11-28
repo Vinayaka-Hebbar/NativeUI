@@ -96,9 +96,28 @@ internal sealed class LayoutState
     public Rect Bounds { get; set; }
 
     /// <summary>
-    /// Gets or sets the union of <see cref="Bounds"/> and descendant bounds in the parent coordinate space.
+    /// Gets or sets the union of <see cref="BorderBox"/> and descendant bounds in viewport coordinates.
     /// </summary>
     public Rect DescendantBounds { get; set; }
+
+    /// <summary>
+    /// Gets the outer border/background box in viewport logical coordinates.
+    /// </summary>
+    public Rect BorderBox => new(ArrangeOrigin.X, ArrangeOrigin.Y, Bounds.Width, Bounds.Height);
+
+    /// <summary>
+    /// Gets the inner content box in viewport logical coordinates.
+    /// </summary>
+    public Rect ContentBox
+    {
+        get
+        {
+            Rect contentBox = BorderBox.Deflate(ContentInsets);
+            return TextLayout is ITextLayout textLayout && RenderSize == DesiredSize
+                ? contentBox.WithHeight(textLayout.Size.Height)
+                : contentBox;
+        }
+    }
 
     /// <summary>
     /// Gets or sets a value indicating whether this node is a relayout boundary.

@@ -248,27 +248,37 @@ public sealed class DevToolsOverlay : IRenderOverlay
     /// Outlines a box and its descendants, applying the same clips as rendering. A clipping box's content can exceed
     /// its bounds, so its content box and scrolled-out descendants are drawn inside the clip.
     /// </summary>
-    private static void DrawLayoutBounds(DrawingContext context, LayoutBox box)
+    private static void DrawLayoutBounds(DrawingContext context, UIElement element)
     {
-        DrawOuterOutlines(context, box);
+        if (!element.IsVisible || ((ILayoutNode)element).LayoutState is not LayoutState state)
+        {
+            return;
+        }
 
-        bool clipsChildren = box.Style.ClipsOverflow || box.Element is View { ClipToBounds: true };
+        DrawOuterOutlines(context, state);
+
+        bool clipsChildren = element.ComputedStyle.ClipsOverflow || element is View { ClipToBounds: true };
         if (clipsChildren)
         {
             context.Save();
-            context.ClipRect(box.BorderBox);
+            context.ClipRect(state.BorderBox);
         }
 
         try
         {
-            if (box.ContentBox != box.BorderBox)
+            Rect contentBox = state.ContentBox;
+            if (contentBox != state.BorderBox)
             {
-                DrawOutline(context, box.ContentBox, s_contentColor);
+                DrawOutline(context, contentBox, s_contentColor);
             }
 
-            foreach (LayoutBox child in box.Children)
+            IReadOnlyList<ILayoutNode> children = ((ILayoutNode)element).LayoutChildren;
+            for (int i = 0; i < children.Count; i++)
             {
-                DrawLayoutBounds(context, child);
+                if (children[i] is UIElement child)
+                {
+                    DrawLayoutBounds(context, child);
+                }
             }
         }
         finally
@@ -280,17 +290,14 @@ public sealed class DevToolsOverlay : IRenderOverlay
         }
     }
 
-    private static void DrawOuterOutlines(DrawingContext context, LayoutBox box)
+    private static void DrawOuterOutlines(DrawingContext context, LayoutState state)
     {
-        Thickness margin = box.Margin;
-        Rect border = box.BorderBox;
+        Thickness margin = state.Margin;
+        Rect border = state.BorderBox;
 
         if (margin != Thickness.Zero)
         {
-            DrawOutline(
-                context,
-                new Rect(border.X - margin.Left, border.Y - margin.Top, border.Width + margin.Horizontal, border.Height + margin.Vertical),
-                s_marginColor);
+            DrawOutline(context, border.Inflate(margin), s_marginColor);
         }
 
         DrawOutline(context, border, s_borderColor);

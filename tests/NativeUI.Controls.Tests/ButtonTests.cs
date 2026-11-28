@@ -22,13 +22,14 @@ internal static class ButtonTests
         root.Children.Add(button);
         root.Children.Add(text);
 
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(600, 200));
-        LayoutBox buttonBox = layout.Children[0];
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(600, 200));
+        LayoutState buttonState = ((ILayoutNode)button).LayoutState!;
+        LayoutState textState = ((ILayoutNode)text).LayoutState!;
 
-        Assert.Equal(buttonBox.TextLayout!.Size.Width + 40, buttonBox.BorderBox.Width);
-        Assert.True(buttonBox.BorderBox.Width < 600, "A button must not fill the available width.");
-        Assert.Equal(1, buttonBox.TextLayout.Lines.Length);
-        Assert.Equal(600.0, layout.Children[1].BorderBox.Width);
+        Assert.Equal(buttonState.TextLayout!.Size.Width + 40, buttonState.BorderBox.Width);
+        Assert.True(buttonState.BorderBox.Width < 600, "A button must not fill the available width.");
+        Assert.Equal(1, buttonState.TextLayout.Lines.Length);
+        Assert.Equal(600.0, textState.BorderBox.Width);
     }
 
     public static void VerifyFitContentWidth()
@@ -45,14 +46,15 @@ internal static class ButtonTests
         root.Children.Add(withChild);
         root.Children.Add(fitView);
 
-        LayoutBox layout = new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(100, 400));
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(100, 400));
         double toggleWidth = SkiaTextShaper.Shared.MeasureText("Toggle", new Size(double.PositiveInfinity, double.PositiveInfinity), withChild.ComputedStyle).Width;
 
-        Assert.Equal(300.0, layout.Children[0].BorderBox.Width);
-        Assert.Equal(90.0, layout.Children[1].BorderBox.Width);
-        Assert.True(layout.Children[1].TextLayout!.Lines.Length > 1, "Fit-content text must wrap at the available width.");
-        Assert.Equal(toggleWidth + 8, layout.Children[2].BorderBox.Width);
-        Assert.Equal(toggleWidth + 6, layout.Children[3].BorderBox.Width);
+        LayoutState narrowState = ((ILayoutNode)narrow).LayoutState!;
+        Assert.Equal(300.0, ((ILayoutNode)styled).LayoutState!.BorderBox.Width);
+        Assert.Equal(90.0, narrowState.BorderBox.Width);
+        Assert.True(narrowState.TextLayout!.Lines.Length > 1, "Fit-content text must wrap at the available width.");
+        Assert.Equal(toggleWidth + 8, ((ILayoutNode)withChild).LayoutState!.BorderBox.Width);
+        Assert.Equal(toggleWidth + 6, ((ILayoutNode)fitView).LayoutState!.BorderBox.Width);
     }
 
     internal static void VerifyPointerLifecycleAndClick()

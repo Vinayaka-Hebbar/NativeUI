@@ -1,3 +1,5 @@
+using NativeUI.Media;
+
 namespace NativeUI.Layout;
 
 /// <summary>
@@ -67,4 +69,46 @@ public readonly record struct Rect(double X, double Y, double Width, double Heig
         double bottom = Math.Max(Bottom, other.Bottom);
         return new Rect(left, top, right - left, bottom - top);
     }
+
+    /// <summary>
+    /// Returns a copy of this rectangle translated by <paramref name="deltaX"/> and <paramref name="deltaY"/>.
+    /// </summary>
+    public Rect Offset(double deltaX, double deltaY)
+    {
+        return new Rect(X + deltaX, Y + deltaY, Width, Height);
+    }
+
+    /// <summary>
+    /// Returns a copy of this rectangle shrunk by <paramref name="insets"/>, clamped to non-negative dimensions.
+    /// </summary>
+    public Rect Deflate(Thickness insets)
+    {
+        return new Rect(
+            X + insets.Left,
+            Y + insets.Top,
+            Math.Max(0, Width - insets.Horizontal),
+            Math.Max(0, Height - insets.Vertical));
+    }
+
+    /// <summary>
+    /// Returns a copy of this rectangle expanded by <paramref name="insets"/>.
+    /// </summary>
+    public Rect Inflate(Thickness insets)
+    {
+        return new Rect(
+            X - insets.Left,
+            Y - insets.Top,
+            Math.Max(0, Width + insets.Horizontal),
+            Math.Max(0, Height + insets.Vertical));
+    }
+
+    /// <summary>
+    /// Returns a copy of this rectangle with <see cref="Width"/> set to <paramref name="width"/>.
+    /// </summary>
+    public Rect WithWidth(double width) => new(X, Y, width, Height);
+
+    /// <summary>
+    /// Returns a copy of this rectangle with <see cref="Height"/> set to <paramref name="height"/>.
+    /// </summary>
+    public Rect WithHeight(double height) => new(X, Y, Width, height);
 }

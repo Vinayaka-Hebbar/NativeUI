@@ -239,6 +239,7 @@ int exitCode = TestRunner.RunSuite("NativeUI.Controls.Tests",
     ("LayoutManager skips detached elements and descendants already covered by an ancestor", LayoutManagerTests.VerifyExecuteLayoutPassSkipsDetachedAndRedundantDescendants),
     ("Prepaint publishes Bounds and DescendantBounds with clipping", LayoutManagerTests.VerifyPrepaintPublishesBoundsAndDescendantBounds),
     ("PresentationSource runs frame phases in order", LayoutManagerTests.VerifyFramePhasesOrder),
+    ("Hit testing uses DescendantBounds and last-hit cache without LayoutBox", LayoutManagerTests.VerifyDescendantBoundsHitTestingAndLastHitCache),
     ("Animation roots notify only on idle-to-active transitions", AnimationClockLifecycleTests.VerifyRootActivationNotifications),
     ("Animation registration rolls back after frame notification fails", AnimationClockLifecycleTests.VerifyRegistrationNotificationFailure),
     ("Animation rollback preserves a reentrant replacement registration", AnimationClockLifecycleTests.VerifyRollbackPreservesReplacement),
@@ -424,10 +425,9 @@ static void TestDesktopSkiaRenderingAndBindingUpdate()
     };
 
     Assert.True(window.RenderCount >= 1);
-    Assert.NotNull(window.LastLayout);
 
-    LayoutBox initialTitleBox = window.LastLayout!.Children[2];
-    Assert.True(initialTitleBox.ContentBox.Width > 50, "Expected non-zero measured Skia text width.");
+    LayoutState initialTitleState = ((ILayoutNode)view.GreetingText).LayoutState!;
+    Assert.True(initialTitleState.ContentBox.Width > 50, "Expected non-zero measured Skia text width.");
 
     int countBeforeUpdate = window.RenderCount;
 
@@ -494,8 +494,8 @@ static void TestDesktopWindowTextSelectionAndClipboard()
         Content = view
     };
 
-    LayoutBox titleBox = window.LastLayout!.Children[2];
-    Point doubleClickPoint = new(titleBox.ContentBox.X + 10, titleBox.ContentBox.Y + (titleBox.ContentBox.Height * 0.5));
+    LayoutState titleState = ((ILayoutNode)view.GreetingText).LayoutState!;
+    Point doubleClickPoint = new(titleState.ContentBox.X + 10, titleState.ContentBox.Y + (titleState.ContentBox.Height * 0.5));
 
     // Double-click selects the first word of the sample greeting ("Nothing")
     window.HandlePointerPressed(doubleClickPoint, clickCount: 2);
@@ -508,8 +508,8 @@ static void TestDesktopWindowTextSelectionAndClipboard()
     Assert.Equal("Nothing", clipboard.GetTextAsync().GetAwaiter().GetResult());
 
     // Drag selection across the sample greeting
-    Point dragStart = new(titleBox.ContentBox.X + 2, titleBox.ContentBox.Y + (titleBox.ContentBox.Height * 0.5));
-    Point dragEnd = new(titleBox.ContentBox.X + titleBox.ContentBox.Width - 2, titleBox.ContentBox.Y + (titleBox.ContentBox.Height * 0.5));
+    Point dragStart = new(titleState.ContentBox.X + 2, titleState.ContentBox.Y + (titleState.ContentBox.Height * 0.5));
+    Point dragEnd = new(titleState.ContentBox.X + titleState.ContentBox.Width - 2, titleState.ContentBox.Y + (titleState.ContentBox.Height * 0.5));
     window.HandlePointerPressed(dragStart, clickCount: 1);
     window.HandlePointerMoved(dragEnd, isPressed: true);
     window.HandlePointerReleased(dragEnd);

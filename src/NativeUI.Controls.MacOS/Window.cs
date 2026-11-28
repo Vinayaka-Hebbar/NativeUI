@@ -52,8 +52,8 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     private nint _nsView;
     private string _title = "NativeUI";
     private Text? _activeSelectionText;
-    private LayoutBox? _activeSelectionBox;
     private int _selectionAnchorPosition;
+    private UIElement? _lastHitElement;
     private bool _isDraggingSelection;
     private bool _overlayCapturesPointer;
     private ScrollbarDrag? _scrollbarDrag;
@@ -157,11 +157,6 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     /// </summary>
     public int RenderCount { get; private set; }
 
-    /// <summary>
-    /// Gets the most recently computed <see cref="LayoutBox"/> tree from the last render pass.
-    /// </summary>
-    public LayoutBox? LastLayout { get; private set; }
-
     /// <inheritdoc />
     public IList<IRenderOverlay> Overlays => _renderer.Overlays;
 
@@ -230,7 +225,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             RootVisual = null;
             DetachKeyboard();
             _activeSelectionText = null;
-            _activeSelectionBox = null;
+            _lastHitElement = null;
             if (value is not null)
             {
                 _keyboard = InputManager.Current.PrimaryKeyboardDevice;
@@ -376,7 +371,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
         int clickCount = 1,
         InputModifiers modifiers = InputModifiers.None)
     {
-        if (RootVisual is null || LastLayout is null)
+        if (RootVisual is null || ((ILayoutNode)RootVisual).LayoutState is null)
         {
             return;
         }
@@ -495,23 +490,22 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
 
         ClearAllTextSelections(root);
         _activeSelectionText = null;
-        _activeSelectionBox = null;
         _isDraggingSelection = false;
 
         if (inputElement is not Text { IsTextSelectionEnabled: true } textControl ||
-            FindBoxInFrame(textControl) is not LayoutBox hitBox ||
-            hitBox.TextLayout is not ITextLayout textLayout)
+            ((ILayoutNode)textControl).LayoutState is not LayoutState hitState ||
+            hitState.TextLayout is not ITextLayout textLayout)
         {
             return;
         }
 
+        Rect contentBox = hitState.ContentBox;
         Point localPoint = new(
-            viewportPoint.X - hitBox.ContentBox.X,
-            viewportPoint.Y - hitBox.ContentBox.Y);
+            viewportPoint.X - contentBox.X,
+            viewportPoint.Y - contentBox.Y);
 
         TextHitTestResult hit = textLayout.HitTestPoint(localPoint);
         _activeSelectionText = textControl;
-        _activeSelectionBox = hitBox;
 
         if (clickCount >= 3)
         {
@@ -599,14 +593,16 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     private void ExtendSelection(Point viewportPoint)
     {
         if (!_isDraggingSelection || _activeSelectionText is not { IsEffectivelyEnabled: true } ||
-            _activeSelectionBox?.TextLayout is not ITextLayout textLayout)
+            ((ILayoutNode)_activeSelectionText).LayoutState is not LayoutState state ||
+            state.TextLayout is not ITextLayout textLayout)
         {
             return;
         }
 
+        Rect contentBox = state.ContentBox;
         Point localPoint = new(
-            viewportPoint.X - _activeSelectionBox.ContentBox.X,
-            viewportPoint.Y - _activeSelectionBox.ContentBox.Y);
+            viewportPoint.X - contentBox.X,
+            viewportPoint.Y - contentBox.Y);
 
         TextHitTestResult hit = textLayout.HitTestPoint(localPoint);
         int start = Math.Min(_selectionAnchorPosition, hit.TextPosition);
@@ -973,7 +969,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     }
 
     /// <summary>
-    /// Renders a single frame of <see cref="Content"/> and updates <see cref="LastLayout"/>. A shown window presents the
+    /// Renders a single frame of <see cref="Content"/>. A shown window presents the
     /// frame through Metal, and a window without a native view renders it into an offscreen <see cref="SkiaSurface"/>.
     /// </summary>
     /// <returns>
@@ -1033,13 +1029,13 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             return RenderFrame();
         }
 
-        if (LastLayout is not null)
+        if (RootVisual is not null)
         {
             // Native views changing focus or closing invalidate the tree, which must not render during the updates.
             BeginFrameBatch();
             try
             {
-                SyncTextFields(LastLayout);
+                SyncTextFields(RootVisual);
                 SyncDialogWindows();
             }
             finally
@@ -1052,7 +1048,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     }
 
     /// <summary>
-    /// Lays out and draws <paramref name="content"/> with <paramref name="drawingContext"/> and updates <see cref="LastLayout"/>.
+    /// Lays out and draws <paramref name="content"/> with <paramref name="drawingContext"/>.
     /// </summary>
     /// <returns>False when a hosted dialog resized the window to its content, which leaves the drawn frame at the old size.</returns>
     private bool DrawFrame(UIElement content, SkiaDrawingContext drawingContext)
@@ -1060,17 +1056,11 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
         LayoutManager.ExecuteLayoutPass();
         Size layoutViewport = _hostedDialog is not null ? s_contentMeasureViewport : new Size(Width, Height);
         RenderPass pass = _renderer.ComputeLayout(content, layoutViewport, drawingContext.ImageDecoder);
-        LastLayout = pass.Root;
         _renderer.Draw(drawingContext, pass, ScaleFactor, _background);
 
-        if (_hostedDialog is not null && TryResizeToContent(LastLayout))
+        if (_hostedDialog is not null && TryResizeToContent(content))
         {
             return false;
-        }
-
-        if (_activeSelectionText is not null && LastLayout is not null)
-        {
-            _activeSelectionBox = FindBoxInFrame(_activeSelectionText);
         }
 
         RenderCount++;
@@ -1137,7 +1127,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
         _pointerPosition = null;
         _isDraggingSelection = false;
         _activeSelectionText = null;
-        _activeSelectionBox = null;
+        _lastHitElement = null;
         _renderer.Dispose();
         _surface?.Dispose();
         _surface = null;
@@ -1152,51 +1142,58 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     /// <summary>
     /// Finds the topmost visible element at <paramref name="point"/>, searching children in reverse paint order.
     /// </summary>
-    private static UIElement? HitTest(LayoutBox box, Point point)
+    private static UIElement? HitTest(UIElement element, Point point)
     {
-        if (box.Element is not UIElement { IsHitTestVisible: true } element)
+        LayoutState? state = ((ILayoutNode)element).LayoutState;
+        if (state is null || !element.IsVisible || !element.IsHitTestVisible)
         {
             return null;
         }
 
-        if (box.Style.Transform is { IsIdentity: false } transform)
+        ComputedStyle style = element.ComputedStyle;
+        if (style.Transform is { IsIdentity: false } transform)
         {
-            point = transform.ToUntransformed(point, box.BorderBox);
+            point = transform.ToUntransformed(point, state.BorderBox);
         }
 
-        bool clipsChildren = box.Style.ClipsOverflow || element is View { ClipToBounds: true };
-        if (!clipsChildren || box.BorderBox.Contains(point))
+        if (!state.DescendantBounds.Contains(point))
         {
-            for (int i = box.Children.Count - 1; i >= 0; i--)
+            return null;
+        }
+
+        bool clipsChildren = style.ClipsOverflow || element is View { ClipToBounds: true };
+        if (!clipsChildren || state.BorderBox.Contains(point))
+        {
+            IReadOnlyList<ILayoutNode> children = LayoutEngine.OrderForPainting(((ILayoutNode)element).LayoutChildren);
+            for (int i = children.Count - 1; i >= 0; i--)
             {
-                UIElement? childMatch = HitTest(box.Children[i], point);
-                if (childMatch is not null)
+                if (children[i] is UIElement child && HitTest(child, point) is UIElement childMatch)
                 {
                     return childMatch;
                 }
             }
         }
 
-        return box.BorderBox.Contains(point) ? element : null;
+        return state.BorderBox.Contains(point) ? element : null;
     }
 
-    private static LayoutBox? FindBoxForElement(LayoutBox box, UIElement target)
+    private static bool HitTestLeaf(UIElement leaf, Point point)
     {
-        if (ReferenceEquals(box.Element, target))
+        if (((ILayoutNode)leaf).LayoutState is not LayoutState state || !leaf.IsVisible || !leaf.IsHitTestVisible)
         {
-            return box;
+            return false;
         }
 
-        foreach (LayoutBox child in box.Children)
+        for (UIElement? current = leaf; current is not null; current = current.Parent)
         {
-            LayoutBox? found = FindBoxForElement(child, target);
-            if (found is not null)
+            ComputedStyle style = current.ComputedStyle;
+            if (style.Transform is { IsIdentity: false } || style.ClipsOverflow || current is View { ClipToBounds: true })
             {
-                return found;
+                return false;
             }
         }
 
-        return null;
+        return state.BorderBox.Contains(point);
     }
 
     private static void ClearAllTextSelections(UIElement element)
@@ -1264,13 +1261,13 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     /// <summary>
     /// Creates, positions, and removes native fields to match the <see cref="Input"/> elements visible in the layout.
     /// </summary>
-    private void SyncTextFields(LayoutBox root)
+    private void SyncTextFields(UIElement root)
     {
         HashSet<Input> placed = [];
         Rect windowArea = new(0, 0, Width, Height);
-        List<LayoutBox> layouts = [.. _renderer.PortalBoxes];
-        CollectPositionedElements(root, layouts);
-        PlaceTextFields(root, windowArea, 1.0, placed, layouts);
+        List<UIElement> covers = [.. _renderer.Portals];
+        CollectPositionedElements(root, covers);
+        PlaceTextFields(root, windowArea, 1.0, placed, covers);
 
         if (_inputBlocker != nint.Zero)
         {
@@ -1289,12 +1286,12 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     }
 
     /// <summary>
-    /// Positions the fields under <paramref name="box"/>. A native field sits above everything Skia draws, so a field that
+    /// Positions the fields under <paramref name="element"/>. A native field sits above everything Skia draws, so a field that
     /// touches one of <paramref name="covers"/> is hidden instead of showing through it.
     /// </summary>
-    private void PlaceTextFields(LayoutBox box, Rect clip, double opacity, HashSet<Input> placed, IReadOnlyList<LayoutBox> covers)
+    private void PlaceTextFields(UIElement element, Rect clip, double opacity, HashSet<Input> placed, IReadOnlyList<UIElement> covers)
     {
-        if (box.Element is not UIElement { IsVisible: true } element)
+        if (!element.IsVisible || ((ILayoutNode)element).LayoutState is not LayoutState state)
         {
             return;
         }
@@ -1304,13 +1301,16 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             return;
         }
 
+        ComputedStyle style = element.ComputedStyle;
+        Rect borderBox = state.BorderBox;
+
         // A native field cannot follow a transform, so it stays hidden while one applies.
-        if (box.Style.Transform is { IsIdentity: false })
+        if (style.Transform is { IsIdentity: false })
         {
             clip = default;
         }
 
-        double boxOpacity = opacity * box.Style.Opacity;
+        double boxOpacity = opacity * style.Opacity;
         if (element is Input input)
         {
             if (!_textFields.TryGetValue(input, out NativeTextField? field))
@@ -1319,69 +1319,68 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
                 _textFields[input] = field;
             }
 
-            Rect visible = clip.Intersect(box.BorderBox);
-            if (covers.Any(cover => cover.BorderBox.Intersect(visible).Width > 0))
+            Rect visible = clip.Intersect(borderBox);
+            if (covers.Any(cover =>
+                !cover.IsAncestorOf(input) &&
+                ((ILayoutNode)cover).LayoutState is LayoutState coverState &&
+                coverState.BorderBox.Intersect(visible).Width > 0))
             {
                 visible = default;
             }
 
-            field.Place(visible, box.ContentBox, box.Style, boxOpacity, Height);
+            field.Place(visible, state.ContentBox, style, boxOpacity, Height);
             placed.Add(input);
             return;
         }
 
-        bool clipsChildren = box.Style.ClipsOverflow || element is View { ClipToBounds: true };
-        Rect childClip = clipsChildren ? clip.Intersect(box.BorderBox) : clip;
-        foreach (LayoutBox child in box.Children)
+        bool clipsChildren = style.ClipsOverflow || element is View { ClipToBounds: true };
+        Rect childClip = clipsChildren ? clip.Intersect(borderBox) : clip;
+        IReadOnlyList<ILayoutNode> children = ((ILayoutNode)element).LayoutChildren;
+        for (int i = 0; i < children.Count; i++)
         {
-            PlaceTextFields(child, childClip, boxOpacity, placed, covers);
+            if (children[i] is UIElement child)
+            {
+                PlaceTextFields(child, childClip, boxOpacity, placed, covers);
+            }
         }
     }
 
-    private static void CollectPositionedElements(LayoutBox box, List<LayoutBox> layouts)
+    private static void CollectPositionedElements(UIElement element, List<UIElement> covers)
     {
-        if (box.Element is not UIElement { IsVisible: true })
+        if (!element.IsVisible)
         {
             return;
         }
 
-        if (box.Style.Position is Position.Absolute or Position.Fixed && box.Style.BackgroundColor is not null)
+        ComputedStyle style = element.ComputedStyle;
+        if (style.Position is Position.Absolute or Position.Fixed && style.BackgroundColor is not null)
         {
-            layouts.Add(box);
+            covers.Add(element);
         }
 
-        foreach (LayoutBox child in box.Children)
+        IReadOnlyList<ILayoutNode> children = ((ILayoutNode)element).LayoutChildren;
+        for (int i = 0; i < children.Count; i++)
         {
-            CollectPositionedElements(child, layouts);
+            if (children[i] is UIElement child)
+            {
+                CollectPositionedElements(child, covers);
+            }
         }
-    }
-
-    /// <summary>
-    /// Finds the box of <paramref name="element"/> in the last layout, including open portals.
-    /// </summary>
-    private LayoutBox? FindBoxInFrame(UIElement element)
-    {
-        LayoutBox? found = LastLayout is null ? null : FindBoxForElement(LastLayout, element);
-        foreach (LayoutBox portalBox in _renderer.PortalBoxes)
-        {
-            found ??= FindBoxForElement(portalBox, element);
-        }
-
-        return found;
     }
 
     /// <summary>
     /// Matches the window to the size of its laid-out content, and returns whether the size changed.
     /// </summary>
-    private bool TryResizeToContent(LayoutBox? layout)
+    private bool TryResizeToContent(UIElement root)
     {
-        if (layout is null)
+        if (((ILayoutNode)root).LayoutState is not LayoutState state)
         {
             return false;
         }
 
-        double width = Math.Max(1, Math.Ceiling(layout.BorderBox.Width));
-        double height = Math.Max(1, Math.Ceiling(layout.BorderBox.Height));
+        Rect borderBox = state.BorderBox;
+        double width = Math.Max(1, Math.Ceiling(borderBox.Width));
+        double height = Math.Max(1, Math.Ceiling(borderBox.Height));
         if (width == Width && height == Height)
         {
             return false;
@@ -1513,7 +1512,9 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
                 visible.Size.Height);
         }
 
-        Rect? anchor = dialog.Anchor is UIElement element ? FindBoxInFrame(element)?.BorderBox : null;
+        Rect? anchor = dialog.Anchor is ILayoutNode element && element.LayoutState is LayoutState anchorState
+            ? anchorState.BorderBox
+            : null;
         Size size = new(frame.Size.Width, frame.Size.Height);
         Point position = PortalPlacement.Compute(dialog, anchor, size, windowArea, limits);
         Rect placement = new(position.X, position.Y, size.Width, size.Height);
@@ -1655,35 +1656,50 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     {
         scrollbar = null;
         // A dialog in its own window takes no input during its exit animations.
-        if (LastLayout is null || RootVisual is { IsHitTestVisible: false } || Overlays.Any(overlay => overlay.ContainsPoint(position)))
+        if (RootVisual is null || RootVisual is { IsHitTestVisible: false } || Overlays.Any(overlay => overlay.ContainsPoint(position)))
         {
             return null;
         }
 
-        for (int i = _renderer.PortalBoxes.Count - 1; i >= 0; i--)
+        for (int i = _renderer.Portals.Count - 1; i >= 0; i--)
         {
-            LayoutBox box = _renderer.PortalBoxes[i];
-            // A portal that is closed and still drawn during its exit takes no input.
-            if (box.Element is UIElement { IsHitTestVisible: false })
+            Portal portal = _renderer.Portals[i];
+            if (!portal.IsHitTestVisible)
             {
                 continue;
             }
 
-            scrollbar = VisualTreeRenderer.HitTestScrollbar(box, position);
+            scrollbar = VisualTreeRenderer.HitTestScrollbar(portal, position);
             if (scrollbar is ScrollbarGeometry portalScrollbar)
             {
                 return portalScrollbar.View;
             }
 
-            UIElement? portalMatch = HitTest(box, position);
-            if (portalMatch is not null)
+            if (HitTest(portal, position) is UIElement portalMatch)
             {
+                _lastHitElement = portalMatch;
                 return portalMatch;
             }
         }
 
-        scrollbar = VisualTreeRenderer.HitTestScrollbar(LastLayout, position);
-        return scrollbar is ScrollbarGeometry rootScrollbar ? rootScrollbar.View : HitTest(LastLayout, position);
+        scrollbar = VisualTreeRenderer.HitTestScrollbar(RootVisual, position);
+        if (scrollbar is ScrollbarGeometry rootScrollbar)
+        {
+            return rootScrollbar.View;
+        }
+
+        if (_lastHitElement is UIElement lastHit &&
+            ReferenceEquals(lastHit.VisualRoot, RootVisual) &&
+            lastHit.IsHitTestVisibleInTree &&
+            ((ILayoutNode)lastHit).LayoutChildren.Count == 0 &&
+            HitTestLeaf(lastHit, position))
+        {
+            return lastHit;
+        }
+
+        UIElement? hit = HitTest(RootVisual, position);
+        _lastHitElement = hit;
+        return hit;
     }
 
     /// <summary>
@@ -1694,7 +1710,8 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     {
         UIElement? hovered = _pointerRouter.HoveredElement;
         if (RootVisual is UIElement root && hovered is not null && IsCurrentHitTarget(root, hovered) &&
-            FindBoxInFrame(hovered)?.BorderBox.Contains(position) == true)
+            ((ILayoutNode)hovered).LayoutState is LayoutState hoveredState &&
+            hoveredState.BorderBox.Contains(position))
         {
             return hovered;
         }
