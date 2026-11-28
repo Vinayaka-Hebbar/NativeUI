@@ -15,7 +15,7 @@ return TestRunner.RunSuite("NativeUI.Controls.Web.Server.Tests",
     ("Static SSR RenderDocument includes compiled base CSS and title", RenderFullDocument),
     ("Static SSR renders ARIA and state attributes for interactive controls", RenderControlStates),
     ("Static SSR renders document theme and table/tab layout attributes", RenderThemeAndTableRow),
-    ("Interactive ServerPresentationSource dispatches click and emits targeted text mutation", ServerSessionEmitsIncrementalMutations)
+    ("Interactive ServerPresentationSource dispatches routed events, diffs, and validates", ServerSessionEmitsIncrementalMutations)
 ]);
 
 static void RenderBasicTree()
@@ -108,39 +108,68 @@ static void ServerSessionEmitsIncrementalMutations()
 {
     using View root = new();
     Text status = new() { Value = "Idle" };
-    Button button = new() { Text = "Run" };
+    Button button = new() { Text = "Run", Class = ["btn"] };
     button.Click += (_, _) => status.Value = "Clicked";
+    Input disabledInput = new() { IsEnabled = false, Value = "Locked" };
+    Input readOnlyInput = new() { IsReadOnly = true, Value = "Fixed" };
+    Input editableInput = new() { Value = "Start" };
     root.Children.Add(status);
     root.Children.Add(button);
+    root.Children.Add(disabledInput);
+    root.Children.Add(readOnlyInput);
+    root.Children.Add(editableInput);
 
     using ServerPresentationSource source = new(root);
-    string initial = Encoding.UTF8.GetString(source.TakePendingBatch());
-    Assert.True(initial.Contains("\"create\"", StringComparison.Ordinal));
+    string initial = Encoding.UTF8.GetString(source.TakePendingBatch().Span);
+    Assert.True(initial.Contains("[1,1,\"div\"]", StringComparison.Ordinal));
     Assert.True(initial.Contains("\"Idle\"", StringComparison.Ordinal));
 
-    byte[] clickPayload = Encoding.UTF8.GetBytes($"{{\"type\":\"click\",\"nodeId\":{source.GetNodeId(button)}}}");
-    source.DispatchClientEvent(clickPayload);
+    int buttonId = source.GetNodeId(button);
+    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"down\",\"nodeId\":{buttonId}}}"));
+    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"up\",\"nodeId\":{buttonId}}}"));
 
-    string incremental = Encoding.UTF8.GetString(source.TakePendingBatch());
+    string incremental = Encoding.UTF8.GetString(source.TakePendingBatch().Span);
     Assert.Equal("Clicked", status.Value);
-    Assert.True(incremental.Contains("\"text\"", StringComparison.Ordinal));
-    Assert.True(incremental.Contains("\"Clicked\"", StringComparison.Ordinal));
-    Assert.False(incremental.Contains("\"create\"", StringComparison.Ordinal));
+    Assert.True(incremental.Contains($"[10,{source.GetNodeId(status)},\"Clicked\"]", StringComparison.Ordinal));
+    Assert.False(incremental.Contains("\"btn\"", StringComparison.Ordinal));
 
-    using NativeUI.Controls.Shapes.Path icon = new() { Data = PathGeometry.Parse("M0 0 L10 10"), Stroke = new SolidColorBrush(Color.FromRgbBytes(255, 0, 0)) };
+    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"input\",\"nodeId\":{source.GetNodeId(disabledInput)},\"value\":\"Hacked\"}}"));
+    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"input\",\"nodeId\":{source.GetNodeId(readOnlyInput)},\"value\":\"Hacked\"}}"));
+    Assert.Equal("Locked", disabledInput.Value);
+    Assert.Equal("Fixed", readOnlyInput.Value);
+
+    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"input\",\"nodeId\":{source.GetNodeId(editableInput)},\"value\":\"Typed\"}}"));
+    Assert.Equal("Typed", editableInput.Value);
+    Assert.True(source.TakePendingBatch().IsEmpty);
+
+    using NativeUI.Controls.Shapes.Path icon = new()
+    {
+        Data = PathGeometry.Parse("M0 0 L10 10"),
+        Stroke = new SolidColorBrush(Color.FromRgbBytes(255, 0, 0))
+    };
     using ServerPresentationSource svgSource = new(icon);
-    string svgBatch = Encoding.UTF8.GetString(svgSource.TakePendingBatch());
-    Assert.True(svgBatch.Contains("\"createSvg\"", StringComparison.Ordinal));
+    string svgBatch = Encoding.UTF8.GetString(svgSource.TakePendingBatch().Span);
+    Assert.True(svgBatch.Contains("[2,", StringComparison.Ordinal));
     Assert.True(svgBatch.Contains("\"path\"", StringComparison.Ordinal));
 
     using TabControl tabs = new();
     TabItem firstTab = new() { Header = "First", Content = new Text { Value = "One" } };
-    Text secondHeader = new() { Value = "Second" };
-    TabItem secondTab = new() { Header = secondHeader, Content = new Text { Value = "Two" } };
+    TabItem secondTab = new() { Header = "Second", Content = new Text { Value = "Two" } };
     tabs.Items.Add(firstTab);
     tabs.Items.Add(secondTab);
     using ServerPresentationSource tabSource = new(tabs);
     tabSource.TakePendingBatch();
-    tabSource.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"click\",\"nodeId\":{tabSource.GetNodeId(secondTab)}}}"));
+    tabSource.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"down\",\"nodeId\":{tabSource.GetNodeId(secondTab)}}}"));
     Assert.Equal(1, tabs.SelectedIndex);
+
+    using View resetView = new();
+    Text temp = new() { Value = "Temp" };
+    resetView.Children.Add(temp);
+    using ServerPresentationSource resetSource = new(resetView);
+    int tempId = resetSource.GetNodeId(temp);
+    resetSource.TakePendingBatch();
+    resetView.Children.Clear();
+    string resetBatch = Encoding.UTF8.GetString(resetSource.TakePendingBatch().Span);
+    Assert.True(resetBatch.Contains($"[5,{tempId}]", StringComparison.Ordinal));
+    Assert.Equal(0, resetSource.GetNodeId(temp));
 }

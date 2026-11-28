@@ -1,6 +1,5 @@
+using System.Buffers;
 using System.Collections.Specialized;
-using System.ComponentModel;
-using System.Text;
 using System.Text.Json;
 using NativeUI.Core;
 using NativeUI.Controls.Web;
@@ -10,171 +9,259 @@ using NativeUI.Media;
 namespace NativeUI.Controls.Web.Server;
 
 /// <summary>
-/// Presents a <see cref="UIElement"/> tree on a server session and emits incremental DOM mutation batches over a transport.
+/// Presents a <see cref="UIElement"/> tree on a server session and emits typed, diffed DOM mutation batches.
 /// </summary>
 public sealed class ServerPresentationSource : PresentationSource
 {
-    private readonly Dictionary<int, UIElement> _nodes = [];
-    private readonly MemoryStream _batchBuffer = new();
-    private Utf8JsonWriter? _batchWriter;
+    private readonly IDispatcher _dispatcher;
+    private readonly PointerInputRouter _pointerRouter = new();
+    private readonly ArrayBufferWriter<byte> _batchBuffer = new();
+    private readonly Utf8JsonWriter _batchWriter;
+    private ServerElementNode?[] _nodes = new ServerElementNode?[32];
+    private int _nextId;
     private int _mutationCount;
-    private int _nextSvgNodeId;
+    private bool _isDispatching;
+    private bool _flushScheduled;
+    private bool _disposed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ServerPresentationSource"/> class for <paramref name="root"/>.
     /// </summary>
-    public ServerPresentationSource(UIElement root)
+    public ServerPresentationSource(UIElement root, IDispatcher? dispatcher = null)
     {
         ArgumentNullException.ThrowIfNull(root);
+        _dispatcher = dispatcher ?? root.Dispatcher ?? ImmediateDispatcher.Instance;
+        _batchWriter = new Utf8JsonWriter(_batchBuffer);
         Application.Current.CurrentThemeChanged += OnCurrentThemeChanged;
         RootVisual = root;
         MountSubtree(root, parentId: 0, insertIndex: -1);
     }
 
     /// <summary>
-    /// Occurs when one or more DOM mutations have been queued and are ready to flush.
+    /// Occurs when a coalesced batch of DOM mutations is ready to flush.
     /// </summary>
     public event EventHandler? BatchReady;
 
-    internal int GetNodeId(UIElement element) => element.NodeId;
+    internal int GetNodeId(UIElement element)
+    {
+        return element.Handler is ServerElementNode node && ReferenceEquals(node.Source, this)
+            ? node.Id
+            : 0;
+    }
 
     /// <summary>
-    /// Serializes and clears all pending DOM mutations as a UTF-8 JSON array, or returns an empty array when none are queued.
+    /// Returns the pending UTF-8 JSON mutation batch and resets the buffer for reuse.
     /// </summary>
-    public byte[] TakePendingBatch()
+    public ReadOnlyMemory<byte> TakePendingBatch()
     {
-        if (_mutationCount == 0 || _batchWriter is null)
+        _flushScheduled = false;
+        if (_mutationCount == 0)
         {
-            return [];
+            return ReadOnlyMemory<byte>.Empty;
         }
 
         _batchWriter.WriteEndArray();
         _batchWriter.Flush();
-        byte[] result = _batchBuffer.ToArray();
-        _batchWriter.Dispose();
-        _batchWriter = null;
-        _batchBuffer.SetLength(0);
         _mutationCount = 0;
-        return result;
+        return _batchBuffer.WrittenMemory;
     }
 
     /// <summary>
-    /// Dispatches a serialized browser event (<c>click</c> or <c>input</c>) to the target control in this session.
+    /// Marshals and dispatches a serialized browser event onto the session dispatcher.
     /// </summary>
     public void DispatchClientEvent(ReadOnlySpan<byte> utf8Json)
     {
-        using JsonDocument document = JsonDocument.Parse(utf8Json.ToArray());
-        JsonElement root = document.RootElement;
-        if (!root.TryGetProperty("type", out JsonElement typeElement) ||
-            !root.TryGetProperty("nodeId", out JsonElement idElement) ||
-            !idElement.TryGetInt32(out int nodeId) ||
-            !_nodes.TryGetValue(nodeId, out UIElement? target))
+        if (_disposed)
         {
             return;
         }
 
-        string? eventType = typeElement.GetString();
-        if (eventType == "click")
+        if (_dispatcher.CheckAccess())
         {
-            HandleClick(target);
+            DispatchClientEventCore(utf8Json);
+            return;
         }
-        else if (eventType == "input" &&
-                 target is Input input &&
-                 root.TryGetProperty("value", out JsonElement valueElement))
-        {
-            input.Value = valueElement.GetString() ?? string.Empty;
-        }
+
+        byte[] copy = utf8Json.ToArray();
+        _dispatcher.Invoke(() => DispatchClientEventCore(copy));
     }
 
     /// <inheritdoc />
     protected internal override bool TryFocus(UIElement element)
     {
-        if (element.NodeId == 0 || !_nodes.ContainsKey(element.NodeId))
+        int id = GetNodeId(element);
+        if (id == 0)
         {
             return false;
         }
 
-        WriteMutation("focus", element.NodeId);
-        NotifyBatchReady();
+        WriteIdMutation(RenderTreeEditType.Focus, id);
+        ScheduleFlush();
         return true;
     }
 
     /// <inheritdoc />
     protected internal override void Blur(UIElement element)
     {
-        if (element.NodeId != 0 && _nodes.ContainsKey(element.NodeId))
+        int id = GetNodeId(element);
+        if (id != 0)
         {
-            WriteMutation("blur", element.NodeId);
-            NotifyBatchReady();
+            WriteIdMutation(RenderTreeEditType.Blur, id);
+            ScheduleFlush();
         }
+    }
+
+    /// <inheritdoc />
+    protected internal override bool TryScrollTo(UIElement element, Point offset)
+    {
+        int id = GetNodeId(element);
+        if (id == 0)
+        {
+            return false;
+        }
+
+        WriteScrollToMutation(id, offset.X, offset.Y);
+        ScheduleFlush();
+        return true;
+    }
+
+    /// <inheritdoc />
+    protected internal override ScrollMetrics? GetScrollMetrics(UIElement element)
+    {
+        int id = GetNodeId(element);
+        return id > 0 && id < _nodes.Length ? _nodes[id]?.ScrollMetrics : null;
     }
 
     /// <inheritdoc />
     protected internal override void InvalidateRender()
     {
-        NotifyBatchReady();
+        ScheduleFlush();
     }
 
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && !_disposed)
         {
+            _disposed = true;
             Application.Current.CurrentThemeChanged -= OnCurrentThemeChanged;
-            foreach (UIElement element in _nodes.Values.ToArray())
+            for (int i = 1; i <= _nextId; i++)
             {
-                if (element.Handler is ServerElementHandler handler)
+                if (_nodes[i] is ServerElementNode node)
                 {
-                    handler.Dispose();
+                    node.Dispose();
+                    _nodes[i] = null;
                 }
             }
 
-            _nodes.Clear();
-            _batchWriter?.Dispose();
-            _batchWriter = null;
-            _batchBuffer.Dispose();
+            _batchWriter.Dispose();
         }
 
         base.Dispose(disposing);
     }
 
-    private void OnCurrentThemeChanged(object? sender, ThemeChangedEventArgs e)
+    private void DispatchClientEventCore(ReadOnlySpan<byte> utf8Json)
     {
-        WriteStringMutation("attr", 0, "data-theme", e.NewTheme == Theme.Dark ? "dark" : "light");
-        NotifyBatchReady();
-    }
-
-    private static void HandleClick(UIElement target)
-    {
-        for (UIElement? current = target; current is not null; current = current.Parent)
+        if (_disposed)
         {
-            switch (current)
+            return;
+        }
+
+        using JsonDocument document = JsonDocument.Parse(utf8Json.ToArray());
+        JsonElement root = document.RootElement;
+        if (!root.TryGetProperty("type", out JsonElement typeElement) ||
+            !root.TryGetProperty("nodeId", out JsonElement idElement) ||
+            !idElement.TryGetInt32(out int nodeId) ||
+            nodeId <= 0 ||
+            nodeId >= _nodes.Length ||
+            _nodes[nodeId] is not ServerElementNode node)
+        {
+            return;
+        }
+
+        UIElement target = node.Element;
+        if (!target.IsVisibleInTree)
+        {
+            return;
+        }
+
+        string? eventType = typeElement.GetString();
+        if (!string.Equals(eventType, "scroll", StringComparison.Ordinal) && !target.IsEffectivelyEnabled)
+        {
+            return;
+        }
+
+        _isDispatching = true;
+        try
+        {
+            Point position = ReadPosition(root);
+            switch (eventType)
             {
-                case Button button:
-                    button.PerformClick();
-                    return;
-                case NavigationViewItem navItem:
-                    navItem.PerformClick();
-                    return;
-                case CheckBox checkBox:
-                    checkBox.PerformClick();
-                    return;
-                case RadioButton radioButton:
-                    radioButton.PerformClick();
-                    return;
-                case Switch toggleSwitch:
-                    toggleSwitch.IsChecked = !toggleSwitch.IsChecked;
-                    return;
-                case Toggle toggle:
-                    toggle.IsPressed = !toggle.IsPressed;
-                    return;
-                case Selector:
-                    target.RaiseEvent(
-                        UIElement.PointerPressedEvent,
-                        new PointerEventArgs(1, default, PointerButtons.Primary, InputModifiers.None, 1));
-                    return;
+                case "down":
+                    DispatchPointer(target, UIElement.PointerPressedEvent, position, PointerButtons.Primary);
+                    break;
+                case "up":
+                    DispatchPointer(target, UIElement.PointerReleasedEvent, position, PointerButtons.None);
+                    break;
+                case "move":
+                    DispatchPointer(target, UIElement.PointerMovedEvent, position, PointerButtons.None);
+                    break;
+                case "leave":
+                    _pointerRouter.UpdateHover(null, 1, position, PointerButtons.None, InputModifiers.None);
+                    break;
+                case "input" when target is Input { IsReadOnly: false } input &&
+                                  root.TryGetProperty("value", out JsonElement valueElement):
+                    node.ApplyClientValue(input, valueElement.GetString() ?? string.Empty);
+                    break;
+                case "scroll" when target is View view:
+                    node.ScrollMetrics = ReadScrollMetrics(root);
+                    view.NotifyPlatformScrolled();
+                    break;
             }
         }
+        finally
+        {
+            _isDispatching = false;
+        }
+
+        if (_mutationCount > 0)
+        {
+            BatchReady?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void DispatchPointer(
+        UIElement target,
+        RoutedEvent<PointerEventArgs> routedEvent,
+        Point position,
+        PointerButtons buttons)
+    {
+        _pointerRouter.UpdateHover(target, 1, position, buttons, InputModifiers.None);
+        target.RaiseEvent(routedEvent, new PointerEventArgs(1, position, buttons, InputModifiers.None, 1));
+    }
+
+    private static Point ReadPosition(JsonElement root)
+    {
+        double x = root.TryGetProperty("x", out JsonElement xEl) && xEl.TryGetDouble(out double xv) ? xv : 0;
+        double y = root.TryGetProperty("y", out JsonElement yEl) && yEl.TryGetDouble(out double yv) ? yv : 0;
+        return new Point(x, y);
+    }
+
+    private void OnCurrentThemeChanged(object? sender, ThemeChangedEventArgs e)
+    {
+        WriteKeyMutation(RenderTreeEditType.SetAttribute, 0, "data-theme", e.NewTheme == Theme.Dark ? "dark" : "light");
+        ScheduleFlush();
+    }
+
+    private int AllocateId()
+    {
+        int id = ++_nextId;
+        if (id >= _nodes.Length)
+        {
+            Array.Resize(ref _nodes, _nodes.Length * 2);
+        }
+
+        return id;
     }
 
     private void MountSubtree(UIElement element, int parentId, int insertIndex)
@@ -184,91 +271,111 @@ public sealed class ServerPresentationSource : PresentationSource
             return;
         }
 
-        int nodeId = element.NodeId;
-        _nodes[nodeId] = element;
-        string tag = HtmlTagMapping.GetTag(element);
-        WriteCreate(nodeId, tag);
+        int id = AllocateId();
+        ServerElementNode node = new(this, element, id);
+        _nodes[id] = node;
+        element.Handler = node;
 
-        ServerElementHandler handler = new(this, element);
-        element.Handler = handler;
-        HtmlAttributeMapping.WriteElement(element, handler);
-        handler.WriteInitialContent();
-
-        if (element is Shapes.Shape or Svg)
-        {
-            MountVector(element, nodeId);
-        }
+        WriteCreate(RenderTreeEditType.CreateElement, id, HtmlTagMapping.GetTag(element), text: null);
+        node.SyncChanges();
 
         if (insertIndex >= 0)
         {
-            WriteInsert(parentId, nodeId, insertIndex);
+            WriteInsert(parentId, id, insertIndex);
         }
         else
         {
-            WriteAppend(parentId, nodeId);
+            WriteAppend(parentId, id);
+        }
+
+        if (element is Shapes.Shape or Svg)
+        {
+            node.SyncVector();
         }
 
         if (element is View view)
         {
             for (int i = 0; i < view.Children.Count; i++)
             {
-                MountSubtree(view.Children[i], nodeId, -1);
+                UIElement child = view.Children[i];
+                node.MountedChildren.Add(child);
+                MountSubtree(child, id, -1);
             }
         }
     }
 
-    private void MountVector(UIElement element, int nodeId)
+    private void UnmountSubtree(UIElement element)
     {
-        if (SvgDomBuilder.CreateControlSnapshot(element) is not SvgNode definition)
+        if (element.Handler is not ServerElementNode node || !ReferenceEquals(node.Source, this))
         {
             return;
         }
 
-        SvgDomBuilder.VisitAttributeChanges(null, definition, string.Empty, true, (name, value) =>
+        for (int i = 0; i < node.MountedChildren.Count; i++)
         {
-            if (value is not null)
-            {
-                WriteStringMutation("attr", nodeId, name, value);
-            }
-        });
-
-        for (int i = 0; i < definition.Children.Length; i++)
-        {
-            MountSvgNode(definition.Children[i], nodeId);
+            UnmountSubtree(node.MountedChildren[i]);
         }
+
+        for (int i = 0; i < node.SvgChildIds.Count; i++)
+        {
+            WriteIdMutation(RenderTreeEditType.RemoveNode, node.SvgChildIds[i]);
+        }
+
+        int id = node.Id;
+        node.Dispose();
+        if (id > 0 && id < _nodes.Length)
+        {
+            _nodes[id] = null;
+        }
+
+        WriteIdMutation(RenderTreeEditType.RemoveNode, id);
     }
 
-    private void MountSvgNode(SvgNode node, int parentId)
+    private void MountSvgNode(SvgNode node, int parentId, List<int> ownedIds)
     {
-        int id = --_nextSvgNodeId;
+        int id = AllocateId();
+        ownedIds.Add(id);
         if (node.Kind == SvgNodeKind.TextRun)
         {
-            WriteCreateSvg(id, "#text", node.Text);
+            WriteCreate(RenderTreeEditType.CreateSvgElement, id, "#text", node.Text);
             WriteAppend(parentId, id);
             return;
         }
 
-        WriteCreateSvg(id, SvgDomBuilder.Tag(node), node.Text.Length > 0 ? node.Text : null);
+        WriteCreate(RenderTreeEditType.CreateSvgElement, id, SvgDomBuilder.Tag(node), node.Text.Length > 0 ? node.Text : null);
         SvgDomBuilder.VisitAttributeChanges(null, node, string.Empty, false, (name, value) =>
         {
             if (value is not null)
             {
-                WriteStringMutation("attr", id, name, value);
+                WriteKeyMutation(RenderTreeEditType.SetAttribute, id, name, value);
             }
         });
         WriteAppend(parentId, id);
         for (int i = 0; i < node.Children.Length; i++)
         {
-            MountSvgNode(node.Children[i], id);
+            MountSvgNode(node.Children[i], id, ownedIds);
         }
     }
 
-    private void WriteCreateSvg(int nodeId, string tag, string? text)
+    private Utf8JsonWriter BeginMutation()
     {
-        Utf8JsonWriter writer = EnsureWriter();
+        if (_mutationCount == 0)
+        {
+            _batchBuffer.Clear();
+            _batchWriter.Reset(_batchBuffer);
+            _batchWriter.WriteStartArray();
+        }
+
+        _mutationCount++;
+        return _batchWriter;
+    }
+
+    private void WriteCreate(RenderTreeEditType type, int id, string tag, string? text)
+    {
+        Utf8JsonWriter writer = BeginMutation();
         writer.WriteStartArray();
-        writer.WriteStringValue("createSvg");
-        writer.WriteNumberValue(nodeId);
+        writer.WriteNumberValue((int)type);
+        writer.WriteNumberValue(id);
         writer.WriteStringValue(tag);
         if (text is not null)
         {
@@ -276,172 +383,263 @@ public sealed class ServerPresentationSource : PresentationSource
         }
 
         writer.WriteEndArray();
-        _mutationCount++;
-    }
-
-    private void UnmountSubtree(UIElement element)
-    {
-        if (element is View view)
-        {
-            for (int i = 0; i < view.Children.Count; i++)
-            {
-                UnmountSubtree(view.Children[i]);
-            }
-        }
-
-        int nodeId = element.NodeId;
-        if (element.Handler is ServerElementHandler handler)
-        {
-            handler.Dispose();
-        }
-
-        if (nodeId != 0)
-        {
-            _nodes.Remove(nodeId);
-            WriteMutation("remove", nodeId);
-        }
-    }
-
-    private Utf8JsonWriter EnsureWriter()
-    {
-        if (_batchWriter is null)
-        {
-            _batchBuffer.SetLength(0);
-            _batchWriter = new Utf8JsonWriter(_batchBuffer);
-            _batchWriter.WriteStartArray();
-        }
-
-        return _batchWriter;
-    }
-
-    private void WriteCreate(int nodeId, string tag)
-    {
-        Utf8JsonWriter writer = EnsureWriter();
-        writer.WriteStartArray();
-        writer.WriteStringValue("create");
-        writer.WriteNumberValue(nodeId);
-        writer.WriteStringValue(tag);
-        writer.WriteEndArray();
-        _mutationCount++;
     }
 
     private void WriteAppend(int parentId, int childId)
     {
-        Utf8JsonWriter writer = EnsureWriter();
+        Utf8JsonWriter writer = BeginMutation();
         writer.WriteStartArray();
-        writer.WriteStringValue("append");
+        writer.WriteNumberValue((int)RenderTreeEditType.AppendChild);
         writer.WriteNumberValue(parentId);
         writer.WriteNumberValue(childId);
         writer.WriteEndArray();
-        _mutationCount++;
     }
 
     private void WriteInsert(int parentId, int childId, int index)
     {
-        Utf8JsonWriter writer = EnsureWriter();
+        Utf8JsonWriter writer = BeginMutation();
         writer.WriteStartArray();
-        writer.WriteStringValue("insert");
+        writer.WriteNumberValue((int)RenderTreeEditType.InsertChild);
         writer.WriteNumberValue(parentId);
         writer.WriteNumberValue(childId);
         writer.WriteNumberValue(index);
         writer.WriteEndArray();
-        _mutationCount++;
     }
 
-    private void WriteMutation(string kind, int nodeId)
+    private void WriteIdMutation(RenderTreeEditType type, int id)
     {
-        Utf8JsonWriter writer = EnsureWriter();
+        Utf8JsonWriter writer = BeginMutation();
         writer.WriteStartArray();
-        writer.WriteStringValue(kind);
-        writer.WriteNumberValue(nodeId);
+        writer.WriteNumberValue((int)type);
+        writer.WriteNumberValue(id);
         writer.WriteEndArray();
-        _mutationCount++;
     }
 
-    private void WriteStringMutation(string kind, int nodeId, string name, string? value)
+    private void WriteKeyMutation(RenderTreeEditType type, int id, string key, string? value)
     {
-        Utf8JsonWriter writer = EnsureWriter();
+        Utf8JsonWriter writer = BeginMutation();
         writer.WriteStartArray();
-        writer.WriteStringValue(kind);
-        writer.WriteNumberValue(nodeId);
-        writer.WriteStringValue(name);
-        if (value is null)
-        {
-            writer.WriteNullValue();
-        }
-        else
+        writer.WriteNumberValue((int)type);
+        writer.WriteNumberValue(id);
+        writer.WriteStringValue(key);
+        if (value is not null)
         {
             writer.WriteStringValue(value);
         }
 
         writer.WriteEndArray();
-        _mutationCount++;
     }
 
-    private void WriteTextMutation(int nodeId, string? text)
+    private void WriteTextMutation(int id, string text)
     {
-        Utf8JsonWriter writer = EnsureWriter();
+        Utf8JsonWriter writer = BeginMutation();
         writer.WriteStartArray();
-        writer.WriteStringValue("text");
-        writer.WriteNumberValue(nodeId);
-        writer.WriteStringValue(text ?? string.Empty);
+        writer.WriteNumberValue((int)RenderTreeEditType.SetText);
+        writer.WriteNumberValue(id);
+        writer.WriteStringValue(text);
         writer.WriteEndArray();
-        _mutationCount++;
     }
 
-    private void NotifyBatchReady()
+    private void WriteScrollToMutation(int id, double x, double y)
     {
-        if (_mutationCount > 0)
+        Utf8JsonWriter writer = BeginMutation();
+        writer.WriteStartArray();
+        writer.WriteNumberValue((int)RenderTreeEditType.ScrollTo);
+        writer.WriteNumberValue(id);
+        writer.WriteNumberValue(x);
+        writer.WriteNumberValue(y);
+        writer.WriteEndArray();
+    }
+
+    private static ScrollMetrics ReadScrollMetrics(JsonElement root)
+    {
+        double scrollLeft = ReadDouble(root, "scrollLeft");
+        double scrollTop = ReadDouble(root, "scrollTop");
+        double scrollWidth = ReadDouble(root, "scrollWidth");
+        double scrollHeight = ReadDouble(root, "scrollHeight");
+        double clientWidth = ReadDouble(root, "clientWidth");
+        double clientHeight = ReadDouble(root, "clientHeight");
+        return new ScrollMetrics(
+            new Point(scrollLeft, scrollTop),
+            new Size(scrollWidth, scrollHeight),
+            new Size(clientWidth, clientHeight));
+    }
+
+    private static double ReadDouble(JsonElement root, string name)
+    {
+        return root.TryGetProperty(name, out JsonElement element) && element.TryGetDouble(out double value) ? value : 0;
+    }
+
+    private void ScheduleFlush()
+    {
+        if (_disposed || _isDispatching || _flushScheduled || _mutationCount == 0)
         {
-            BatchReady?.Invoke(this, EventArgs.Empty);
+            return;
         }
+
+        _flushScheduled = true;
+        _dispatcher.Invoke(() =>
+        {
+            _flushScheduled = false;
+            if (!_disposed && _mutationCount > 0)
+            {
+                BatchReady?.Invoke(this, EventArgs.Empty);
+            }
+        });
     }
 
-    private sealed class ServerElementHandler : IElementHandler, IHtmlWriter, IDisposable
+    private sealed class ServerElementNode : IElementHandler, IDisposable
     {
-        private readonly ServerPresentationSource _source;
-        private readonly UIElement _element;
-        private readonly int _nodeId;
+        private readonly Dictionary<string, string> _attrs = [];
+        private readonly Dictionary<string, string> _styles = [];
+        private readonly Dictionary<string, string> _nextAttrs = [];
+        private readonly Dictionary<string, string> _nextStyles = [];
+        private string? _lastText;
+        private SvgNode? _lastSvg;
+        private bool _suppressValueEcho;
         private bool _disposed;
 
-        public ServerElementHandler(ServerPresentationSource source, UIElement element)
+        public ServerElementNode(ServerPresentationSource source, UIElement element, int id)
         {
-            _source = source;
-            _element = element;
-            _nodeId = element.NodeId;
-            _element.PropertyChanged += OnPropertyChanged;
-            if (_element is View view && view.Children is INotifyCollectionChanged children)
+            Source = source;
+            Element = element;
+            Id = id;
+
+            Element.PropertyChanged += OnPropertyChanged;
+            if (Element is Shapes.Shape or Svg)
+            {
+                Element.VisualInvalidated += OnVisualInvalidated;
+            }
+
+            if (Element is View view && view.Children is INotifyCollectionChanged children)
             {
                 children.CollectionChanged += OnChildrenChanged;
             }
         }
 
-        public void WriteInitialContent()
+        public ServerPresentationSource Source { get; }
+        public UIElement Element { get; }
+        public int Id { get; }
+        public List<UIElement> MountedChildren { get; } = [];
+        public List<int> SvgChildIds { get; } = [];
+        public ScrollMetrics? ScrollMetrics { get; set; }
+
+        public void ApplyClientValue(Input input, string value)
         {
-            if (_element is Text text)
+            _attrs["value"] = value;
+            _suppressValueEcho = true;
+            try
             {
-                _source.WriteTextMutation(_nodeId, text.Value);
+                input.Value = value;
             }
-            else if (_element is Button button && button.Children.Count == 0 && !string.IsNullOrEmpty(button.Text))
+            finally
             {
-                _source.WriteTextMutation(_nodeId, button.Text);
+                _suppressValueEcho = false;
             }
         }
 
-        public void SetAttribute(string name, string? value)
+        public void SyncChanges()
         {
-            if (!_disposed)
+            _nextAttrs.Clear();
+            _nextStyles.Clear();
+            DiffWriter collector = new(_nextAttrs, _nextStyles);
+            HtmlAttributeMapping.WriteElement(Element, collector);
+            if (_suppressValueEcho && _attrs.TryGetValue("value", out string? echoed))
             {
-                _source.WriteStringMutation("attr", _nodeId, name, value);
+                _nextAttrs["value"] = echoed;
+            }
+
+            foreach (KeyValuePair<string, string> pair in _attrs)
+            {
+                if (!_nextAttrs.ContainsKey(pair.Key))
+                {
+                    Source.WriteKeyMutation(RenderTreeEditType.RemoveAttribute, Id, pair.Key, null);
+                }
+            }
+
+            foreach (KeyValuePair<string, string> pair in _nextAttrs)
+            {
+                if (!_attrs.TryGetValue(pair.Key, out string? prev) || prev != pair.Value)
+                {
+                    Source.WriteKeyMutation(RenderTreeEditType.SetAttribute, Id, pair.Key, pair.Value);
+                }
+            }
+
+            foreach (KeyValuePair<string, string> pair in _styles)
+            {
+                if (!_nextStyles.ContainsKey(pair.Key))
+                {
+                    Source.WriteKeyMutation(RenderTreeEditType.RemoveStyle, Id, pair.Key, null);
+                }
+            }
+
+            foreach (KeyValuePair<string, string> pair in _nextStyles)
+            {
+                if (!_styles.TryGetValue(pair.Key, out string? prev) || prev != pair.Value)
+                {
+                    Source.WriteKeyMutation(RenderTreeEditType.SetStyle, Id, pair.Key, pair.Value);
+                }
+            }
+
+            _attrs.Clear();
+            foreach (KeyValuePair<string, string> pair in _nextAttrs)
+            {
+                _attrs[pair.Key] = pair.Value;
+            }
+
+            _styles.Clear();
+            foreach (KeyValuePair<string, string> pair in _nextStyles)
+            {
+                _styles[pair.Key] = pair.Value;
+            }
+
+            string? textContent = Element switch
+            {
+                Text text => text.Value ?? string.Empty,
+                Button button when button.Children.Count == 0 => button.Text ?? string.Empty,
+                _ => null
+            };
+            if (textContent is not null && textContent != _lastText)
+            {
+                _lastText = textContent;
+                Source.WriteTextMutation(Id, textContent);
             }
         }
 
-        public void SetStyleProperty(string propertyName, string? value)
+        public void SyncVector()
         {
-            if (!_disposed)
+            if (SvgDomBuilder.CreateControlSnapshot(Element) is not SvgNode definition)
             {
-                _source.WriteStringMutation("style", _nodeId, propertyName, value);
+                return;
             }
+
+            SvgDomBuilder.VisitAttributeChanges(_lastSvg, definition, string.Empty, true, (name, value) =>
+            {
+                if (value is null)
+                {
+                    Source.WriteKeyMutation(RenderTreeEditType.RemoveAttribute, Id, name, null);
+                }
+                else
+                {
+                    Source.WriteKeyMutation(RenderTreeEditType.SetAttribute, Id, name, value);
+                }
+            });
+
+            if (_lastSvg is null || !_lastSvg.Children.AsSpan().SequenceEqual(definition.Children.AsSpan()))
+            {
+                for (int i = 0; i < SvgChildIds.Count; i++)
+                {
+                    Source.WriteIdMutation(RenderTreeEditType.RemoveNode, SvgChildIds[i]);
+                }
+
+                SvgChildIds.Clear();
+                for (int i = 0; i < definition.Children.Length; i++)
+                {
+                    Source.MountSvgNode(definition.Children[i], Id, SvgChildIds);
+                }
+            }
+
+            _lastSvg = definition;
         }
 
         public void Dispose()
@@ -452,16 +650,24 @@ public sealed class ServerPresentationSource : PresentationSource
             }
 
             _disposed = true;
-            _element.PropertyChanged -= OnPropertyChanged;
-            if (_element is View view && view.Children is INotifyCollectionChanged children)
+            Element.PropertyChanged -= OnPropertyChanged;
+            if (Element is Shapes.Shape or Svg)
+            {
+                Element.VisualInvalidated -= OnVisualInvalidated;
+            }
+
+            if (Element is View view && view.Children is INotifyCollectionChanged children)
             {
                 children.CollectionChanged -= OnChildrenChanged;
             }
 
-            if (ReferenceEquals(_element.Handler, this))
+            if (ReferenceEquals(Element.Handler, this))
             {
-                _element.Handler = null;
+                Element.Handler = null;
             }
+
+            MountedChildren.Clear();
+            SvgChildIds.Clear();
         }
 
         private void OnPropertyChanged(object? sender, BindablePropertyChangedEventArgs e)
@@ -471,23 +677,49 @@ public sealed class ServerPresentationSource : PresentationSource
                 return;
             }
 
-            HtmlAttributeMapping.WriteElement(_element, this);
-            if (_element is Text text && ReferenceEquals(e.Property, Text.ValueProperty))
+            SyncChanges();
+            if (Element is Shapes.Shape or Svg)
             {
-                _source.WriteTextMutation(_nodeId, text.Value);
-            }
-            else if (_element is Button button && button.Children.Count == 0 && ReferenceEquals(e.Property, Button.TextProperty))
-            {
-                _source.WriteTextMutation(_nodeId, button.Text);
+                SyncVector();
             }
 
-            _source.NotifyBatchReady();
+            Source.ScheduleFlush();
+        }
+
+        private void OnVisualInvalidated(object? sender, EventArgs e)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            SyncVector();
+            Source.ScheduleFlush();
         }
 
         private void OnChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            if (_disposed)
+            if (_disposed || Element is not View view)
             {
+                return;
+            }
+
+            if (e.Action == NotifyCollectionChangedAction.Reset)
+            {
+                for (int i = 0; i < MountedChildren.Count; i++)
+                {
+                    Source.UnmountSubtree(MountedChildren[i]);
+                }
+
+                MountedChildren.Clear();
+                for (int i = 0; i < view.Children.Count; i++)
+                {
+                    UIElement child = view.Children[i];
+                    MountedChildren.Add(child);
+                    Source.MountSubtree(child, Id, -1);
+                }
+
+                Source.ScheduleFlush();
                 return;
             }
 
@@ -495,7 +727,8 @@ public sealed class ServerPresentationSource : PresentationSource
             {
                 foreach (UIElement oldChild in e.OldItems)
                 {
-                    _source.UnmountSubtree(oldChild);
+                    MountedChildren.Remove(oldChild);
+                    Source.UnmountSubtree(oldChild);
                 }
             }
 
@@ -504,11 +737,32 @@ public sealed class ServerPresentationSource : PresentationSource
                 int index = e.NewStartingIndex;
                 foreach (UIElement newChild in e.NewItems)
                 {
-                    _source.MountSubtree(newChild, _nodeId, index >= 0 ? index++ : -1);
+                    int insertAt = index >= 0 && index <= MountedChildren.Count ? index : MountedChildren.Count;
+                    MountedChildren.Insert(insertAt, newChild);
+                    Source.MountSubtree(newChild, Id, index >= 0 ? index++ : -1);
                 }
             }
 
-            _source.NotifyBatchReady();
+            Source.ScheduleFlush();
+        }
+
+        private sealed class DiffWriter(Dictionary<string, string> attrs, Dictionary<string, string> styles) : IHtmlWriter
+        {
+            public void SetAttribute(string name, string? value)
+            {
+                if (value is not null)
+                {
+                    attrs[name] = value;
+                }
+            }
+
+            public void SetStyleProperty(string propertyName, string? value)
+            {
+                if (!string.IsNullOrEmpty(value))
+                {
+                    styles[propertyName] = value;
+                }
+            }
         }
     }
 }

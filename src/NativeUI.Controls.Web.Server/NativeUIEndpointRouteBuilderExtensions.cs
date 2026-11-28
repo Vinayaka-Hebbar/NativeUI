@@ -93,8 +93,8 @@ public static class NativeUIEndpointRouteBuilderExtensions
 
         try
         {
-            byte[] initialBatch = source.TakePendingBatch();
-            if (initialBatch.Length > 0)
+            ReadOnlyMemory<byte> initialBatch = source.TakePendingBatch();
+            if (!initialBatch.IsEmpty)
             {
                 await socket.SendAsync(initialBatch, WebSocketMessageType.Text, true, token);
             }
@@ -112,8 +112,8 @@ public static class NativeUIEndpointRouteBuilderExtensions
                 if (result.MessageType == WebSocketMessageType.Text && result.Count > 0)
                 {
                     source.DispatchClientEvent(buffer.AsSpan(0, result.Count));
-                    byte[] batch = source.TakePendingBatch();
-                    if (batch.Length > 0)
+                    ReadOnlyMemory<byte> batch = source.TakePendingBatch();
+                    if (!batch.IsEmpty)
                     {
                         await socket.SendAsync(batch, WebSocketMessageType.Text, true, token);
                     }

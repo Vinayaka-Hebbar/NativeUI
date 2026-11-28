@@ -13,13 +13,17 @@ internal static class HtmlAttributeMapping
     {
         WriteCommon(element, writer);
         WriteControl(element, writer);
+        if (!element.IsVisible)
+        {
+            writer.SetStyleProperty("display", "none");
+        }
     }
 
     public static void WriteCommon(UIElement element, IHtmlWriter writer)
     {
         string className = element.Class.ToString();
         writer.SetAttribute("class", string.IsNullOrEmpty(className) ? null : className);
-        writer.SetAttribute("part", string.IsNullOrEmpty(element.PartName) ? null : element.PartName);
+        writer.SetAttribute(StyleSheetCss.PartAttribute, string.IsNullOrEmpty(element.PartName) ? null : element.PartName);
         writer.SetAttribute("disabled", element.IsEnabled ? null : string.Empty);
 
         if (element.Style is Style inlineStyle)
@@ -76,6 +80,10 @@ internal static class HtmlAttributeMapping
                 writer.SetAttribute("data-closed", splitView.GetAttribute("data-closed"));
                 writer.SetAttribute("data-side", splitView.GetAttribute("data-side"));
                 writer.SetAttribute("data-display-mode", splitView.GetAttribute("data-display-mode"));
+                break;
+
+            case ScrollView:
+                writer.SetAttribute(StyleSheetCss.ScrollViewAttribute, string.Empty);
                 break;
 
             case Button:
