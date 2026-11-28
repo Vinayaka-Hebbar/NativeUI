@@ -1,3 +1,4 @@
+using System.Text;
 using NativeUI.Controls;
 using NativeUI.Controls.Web.Server;
 using NativeUI.Core;
@@ -13,7 +14,8 @@ return TestRunner.RunSuite("NativeUI.Controls.Web.Server.Tests",
     ("Static SSR renders CanvasView to inline SVG without WASM or Skia", RenderCanvasToSvg),
     ("Static SSR RenderDocument includes compiled base CSS and title", RenderFullDocument),
     ("Static SSR renders ARIA and state attributes for interactive controls", RenderControlStates),
-    ("Static SSR renders document theme and table/tab layout attributes", RenderThemeAndTableRow)
+    ("Static SSR renders document theme and table/tab layout attributes", RenderThemeAndTableRow),
+    ("Interactive ServerPresentationSource dispatches click and emits targeted text mutation", ServerSessionEmitsIncrementalMutations)
 ]);
 
 static void RenderBasicTree()
@@ -100,4 +102,34 @@ static void RenderThemeAndTableRow()
     Assert.True(doc.Contains("<native-ui data-theme=\"dark\">", StringComparison.Ordinal));
     Assert.True(doc.Contains("display:grid;grid-template-columns:100px 1fr;", StringComparison.Ordinal));
     Assert.True(doc.Contains("role=\"separator\"", StringComparison.Ordinal));
+}
+
+static void ServerSessionEmitsIncrementalMutations()
+{
+    using View root = new();
+    Text status = new() { Value = "Idle" };
+    Button button = new() { Text = "Run" };
+    button.Click += (_, _) => status.Value = "Clicked";
+    root.Children.Add(status);
+    root.Children.Add(button);
+
+    using ServerPresentationSource source = new(root);
+    string initial = Encoding.UTF8.GetString(source.TakePendingBatch());
+    Assert.True(initial.Contains("\"create\"", StringComparison.Ordinal));
+    Assert.True(initial.Contains("\"Idle\"", StringComparison.Ordinal));
+
+    byte[] clickPayload = Encoding.UTF8.GetBytes($"{{\"type\":\"click\",\"nodeId\":{source.GetNodeId(button)}}}");
+    source.DispatchClientEvent(clickPayload);
+
+    string incremental = Encoding.UTF8.GetString(source.TakePendingBatch());
+    Assert.Equal("Clicked", status.Value);
+    Assert.True(incremental.Contains("\"text\"", StringComparison.Ordinal));
+    Assert.True(incremental.Contains("\"Clicked\"", StringComparison.Ordinal));
+    Assert.False(incremental.Contains("\"create\"", StringComparison.Ordinal));
+
+    using NativeUI.Controls.Shapes.Path icon = new() { Data = PathGeometry.Parse("M0 0 L10 10"), Stroke = new SolidColorBrush(Color.FromRgbBytes(255, 0, 0)) };
+    using ServerPresentationSource svgSource = new(icon);
+    string svgBatch = Encoding.UTF8.GetString(svgSource.TakePendingBatch());
+    Assert.True(svgBatch.Contains("\"createSvg\"", StringComparison.Ordinal));
+    Assert.True(svgBatch.Contains("\"path\"", StringComparison.Ordinal));
 }

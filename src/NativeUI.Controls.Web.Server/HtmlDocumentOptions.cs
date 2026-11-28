@@ -21,4 +21,9 @@ public sealed class HtmlDocumentOptions
     /// Gets or sets the initial theme written as <c>data-theme</c> on <c>&lt;native-ui&gt;</c>.
     /// </summary>
     public Theme? Theme { get; set; }
+
+    /// <summary>
+    /// Gets or sets an optional script URL included at the end of <c>&lt;body&gt;</c> for interactive server updates.
+    /// </summary>
+    public string? ScriptHref { get; set; }
 }

@@ -1,19 +1,18 @@
 using Microsoft.Extensions.Primitives;
+using NativeUI.Controls;
 using NativeUI.Controls.Web.Server;
-using NativeUI.Core;
 using NativeUI.Sample;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 WebApplication app = builder.Build();
 
-app.MapGet("/_nativeui/styles.css", async (HttpContext context) =>
-{
-    context.Response.ContentType = "text/css; charset=utf-8";
-    HtmlRenderer.RenderStyleSheet(context.Response.BodyWriter);
-    await context.Response.BodyWriter.FlushAsync(context.RequestAborted);
-});
+app.MapNativeUI(
+    CreateRoot,
+    options: new HtmlDocumentOptions { Title = "NativeUI SSR Sample" });
 
-app.MapGet("/", async (HttpContext context) =>
+app.Run();
+
+static UIElement CreateRoot(HttpContext context)
 {
     GalleryViewModel viewModel = new();
     if (context.Request.Query.TryGetValue("page", out StringValues pageQuery) &&
@@ -30,31 +29,5 @@ app.MapGet("/", async (HttpContext context) =>
         }
     }
 
-    using GalleryView view = new()
-    {
-        DataContext = viewModel
-    };
-
-    Theme? theme = null;
-    if (context.Request.Query.TryGetValue("theme", out StringValues themeQuery))
-    {
-        string value = themeQuery.ToString();
-        if (string.Equals(value, "dark", StringComparison.OrdinalIgnoreCase))
-        {
-            theme = Theme.Dark;
-        }
-        else if (string.Equals(value, "light", StringComparison.OrdinalIgnoreCase))
-        {
-            theme = Theme.Light;
-        }
-    }
-
-    context.Response.ContentType = "text/html; charset=utf-8";
-    HtmlRenderer.RenderDocument(
-        view,
-        context.Response.BodyWriter,
-        new HtmlDocumentOptions { Title = "NativeUI SSR Sample", Theme = theme });
-    await context.Response.BodyWriter.FlushAsync(context.RequestAborted);
-});
-
-app.Run();
+    return new GalleryView { DataContext = viewModel };
+}

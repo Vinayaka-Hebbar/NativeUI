@@ -66,9 +66,11 @@ public static class HtmlRenderer
         ArgumentNullException.ThrowIfNull(writer);
 
         string? title = options?.Title;
-        string styleSheetHref = string.IsNullOrWhiteSpace(options?.StyleSheetHref)
-            ? "/_nativeui/styles.css"
-            : options.StyleSheetHref;
+        string styleSheetHref = "/_nativeui/styles.css";
+        if (!string.IsNullOrWhiteSpace(options?.StyleSheetHref))
+        {
+            styleSheetHref = options.StyleSheetHref;
+        }
 
         writer.Write("<!DOCTYPE html><html><head><meta charset=\"utf-8\" />");
         if (!string.IsNullOrEmpty(title))
@@ -90,7 +92,15 @@ public static class HtmlRenderer
 
         writer.Write('>');
         RenderElement(root, writer);
-        writer.Write("</native-ui></body></html>");
+        writer.Write("</native-ui>");
+        if (!string.IsNullOrWhiteSpace(options?.ScriptHref))
+        {
+            writer.Write("<script src=\"");
+            writer.Write(WebUtility.HtmlEncode(options.ScriptHref));
+            writer.Write("\"></script>");
+        }
+
+        writer.Write("</body></html>");
     }
 
     /// <summary>
@@ -209,37 +219,10 @@ public static class HtmlRenderer
 
     private static void RenderVector(UIElement element, TextWriter writer)
     {
-        SvgNode definition;
-        Size natural;
-        Stretch stretch;
-        if (element is Shapes.Shape shape)
-        {
-            natural = shape.GetIntrinsicSize();
-            double width = shape.Style?.Width is { IsPixels: true } w ? w.Value : natural.Width;
-            double height = shape.Style?.Height is { IsPixels: true } h ? h.Value : natural.Height;
-            definition = SvgDomBuilder.CreateShapeDefinition(shape, new Size(width, height));
-            stretch = shape.Stretch;
-        }
-        else if (element is Svg svg)
-        {
-            natural = svg.GetIntrinsicSize();
-            definition = SvgDomBuilder.Definition(svg);
-            stretch = svg.Stretch;
-        }
-        else
+        if (SvgDomBuilder.CreateControlSnapshot(element) is not SvgNode definition)
         {
             return;
         }
-
-        SvgLength? svgWidth = element.Style?.Width is null or { IsAuto: true } ? new SvgLength(natural.Width) : definition.Width;
-        SvgLength? svgHeight = element.Style?.Height is null or { IsAuto: true } ? new SvgLength(natural.Height) : definition.Height;
-        SvgAspectRatio? aspect = stretch switch
-        {
-            Stretch.Fill => new SvgAspectRatio(SvgAlignment.None, Stretch.Fill),
-            Stretch.UniformToFill => new SvgAspectRatio(SvgAlignment.XMidYMid, Stretch.UniformToFill),
-            _ => null
-        };
-        definition = definition with { Width = svgWidth, Height = svgHeight, AspectRatio = aspect };
 
         writer.Write("<svg");
         HtmlStartTagWriter target = new(writer);

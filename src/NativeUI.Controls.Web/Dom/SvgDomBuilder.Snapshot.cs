@@ -11,6 +11,42 @@ internal static partial class SvgDomBuilder
     /// <summary>Gets the control definition, or an empty SVG viewport.</summary>
     public static SvgNode Definition(Svg svg) => svg.Definition ?? new SvgNode(SvgNodeKind.Svg) { ViewBox = svg.ViewBox };
 
+    /// <summary>Builds the complete SVG snapshot for a <see cref="Shapes.Shape"/> or <see cref="Svg"/> element.</summary>
+    internal static SvgNode? CreateControlSnapshot(UIElement element)
+    {
+        SvgNode definition;
+        Size natural;
+        Stretch stretch;
+        if (element is Shapes.Shape shape)
+        {
+            natural = shape.GetIntrinsicSize();
+            double width = shape.Style?.Width is { IsPixels: true } w ? w.Value : natural.Width;
+            double height = shape.Style?.Height is { IsPixels: true } h ? h.Value : natural.Height;
+            definition = CreateShapeDefinition(shape, new Size(width, height));
+            stretch = shape.Stretch;
+        }
+        else if (element is Svg svg)
+        {
+            natural = svg.GetIntrinsicSize();
+            definition = Definition(svg);
+            stretch = svg.Stretch;
+        }
+        else
+        {
+            return null;
+        }
+
+        SvgLength? svgWidth = element.Style?.Width is null or { IsAuto: true } ? new SvgLength(natural.Width) : definition.Width;
+        SvgLength? svgHeight = element.Style?.Height is null or { IsAuto: true } ? new SvgLength(natural.Height) : definition.Height;
+        SvgAspectRatio? aspect = stretch switch
+        {
+            Stretch.Fill => new SvgAspectRatio(SvgAlignment.None, Stretch.Fill),
+            Stretch.UniformToFill => new SvgAspectRatio(SvgAlignment.XMidYMid, Stretch.UniformToFill),
+            _ => null
+        };
+        return definition with { Width = svgWidth, Height = svgHeight, AspectRatio = aspect };
+    }
+
     /// <summary>Converts the current shape state into an SVG definition using its retained geometry.</summary>
     public static SvgNode CreateShapeDefinition(Shapes.Shape shape, Size size)
     {
