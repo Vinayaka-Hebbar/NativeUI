@@ -1,3 +1,4 @@
+using NativeUI.Core;
 using NativeUI.Layout;
 using NativeUI.Media.Animation;
 
@@ -10,6 +11,7 @@ public abstract class PresentationSource : IDisposable
 {
     private static int s_lastNodeId;
     private UIElement? _rootVisual;
+    private Theme _requestedTheme = Theme.Default;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PresentationSource"/> class.
@@ -17,12 +19,41 @@ public abstract class PresentationSource : IDisposable
     protected PresentationSource()
     {
         LayoutManager = new LayoutManager(this);
+        Dispatcher = ImmediateDispatcher.Instance;
     }
 
     /// <summary>
     /// Gets the layout queues of the presented tree.
     /// </summary>
     public LayoutManager LayoutManager { get; }
+
+    /// <summary>
+    /// Gets the dispatcher that runs every event, layout pass, and frame of the presented tree.
+    /// </summary>
+    public IDispatcher Dispatcher { get; protected init; }
+
+    /// <summary>
+    /// Gets or sets the theme of the presented tree. <see cref="Theme.Default"/> follows the application.
+    /// </summary>
+    public Theme RequestedTheme
+    {
+        get => _requestedTheme;
+        set
+        {
+            if (_requestedTheme != value)
+            {
+                _requestedTheme = value;
+                OnRequestedThemeChanged(value);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Called when <see cref="RequestedTheme"/> changes.
+    /// </summary>
+    protected virtual void OnRequestedThemeChanged(Theme theme)
+    {
+    }
 
     internal virtual LayoutEngine? LayoutEngine => null;
 

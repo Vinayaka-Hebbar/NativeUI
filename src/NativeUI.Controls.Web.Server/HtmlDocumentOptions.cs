@@ -26,4 +26,9 @@ public sealed class HtmlDocumentOptions
     /// Gets or sets an optional script URL included at the end of <c>&lt;body&gt;</c> for interactive server updates.
     /// </summary>
     public string? ScriptHref { get; set; }
+
+    /// <summary>
+    /// Gets or sets an optional server session identifier written as <c>data-session-id</c> on <c>&lt;native-ui&gt;</c>.
+    /// </summary>
+    public string? SessionId { get; set; }
 }

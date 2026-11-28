@@ -13,8 +13,8 @@ namespace NativeUI.Controls.Web.Server;
 /// </summary>
 public sealed class ServerPresentationSource : PresentationSource
 {
-    private readonly IDispatcher _dispatcher;
     private readonly PointerInputRouter _pointerRouter = new();
+    private readonly OverlayManager _overlayManager;
     private readonly ArrayBufferWriter<byte> _batchBuffer = new();
     private readonly Utf8JsonWriter _batchWriter;
     private ServerElementNode?[] _nodes = new ServerElementNode?[32];
@@ -30,10 +30,12 @@ public sealed class ServerPresentationSource : PresentationSource
     public ServerPresentationSource(UIElement root, IDispatcher? dispatcher = null)
     {
         ArgumentNullException.ThrowIfNull(root);
-        _dispatcher = dispatcher ?? root.Dispatcher ?? ImmediateDispatcher.Instance;
+        Dispatcher = dispatcher ?? root.Dispatcher ?? ImmediateDispatcher.Instance;
+        _overlayManager = new OverlayManager(root);
         _batchWriter = new Utf8JsonWriter(_batchBuffer);
         Application.Current.CurrentThemeChanged += OnCurrentThemeChanged;
         RootVisual = root;
+        ApplyThemeAttribute(ResolveEffectiveTheme(RequestedTheme));
         MountSubtree(root, parentId: 0, insertIndex: -1);
     }
 
@@ -41,6 +43,11 @@ public sealed class ServerPresentationSource : PresentationSource
     /// Occurs when a coalesced batch of DOM mutations is ready to flush.
     /// </summary>
     public event EventHandler? BatchReady;
+
+    /// <summary>
+    /// Occurs when the browser acknowledges receipt of a render batch.
+    /// </summary>
+    public event Action<long>? BatchAcknowledged;
 
     internal int GetNodeId(UIElement element)
     {
@@ -76,14 +83,14 @@ public sealed class ServerPresentationSource : PresentationSource
             return;
         }
 
-        if (_dispatcher.CheckAccess())
+        if (Dispatcher.CheckAccess())
         {
             DispatchClientEventCore(utf8Json);
             return;
         }
 
         byte[] copy = utf8Json.ToArray();
-        _dispatcher.Invoke(() => DispatchClientEventCore(copy));
+        Dispatcher.Invoke(() => DispatchClientEventCore(copy));
     }
 
     /// <inheritdoc />
@@ -139,12 +146,52 @@ public sealed class ServerPresentationSource : PresentationSource
     }
 
     /// <inheritdoc />
+    protected override void OnRequestedThemeChanged(Theme theme)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        ApplyThemeAttribute(ResolveEffectiveTheme(theme));
+        ScheduleFlush();
+    }
+
+    private void OnCurrentThemeChanged(object? sender, ThemeChangedEventArgs e)
+    {
+        if (_disposed || RequestedTheme != Theme.Default)
+        {
+            return;
+        }
+
+        Dispatcher.Invoke(() =>
+        {
+            if (!_disposed && RequestedTheme == Theme.Default)
+            {
+                ApplyThemeAttribute(e.NewTheme);
+                ScheduleFlush();
+            }
+        });
+    }
+
+    private void ApplyThemeAttribute(Theme theme)
+    {
+        WriteKeyMutation(RenderTreeEditType.SetAttribute, 0, "data-theme", theme == Theme.Dark ? "dark" : "light");
+    }
+
+    private static Theme ResolveEffectiveTheme(Theme requestedTheme)
+    {
+        return requestedTheme == Theme.Default ? Application.Current.CurrentTheme : requestedTheme;
+    }
+
+    /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
         if (disposing && !_disposed)
         {
             _disposed = true;
             Application.Current.CurrentThemeChanged -= OnCurrentThemeChanged;
+            _overlayManager.Dispose();
             for (int i = 1; i <= _nextId; i++)
             {
                 if (_nodes[i] is ServerElementNode node)
@@ -169,24 +216,39 @@ public sealed class ServerPresentationSource : PresentationSource
 
         using JsonDocument document = JsonDocument.Parse(utf8Json.ToArray());
         JsonElement root = document.RootElement;
-        if (!root.TryGetProperty("type", out JsonElement typeElement) ||
-            !root.TryGetProperty("nodeId", out JsonElement idElement) ||
-            !idElement.TryGetInt32(out int nodeId) ||
-            nodeId <= 0 ||
-            nodeId >= _nodes.Length ||
-            _nodes[nodeId] is not ServerElementNode node)
+        if (root.ValueKind != JsonValueKind.Array ||
+            root.GetArrayLength() < 2 ||
+            !root[0].TryGetInt32(out int rawType))
         {
             return;
         }
 
-        UIElement target = node.Element;
-        if (!target.IsVisibleInTree)
+        ClientMessageType messageType = (ClientMessageType)rawType;
+        if (messageType == ClientMessageType.BatchAcknowledged)
+        {
+            if (root[1].TryGetInt64(out long batchId))
+            {
+                BatchAcknowledged?.Invoke(batchId);
+            }
+
+            return;
+        }
+
+        if (!root[1].TryGetInt32(out int nodeId) ||
+            nodeId < 0 ||
+            nodeId >= _nodes.Length)
         {
             return;
         }
 
-        string? eventType = typeElement.GetString();
-        if (!string.Equals(eventType, "scroll", StringComparison.Ordinal) && !target.IsEffectivelyEnabled)
+        ServerElementNode? node = nodeId == 0 ? null : _nodes[nodeId];
+        UIElement? target = nodeId == 0 ? RootVisual : node?.Element;
+        if (target is null || !target.IsVisibleInTree)
+        {
+            return;
+        }
+
+        if (messageType != ClientMessageType.ScrollChanged && !target.IsEffectivelyEnabled)
         {
             return;
         }
@@ -194,27 +256,36 @@ public sealed class ServerPresentationSource : PresentationSource
         _isDispatching = true;
         try
         {
-            Point position = ReadPosition(root);
-            switch (eventType)
+            switch (messageType)
             {
-                case "down":
-                    DispatchPointer(target, UIElement.PointerPressedEvent, position, PointerButtons.Primary);
+                case ClientMessageType.PointerEvent when root.GetArrayLength() >= 7 &&
+                                                       root[2].TryGetInt32(out int rawKind) &&
+                                                       root[3].TryGetDouble(out double x) &&
+                                                       root[4].TryGetDouble(out double y) &&
+                                                       root[5].TryGetInt32(out int rawButtons) &&
+                                                       root[6].TryGetInt32(out int rawModifiers):
+                    DispatchPointerEvent(
+                        target,
+                        (ServerPointerKind)rawKind,
+                        new Point(x, y),
+                        (PointerButtons)rawButtons,
+                        (InputModifiers)rawModifiers);
                     break;
-                case "up":
-                    DispatchPointer(target, UIElement.PointerReleasedEvent, position, PointerButtons.None);
+
+                case ClientMessageType.TextInput when node is not null &&
+                                                    root.GetArrayLength() >= 3 &&
+                                                    target is Input { IsReadOnly: false } input &&
+                                                    root[2].ValueKind == JsonValueKind.String:
+                    node.ApplyClientValue(input, root[2].GetString() ?? string.Empty);
                     break;
-                case "move":
-                    DispatchPointer(target, UIElement.PointerMovedEvent, position, PointerButtons.None);
-                    break;
-                case "leave":
-                    _pointerRouter.UpdateHover(null, 1, position, PointerButtons.None, InputModifiers.None);
-                    break;
-                case "input" when target is Input { IsReadOnly: false } input &&
-                                  root.TryGetProperty("value", out JsonElement valueElement):
-                    node.ApplyClientValue(input, valueElement.GetString() ?? string.Empty);
-                    break;
-                case "scroll" when target is View view:
-                    node.ScrollMetrics = ReadScrollMetrics(root);
+
+                case ClientMessageType.ScrollChanged when node is not null &&
+                                                        root.GetArrayLength() >= 8 &&
+                                                        target is View view:
+                    node.ScrollMetrics = new ScrollMetrics(
+                        new Point(ReadDouble(root[2]), ReadDouble(root[3])),
+                        new Size(ReadDouble(root[4]), ReadDouble(root[5])),
+                        new Size(ReadDouble(root[6]), ReadDouble(root[7])));
                     view.NotifyPlatformScrolled();
                     break;
             }
@@ -230,27 +301,43 @@ public sealed class ServerPresentationSource : PresentationSource
         }
     }
 
-    private void DispatchPointer(
+    private void DispatchPointerEvent(
         UIElement target,
-        RoutedEvent<PointerEventArgs> routedEvent,
+        ServerPointerKind kind,
         Point position,
-        PointerButtons buttons)
+        PointerButtons buttons,
+        InputModifiers modifiers)
     {
-        _pointerRouter.UpdateHover(target, 1, position, buttons, InputModifiers.None);
-        target.RaiseEvent(routedEvent, new PointerEventArgs(1, position, buttons, InputModifiers.None, 1));
+        if (kind == ServerPointerKind.Leave)
+        {
+            _pointerRouter.UpdateHover(null, 1, position, buttons, modifiers);
+            return;
+        }
+
+        if (kind == ServerPointerKind.Down)
+        {
+            _overlayManager.HandlePointerPressed(target);
+        }
+
+        _pointerRouter.UpdateHover(target, 1, position, buttons, modifiers);
+
+        RoutedEvent<PointerEventArgs>? routedEvent = kind switch
+        {
+            ServerPointerKind.Down => UIElement.PointerPressedEvent,
+            ServerPointerKind.Up => UIElement.PointerReleasedEvent,
+            ServerPointerKind.Move => UIElement.PointerMovedEvent,
+            _ => null
+        };
+
+        if (routedEvent is not null)
+        {
+            target.RaiseEvent(routedEvent, new PointerEventArgs(1, position, buttons, modifiers, 1));
+        }
     }
 
-    private static Point ReadPosition(JsonElement root)
+    private static double ReadDouble(JsonElement element)
     {
-        double x = root.TryGetProperty("x", out JsonElement xEl) && xEl.TryGetDouble(out double xv) ? xv : 0;
-        double y = root.TryGetProperty("y", out JsonElement yEl) && yEl.TryGetDouble(out double yv) ? yv : 0;
-        return new Point(x, y);
-    }
-
-    private void OnCurrentThemeChanged(object? sender, ThemeChangedEventArgs e)
-    {
-        WriteKeyMutation(RenderTreeEditType.SetAttribute, 0, "data-theme", e.NewTheme == Theme.Dark ? "dark" : "light");
-        ScheduleFlush();
+        return element.TryGetDouble(out double value) ? value : 0;
     }
 
     private int AllocateId()
@@ -451,25 +538,6 @@ public sealed class ServerPresentationSource : PresentationSource
         writer.WriteEndArray();
     }
 
-    private static ScrollMetrics ReadScrollMetrics(JsonElement root)
-    {
-        double scrollLeft = ReadDouble(root, "scrollLeft");
-        double scrollTop = ReadDouble(root, "scrollTop");
-        double scrollWidth = ReadDouble(root, "scrollWidth");
-        double scrollHeight = ReadDouble(root, "scrollHeight");
-        double clientWidth = ReadDouble(root, "clientWidth");
-        double clientHeight = ReadDouble(root, "clientHeight");
-        return new ScrollMetrics(
-            new Point(scrollLeft, scrollTop),
-            new Size(scrollWidth, scrollHeight),
-            new Size(clientWidth, clientHeight));
-    }
-
-    private static double ReadDouble(JsonElement root, string name)
-    {
-        return root.TryGetProperty(name, out JsonElement element) && element.TryGetDouble(out double value) ? value : 0;
-    }
-
     private void ScheduleFlush()
     {
         if (_disposed || _isDispatching || _flushScheduled || _mutationCount == 0)
@@ -478,7 +546,7 @@ public sealed class ServerPresentationSource : PresentationSource
         }
 
         _flushScheduled = true;
-        _dispatcher.Invoke(() =>
+        Dispatcher.Invoke(() =>
         {
             _flushScheduled = false;
             if (!_disposed && _mutationCount > 0)

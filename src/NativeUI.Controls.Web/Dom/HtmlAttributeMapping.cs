@@ -108,6 +108,7 @@ internal static class HtmlAttributeMapping
                 break;
 
             case ProgressBar progressBar:
+                writer.SetAttribute(StyleSheetCss.ProgressBarAttribute, string.Empty);
                 writer.SetAttribute("role", "progressbar");
                 writer.SetAttribute("aria-valuemin", "0");
                 writer.SetAttribute("aria-valuemax", progressBar.Maximum.ToString("R", CultureInfo.InvariantCulture));
@@ -173,7 +174,9 @@ internal static class HtmlAttributeMapping
                 break;
 
             case Portal portal:
+                writer.SetAttribute(StyleSheetCss.PortalAttribute, string.Empty);
                 writer.SetAttribute("data-open", portal.IsOpen ? string.Empty : null);
+                writer.SetAttribute("data-closed", !portal.IsOpen ? string.Empty : null);
                 break;
         }
     }

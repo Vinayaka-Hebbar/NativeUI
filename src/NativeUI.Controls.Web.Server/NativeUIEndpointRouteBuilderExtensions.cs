@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Primitives;
 
 namespace NativeUI.Controls.Web.Server;
 
@@ -13,6 +14,8 @@ public static class NativeUIEndpointRouteBuilderExtensions
     private const string DefaultStyleSheetHref = "/_nativeui/styles.css";
     private const string DefaultScriptHref = "/_content/NativeUI.Controls.Web.Server/nativeui-server.js";
 
+    private static readonly byte[] SessionExpiredPayload = "[3]"u8.ToArray();
+
     /// <summary>
     /// Maps the NativeUI SSR document route, compiled stylesheet, static client script, and interactive WebSocket endpoint.
     /// </summary>
@@ -20,7 +23,8 @@ public static class NativeUIEndpointRouteBuilderExtensions
         this WebApplication app,
         Func<HttpContext, UIElement> createRoot,
         string pattern = "/",
-        HtmlDocumentOptions? options = null)
+        HtmlDocumentOptions? options = null,
+        ServerSessionOptions? sessionOptions = null)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(createRoot);
@@ -28,6 +32,10 @@ public static class NativeUIEndpointRouteBuilderExtensions
 
         app.UseWebSockets();
         app.MapStaticAssets();
+
+        ServerSessionOptions resolvedOptions = sessionOptions ?? new ServerSessionOptions();
+        ServerSessionStore sessionStore = new(resolvedOptions);
+        app.Lifetime.ApplicationStopping.Register(() => _ = sessionStore.DisposeAsync());
 
         string styleSheetHref = ResolveHref(options?.StyleSheetHref, DefaultStyleSheetHref);
         string scriptHref = ResolveHref(options?.ScriptHref, DefaultScriptHref);
@@ -47,7 +55,8 @@ public static class NativeUIEndpointRouteBuilderExtensions
                 Title = options?.Title,
                 Theme = options?.Theme,
                 StyleSheetHref = styleSheetHref,
-                ScriptHref = scriptHref
+                ScriptHref = scriptHref,
+                SessionId = Guid.NewGuid().ToString("N")
             };
 
             context.Response.ContentType = "text/html; charset=utf-8";
@@ -57,7 +66,12 @@ public static class NativeUIEndpointRouteBuilderExtensions
 
         app.Map("/_nativeui/ws", async (HttpContext context) =>
         {
-            await RunWebSocketSessionAsync(context, createRoot, app.Lifetime.ApplicationStopping);
+            await RunWebSocketSessionAsync(
+                context,
+                createRoot,
+                sessionStore,
+                resolvedOptions,
+                app.Lifetime.ApplicationStopping);
         });
 
         return app;
@@ -76,6 +90,8 @@ public static class NativeUIEndpointRouteBuilderExtensions
     private static async Task RunWebSocketSessionAsync(
         HttpContext context,
         Func<HttpContext, UIElement> createRoot,
+        ServerSessionStore sessionStore,
+        ServerSessionOptions options,
         CancellationToken appStopping)
     {
         if (!context.WebSockets.IsWebSocketRequest)
@@ -88,43 +104,59 @@ public static class NativeUIEndpointRouteBuilderExtensions
         CancellationToken token = linked.Token;
 
         using WebSocket socket = await context.WebSockets.AcceptWebSocketAsync();
-        using UIElement root = createRoot(context);
-        using ServerPresentationSource source = new(root);
+
+        string? sessionId = context.Request.Query.TryGetValue("sessionId", out StringValues idValues)
+            ? idValues.ToString()
+            : null;
+        long lastBatchId = context.Request.Query.TryGetValue("lastBatchId", out StringValues batchValues) &&
+            long.TryParse(batchValues.ToString(), out long parsedBatchId)
+            ? parsedBatchId
+            : 0;
+
+        ServerSession? session;
+        if (!sessionStore.TryTake(sessionId, out session))
+        {
+            if (lastBatchId > 0)
+            {
+                try
+                {
+                    await socket.SendAsync(SessionExpiredPayload, WebSocketMessageType.Text, true, token);
+                    await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Session expired.", token);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (WebSocketException)
+                {
+                }
+
+                return;
+            }
+
+            string resolvedId = string.IsNullOrWhiteSpace(sessionId) ? Guid.NewGuid().ToString("N") : sessionId;
+            session = new ServerSession(resolvedId, createRoot(context), options);
+        }
 
         try
         {
-            ReadOnlyMemory<byte> initialBatch = source.TakePendingBatch();
-            if (!initialBatch.IsEmpty)
-            {
-                await socket.SendAsync(initialBatch, WebSocketMessageType.Text, true, token);
-            }
-
-            byte[] buffer = new byte[4096];
-            while (socket.State == WebSocketState.Open && !token.IsCancellationRequested)
-            {
-                WebSocketReceiveResult result = await socket.ReceiveAsync(buffer, token);
-                if (result.MessageType == WebSocketMessageType.Close)
-                {
-                    await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, null, token);
-                    break;
-                }
-
-                if (result.MessageType == WebSocketMessageType.Text && result.Count > 0)
-                {
-                    source.DispatchClientEvent(buffer.AsSpan(0, result.Count));
-                    ReadOnlyMemory<byte> batch = source.TakePendingBatch();
-                    if (!batch.IsEmpty)
-                    {
-                        await socket.SendAsync(batch, WebSocketMessageType.Text, true, token);
-                    }
-                }
-            }
+            await session.RunConnectionAsync(socket, lastBatchId, token);
         }
         catch (OperationCanceledException)
         {
         }
         catch (WebSocketException)
         {
+        }
+        finally
+        {
+            if (appStopping.IsCancellationRequested || socket.CloseStatus == WebSocketCloseStatus.NormalClosure)
+            {
+                await session.DisposeAsync();
+            }
+            else
+            {
+                sessionStore.Park(session);
+            }
         }
     }
 }

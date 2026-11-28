@@ -15,7 +15,8 @@ return TestRunner.RunSuite("NativeUI.Controls.Web.Server.Tests",
     ("Static SSR RenderDocument includes compiled base CSS and title", RenderFullDocument),
     ("Static SSR renders ARIA and state attributes for interactive controls", RenderControlStates),
     ("Static SSR renders document theme and table/tab layout attributes", RenderThemeAndTableRow),
-    ("Interactive ServerPresentationSource dispatches routed events, diffs, and validates", ServerSessionEmitsIncrementalMutations)
+    ("Interactive ServerPresentationSource dispatches routed events, diffs, and validates", ServerSessionEmitsIncrementalMutations),
+    ("Server protocol queues unacknowledged batches, handles source theme, and renders session ID", ProtocolQueueThemeAndSessionId)
 ]);
 
 static void RenderBasicTree()
@@ -125,20 +126,20 @@ static void ServerSessionEmitsIncrementalMutations()
     Assert.True(initial.Contains("\"Idle\"", StringComparison.Ordinal));
 
     int buttonId = source.GetNodeId(button);
-    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"down\",\"nodeId\":{buttonId}}}"));
-    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"up\",\"nodeId\":{buttonId}}}"));
+    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"[2,{buttonId},1,0,0,1,0]"));
+    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"[2,{buttonId},2,0,0,0,0]"));
 
     string incremental = Encoding.UTF8.GetString(source.TakePendingBatch().Span);
     Assert.Equal("Clicked", status.Value);
     Assert.True(incremental.Contains($"[10,{source.GetNodeId(status)},\"Clicked\"]", StringComparison.Ordinal));
     Assert.False(incremental.Contains("\"btn\"", StringComparison.Ordinal));
 
-    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"input\",\"nodeId\":{source.GetNodeId(disabledInput)},\"value\":\"Hacked\"}}"));
-    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"input\",\"nodeId\":{source.GetNodeId(readOnlyInput)},\"value\":\"Hacked\"}}"));
+    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"[4,{source.GetNodeId(disabledInput)},\"Hacked\"]"));
+    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"[4,{source.GetNodeId(readOnlyInput)},\"Hacked\"]"));
     Assert.Equal("Locked", disabledInput.Value);
     Assert.Equal("Fixed", readOnlyInput.Value);
 
-    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"input\",\"nodeId\":{source.GetNodeId(editableInput)},\"value\":\"Typed\"}}"));
+    source.DispatchClientEvent(Encoding.UTF8.GetBytes($"[4,{source.GetNodeId(editableInput)},\"Typed\"]"));
     Assert.Equal("Typed", editableInput.Value);
     Assert.True(source.TakePendingBatch().IsEmpty);
 
@@ -159,7 +160,7 @@ static void ServerSessionEmitsIncrementalMutations()
     tabs.Items.Add(secondTab);
     using ServerPresentationSource tabSource = new(tabs);
     tabSource.TakePendingBatch();
-    tabSource.DispatchClientEvent(Encoding.UTF8.GetBytes($"{{\"type\":\"down\",\"nodeId\":{tabSource.GetNodeId(secondTab)}}}"));
+    tabSource.DispatchClientEvent(Encoding.UTF8.GetBytes($"[2,{tabSource.GetNodeId(secondTab)},1,0,0,1,0]"));
     Assert.Equal(1, tabs.SelectedIndex);
 
     using View resetView = new();
@@ -172,4 +173,37 @@ static void ServerSessionEmitsIncrementalMutations()
     string resetBatch = Encoding.UTF8.GetString(resetSource.TakePendingBatch().Span);
     Assert.True(resetBatch.Contains($"[5,{tempId}]", StringComparison.Ordinal));
     Assert.Equal(0, resetSource.GetNodeId(temp));
+}
+
+static void ProtocolQueueThemeAndSessionId()
+{
+    RenderBatchQueue queue = new(2);
+    (long firstId, byte[] _) = queue.Enqueue([1]);
+    (long secondId, byte[] _) = queue.Enqueue([2]);
+    Assert.Equal(1L, firstId);
+    Assert.Equal(2L, secondId);
+    Assert.True(queue.IsFull);
+
+    queue.Acknowledge(1);
+    Assert.False(queue.IsFull);
+    Assert.Equal(1, queue.Count);
+    queue.Acknowledge(2);
+    Assert.Equal(0, queue.Count);
+
+    using View themedRoot = new();
+    using ServerPresentationSource themedSource = new(themedRoot);
+    themedSource.TakePendingBatch();
+    themedSource.RequestedTheme = Theme.Dark;
+    string themeBatch = Encoding.UTF8.GetString(themedSource.TakePendingBatch().Span);
+    Assert.True(themeBatch.Contains("[6,0,\"data-theme\",\"dark\"]", StringComparison.Ordinal));
+
+    long acked = 0;
+    themedSource.BatchAcknowledged += id => acked = id;
+    themedSource.DispatchClientEvent("[1,42]"u8);
+    Assert.Equal(42L, acked);
+
+    using View docRoot = new();
+    using StringWriter docWriter = new();
+    HtmlRenderer.RenderDocument(docRoot, docWriter, new HtmlDocumentOptions { SessionId = "abc123" });
+    Assert.True(docWriter.ToString().Contains("data-session-id=\"abc123\"", StringComparison.Ordinal));
 }

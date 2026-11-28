@@ -90,6 +90,13 @@ public static class HtmlRenderer
             writer.Write('"');
         }
 
+        if (!string.IsNullOrEmpty(options?.SessionId))
+        {
+            writer.Write(" data-session-id=\"");
+            writer.Write(WebUtility.HtmlEncode(options.SessionId));
+            writer.Write('"');
+        }
+
         writer.Write('>');
         RenderElement(root, writer);
         writer.Write("</native-ui>");
