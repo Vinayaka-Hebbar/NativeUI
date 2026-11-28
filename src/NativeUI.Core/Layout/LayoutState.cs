@@ -96,6 +96,21 @@ internal sealed class LayoutState
     public Rect Bounds { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether this node is a relayout boundary.
+    /// </summary>
+    public bool IsRelayoutBoundary { get; set; }
+
+    /// <summary>
+    /// Gets or sets the absolute origin passed to the last arrange pass.
+    /// </summary>
+    public Point ArrangeOrigin { get; set; }
+
+    /// <summary>
+    /// Gets or sets the containing block passed to the last arrange pass.
+    /// </summary>
+    public Rect ContainingBlock { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether <see cref="DesiredSize"/> is current for the previous measure inputs.
     /// </summary>
     public bool IsMeasureValid { get; set; }

@@ -172,6 +172,7 @@ public sealed partial class LayoutEngine
         }
 
         state.IsMeasureValid = false;
+        state.IsRelayoutBoundary = constraints.IsFixedWidth && constraints.IsFixedHeight;
         state.InvalidateArrange();
         state.PreviousConstraints = constraints;
         state.PreviousBoxConstraints = box;
@@ -239,6 +240,22 @@ public sealed partial class LayoutEngine
         return size;
     }
 
+    internal void Measure(ILayoutNode node)
+    {
+        if (node.LayoutState is LayoutState state)
+        {
+            Measure(node, state.PreviousConstraints);
+        }
+    }
+
+    internal void Arrange(ILayoutNode node)
+    {
+        if (node.LayoutState is LayoutState state)
+        {
+            Arrange(node, state.ArrangeOrigin, state.ContainingBlock, state.PreviousConstraints.Viewport);
+        }
+    }
+
     /// <summary>
     /// Positions out-of-flow children, applies scrolling and sticky offsets, and arranges all children. The
     /// <paramref name="origin"/> is the absolute position of the border box of <paramref name="node"/>, and
@@ -247,6 +264,8 @@ public sealed partial class LayoutEngine
     private void Arrange(ILayoutNode node, Point origin, Rect containingBlock, Size viewport)
     {
         LayoutState state = GetState(node);
+        state.ArrangeOrigin = origin;
+        state.ContainingBlock = containingBlock;
         state.IsArrangeValid = true;
         _anchorLayout?.Record(node, new Rect(origin.X, origin.Y, state.RenderSize.Width, state.RenderSize.Height));
         if (!LaysOutChildren(node))

@@ -5,6 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="NativeUI.Controls.MacOS" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\NativeUI.Core\NativeUI.Core.csproj" />
     <ProjectReference Include="..\NativeUI.Controls\NativeUI.Controls.csproj" />
   </ItemGroup>

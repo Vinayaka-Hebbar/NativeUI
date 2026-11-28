@@ -81,6 +81,8 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     /// </summary>
     public IClipboard Clipboard => _clipboard;
 
+    internal override LayoutEngine? LayoutEngine => _renderer.LayoutEngine;
+
     /// <summary>
     /// Occurs once when the window closes, whether from <see cref="Close"/> or from its close button.
     /// </summary>
@@ -1055,6 +1057,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     /// <returns>False when a hosted dialog resized the window to its content, which leaves the drawn frame at the old size.</returns>
     private bool DrawFrame(UIElement content, SkiaDrawingContext drawingContext)
     {
+        LayoutManager.ExecuteLayoutPass();
         Size layoutViewport = _hostedDialog is not null ? s_contentMeasureViewport : new Size(Width, Height);
         RenderPass pass = _renderer.ComputeLayout(content, layoutViewport, drawingContext.ImageDecoder);
         LastLayout = pass.Root;

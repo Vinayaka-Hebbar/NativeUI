@@ -226,6 +226,13 @@ internal sealed class BaseCssStyleSheet : CssStyleSheet
             }));
 
         rules.Add(Rule(
+            CssSelector.Where(CssSelector.Descendant(CssSelector.Type("native-ui"), CssSelector.Type("dialog"))),
+            new()
+            {
+                ["border"] = "1px solid color-mix(in srgb, currentColor 18%, transparent)"
+            }));
+
+        rules.Add(Rule(
             CssSelector.Where(CssSelector.Descendant(CssSelector.Type("native-ui"), CssSelector.Type("dialog"))).PseudoElement("backdrop"),
             new()
             {

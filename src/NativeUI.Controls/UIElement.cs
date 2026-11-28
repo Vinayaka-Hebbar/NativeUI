@@ -1409,27 +1409,55 @@ public abstract class UIElement : BindableObject, ILayoutNode, IUIElement
         _parent?.InvalidateVisual();
     }
 
+    internal bool IsMeasureValid => _layoutState?.IsMeasureValid ?? false;
+
+    internal bool IsArrangeValid => _layoutState?.IsArrangeValid ?? false;
+
+    internal bool IsRelayoutBoundary => _layoutState?.IsRelayoutBoundary ?? false;
+
     /// <summary>
-    /// Invalidates the measurement of this element and of every ancestor whose size can depend on it, then requests a frame.
+    /// Invalidates the measurement of this element and ancestors up to the nearest relayout boundary, then requests a frame.
     /// </summary>
-    internal void InvalidateMeasure()
+    public void InvalidateMeasure()
     {
         for (UIElement? element = this; element is not null; element = element._parent)
         {
-            element._layoutState?.InvalidateMeasure();
+            LayoutState? state = element._layoutState;
+            if (state is null || !state.IsMeasureValid)
+            {
+                break;
+            }
+
+            state.InvalidateMeasure();
+            if (state.IsRelayoutBoundary || element._parent is null)
+            {
+                PresentationSource.FromVisual(this)?.LayoutManager.InvalidateMeasure(element);
+                break;
+            }
         }
 
         InvalidateVisual();
     }
 
     /// <summary>
-    /// Invalidates the arrangement of this element and of every ancestor that positions it, then requests a frame.
+    /// Invalidates the arrangement of this element and ancestors up to the nearest relayout boundary, then requests a frame.
     /// </summary>
-    internal void InvalidateArrange()
+    public void InvalidateArrange()
     {
         for (UIElement? element = this; element is not null; element = element._parent)
         {
-            element._layoutState?.InvalidateArrange();
+            LayoutState? state = element._layoutState;
+            if (state is null || !state.IsArrangeValid)
+            {
+                break;
+            }
+
+            state.InvalidateArrange();
+            if (state.IsRelayoutBoundary || element._parent is null)
+            {
+                PresentationSource.FromVisual(this)?.LayoutManager.InvalidateArrange(element);
+                break;
+            }
         }
 
         InvalidateVisual();

@@ -39,6 +39,8 @@ public sealed class VisualTreeRenderer : IDisposable
         _layoutEngine = new LayoutEngine(textMeasurer);
     }
 
+    internal LayoutEngine LayoutEngine => _layoutEngine;
+
     /// <summary>
     /// Gets the overlays drawn after the visual tree, in order.
     /// </summary>

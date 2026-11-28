@@ -1,3 +1,5 @@
+using NativeUI.Layout;
+
 namespace NativeUI.Controls;
 
 /// <summary>
@@ -7,6 +9,21 @@ public abstract class PresentationSource : IDisposable
 {
     private static int s_lastNodeId;
     private UIElement? _rootVisual;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PresentationSource"/> class.
+    /// </summary>
+    protected PresentationSource()
+    {
+        LayoutManager = new LayoutManager(this);
+    }
+
+    /// <summary>
+    /// Gets the layout queues of the presented tree.
+    /// </summary>
+    public LayoutManager LayoutManager { get; }
+
+    internal virtual LayoutEngine? LayoutEngine => null;
 
     /// <summary>
     /// Gets or sets the element this source presents.
