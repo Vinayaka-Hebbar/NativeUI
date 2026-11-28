@@ -8,6 +8,12 @@ namespace NativeUI.Controls.Web;
 internal static class NonEmptyStringFormatter
 {
     public static string? Format(string? value) => string.IsNullOrEmpty(value) ? null : value;
+
+    public static string? Format(NativeUI.Styling.StyleClass value)
+    {
+        string text = value.ToString();
+        return string.IsNullOrEmpty(text) ? null : text;
+    }
 }
 
 internal static class InvariantDoubleFormatter

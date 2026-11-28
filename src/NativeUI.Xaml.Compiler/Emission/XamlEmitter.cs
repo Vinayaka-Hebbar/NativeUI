@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -322,8 +325,27 @@ public static class XamlEmitter
         string viewNamespace,
         List<StatementSyntax>? references = null)
     {
+        string? generatedClass = TryComputeGeneratedCssClass(element);
+        bool hasLiteralClass = false;
+        bool hasBoundClass = false;
+
         foreach (ValidatedXamlProperty prop in element.Properties.OrderBy(static property => property.Kind == XamlPropertyKind.Event ? 0 : 1))
         {
+            if (string.Equals(prop.PropertyName, "Class", StringComparison.Ordinal))
+            {
+                if (prop.Binding is not null)
+                {
+                    hasBoundClass = true;
+                }
+                else if (prop.LiteralValue is not null)
+                {
+                    hasLiteralClass = true;
+                    string combined = generatedClass is not null ? $"{prop.LiteralValue} {generatedClass}" : prop.LiteralValue;
+                    statements.Add(BuildPropertyAssignmentStatement(targetExpr, prop.PropertyName, StringLiteral(combined)));
+                    continue;
+                }
+            }
+
             if (prop.Binding is BindingExpressionNode binding)
             {
                 statements.Add(BuildBindingStatement(targetExpr, element.ControlTypeName, prop.PropertyName, binding, dataType, viewNamespace));
@@ -345,6 +367,55 @@ public static class XamlEmitter
                 statements.Add(BuildLiteralAssignmentStatement(targetExpr, prop.PropertyName, prop.Kind, prop.LiteralValue));
             }
         }
+
+        if (generatedClass is not null && !hasLiteralClass && !hasBoundClass)
+        {
+            statements.Add(BuildPropertyAssignmentStatement(targetExpr, "Class", StringLiteral(generatedClass)));
+        }
+    }
+
+    private static string? TryComputeGeneratedCssClass(ValidatedXamlElement element)
+    {
+        List<(string Name, string Value)> staticStyles = [];
+        foreach (ValidatedXamlProperty prop in element.Properties)
+        {
+            if (prop.Binding is not null || prop.LiteralValue is null)
+            {
+                continue;
+            }
+
+            switch (prop.PropertyName)
+            {
+                case "Spacing" when double.TryParse(prop.LiteralValue, NumberStyles.Float, CultureInfo.InvariantCulture, out double sp) && sp > 0:
+                    staticStyles.Add(("--gap", sp.ToString("R", CultureInfo.InvariantCulture) + "px"));
+                    break;
+                case "Rows":
+                    staticStyles.Add(("grid-template-rows", prop.LiteralValue));
+                    break;
+                case "Columns":
+                    staticStyles.Add(("grid-template-columns", prop.LiteralValue));
+                    break;
+                case "RowSpacing" when double.TryParse(prop.LiteralValue, NumberStyles.Float, CultureInfo.InvariantCulture, out double rg):
+                    staticStyles.Add(("row-gap", rg.ToString("R", CultureInfo.InvariantCulture) + "px"));
+                    break;
+                case "ColumnSpacing" when double.TryParse(prop.LiteralValue, NumberStyles.Float, CultureInfo.InvariantCulture, out double cg):
+                    staticStyles.Add(("column-gap", cg.ToString("R", CultureInfo.InvariantCulture) + "px"));
+                    break;
+            }
+        }
+
+        if (staticStyles.Count == 0)
+        {
+            return null;
+        }
+
+        string declarations = string.Join(
+            "; ",
+            staticStyles
+                .OrderBy(static s => s.Name, StringComparer.Ordinal)
+                .Select(static s => $"{s.Name}: {s.Value}")) + ";";
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(declarations));
+        return $"nui-{hash[0]:x2}{hash[1]:x2}{hash[2]:x2}";
     }
 
     private static ExpressionStatementSyntax BuildLiteralAssignmentStatement(

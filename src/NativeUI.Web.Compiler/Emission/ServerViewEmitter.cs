@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
@@ -287,6 +288,7 @@ internal static class ViewWriter
         string? boundTextExpr = null;
         string? literalText = null;
         string? itemsSourcePath = null;
+        string? staticClass = null;
         List<(string Name, string Value)> staticStyles = [];
 
         foreach (XAttribute attr in element.Attributes())
@@ -333,7 +335,14 @@ internal static class ViewWriter
                 string? formatted = ServerViewMetadata.ApplyFormatter(attrSpec.FormatterName, rawVal, 0);
                 if (formatted is not null)
                 {
-                    statements.Add(WriteLiteralAttributeStatement(attrSpec.AttributeName, formatted));
+                    if (string.Equals(attrSpec.AttributeName, "class", StringComparison.Ordinal))
+                    {
+                        staticClass = staticClass is null ? formatted : $"{staticClass} {formatted}";
+                    }
+                    else
+                    {
+                        statements.Add(WriteLiteralAttributeStatement(attrSpec.AttributeName, formatted));
+                    }
                 }
             }
 
@@ -349,8 +358,19 @@ internal static class ViewWriter
 
         if (staticStyles.Count > 0)
         {
-            string styleValue = string.Join(';', staticStyles.Select(static s => $"{s.Name}:{s.Value}")) + ";";
-            statements.Add(WriteLiteralAttributeStatement("style", styleValue));
+            string declarations = string.Join(
+                "; ",
+                staticStyles
+                    .OrderBy(static s => s.Name, StringComparer.Ordinal)
+                    .Select(static s => $"{s.Name}: {s.Value}")) + ";";
+            string hashedClass = ComputeCssClassHash(declarations);
+            ctx.GeneratedCssClasses[hashedClass] = declarations;
+            staticClass = staticClass is null ? hashedClass : $"{staticClass} {hashedClass}";
+        }
+
+        if (staticClass is not null)
+        {
+            statements.Add(WriteLiteralAttributeStatement("class", staticClass));
         }
 
         if (markup.IsVoid)
@@ -411,7 +431,28 @@ internal static class ViewWriter
             string itemVar = "item_" + Math.Abs(itemsSourcePath.GetHashCode());
 
             List<StatementSyntax> loopStatements = [];
+            if (markup.ItemContainerTag is not null)
+            {
+                loopStatements.Add(WriterWriteStatement($"<{markup.ItemContainerTag}"));
+                if (markup.ItemContainerPart is not null)
+                {
+                    loopStatements.Add(WriteLiteralAttributeStatement("data-nui-part", markup.ItemContainerPart));
+                }
+
+                if (markup.ItemContainerRole is not null)
+                {
+                    loopStatements.Add(WriteLiteralAttributeStatement("role", markup.ItemContainerRole));
+                }
+
+                loopStatements.Add(WriterWriteStatement(">"));
+            }
+
             EmitElement(templateRoot, itemNamedType, itemVar, isRoot: false, viewProperties, loopStatements, ctx);
+
+            if (markup.ItemContainerTag is not null)
+            {
+                loopStatements.Add(WriterWriteStatement($"</{markup.ItemContainerTag}>"));
+            }
 
             ExpressionSyntax itemsExprSyntax = ParseExpression(itemsExpr);
             statements.Add(
@@ -506,6 +547,12 @@ internal static class ViewWriter
                     Argument(InvocationExpression(
                         MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, exprSyntax, IdentifierName("ToString"))))
                 ]))))));
+    }
+
+    private static string ComputeCssClassHash(string declarations)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(declarations));
+        return $"nui-{hash[0]:x2}{hash[1]:x2}{hash[2]:x2}";
     }
 
     private static LiteralExpressionSyntax StringLiteral(string value)

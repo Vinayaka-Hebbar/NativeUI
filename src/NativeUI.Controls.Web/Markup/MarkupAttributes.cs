@@ -13,7 +13,7 @@ internal enum CssUnit
 /// <summary>
 /// Declares the HTML tag name and optional default ARIA role for a Web DOM peer.
 /// </summary>
-[AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
+[AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = true)]
 internal sealed class HtmlElementAttribute : Attribute
 {
     public HtmlElementAttribute(Type elementType, string tagName)
@@ -60,6 +60,12 @@ internal sealed class HtmlItemsSourceAttribute : Attribute
     public string ItemsPropertyName { get; }
 
     public string TemplatePropertyName { get; }
+
+    public string? ItemContainerTag { get; set; }
+
+    public string? ItemContainerRole { get; set; }
+
+    public string? ItemContainerPart { get; set; }
 }
 
 /// <summary>

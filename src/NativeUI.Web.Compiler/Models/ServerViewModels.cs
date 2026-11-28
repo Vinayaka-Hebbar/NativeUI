@@ -4,22 +4,16 @@ using Microsoft.CodeAnalysis;
 
 namespace NativeUI.Web.Compiler;
 
-internal sealed class ViewBuildContext(
-    SourceProductionContext context,
-    Compilation compilation,
-    string viewClassName,
-    bool isRouted,
-    MarkupCatalog markup,
-    Dictionary<string, ModelSpec> models,
-    Dictionary<string, EnumSpec> enums)
+internal sealed class ViewBuildContext
 {
-    public SourceProductionContext Context { get; } = context;
-    public Compilation Compilation { get; } = compilation;
-    public string ViewClassName { get; } = viewClassName;
-    public bool IsRouted { get; } = isRouted;
-    public MarkupCatalog Markup { get; } = markup;
-    public Dictionary<string, ModelSpec> Models { get; } = models;
-    public Dictionary<string, EnumSpec> Enums { get; } = enums;
+    public required SourceProductionContext Context { get; init; }
+    public required Compilation Compilation { get; init; }
+    public required string ViewClassName { get; init; }
+    public required bool IsRouted { get; init; }
+    public required MarkupCatalog Markup { get; init; }
+    public required Dictionary<string, ModelSpec> Models { get; init; }
+    public required Dictionary<string, EnumSpec> Enums { get; init; }
+    public required Dictionary<string, string> GeneratedCssClasses { get; init; }
 }
 
 internal sealed class MarkupCatalog(
@@ -40,6 +34,9 @@ internal sealed class ControlMarkupSpec(string tagName, string? role, bool isVoi
     public string? ContentProperty { get; set; }
     public string? ItemsSourceProperty { get; set; }
     public string? ItemTemplateProperty { get; set; }
+    public string? ItemContainerTag { get; set; }
+    public string? ItemContainerRole { get; set; }
+    public string? ItemContainerPart { get; set; }
     public Dictionary<string, HtmlAttributeSpec> Attributes { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, CssPropertySpec> CssProperties { get; } = new(StringComparer.Ordinal);
 }

@@ -9,16 +9,15 @@ namespace NativeUI.Controls.Web;
 /// Synchronizes a <see cref="StackPanel"/> with a flexbox element.
 /// </summary>
 [SupportedOSPlatform("browser")]
-[HtmlElement(typeof(StackPanel), "div")]
+[HtmlElement(typeof(StackPanel), "nui-stackpanel")]
 [HtmlAttribute(nameof(StackPanel.Orientation), "data-orientation", Formatter = typeof(OrientationFormatter))]
-[CssProperty(nameof(StackPanel.Orientation), "flex-direction", Formatter = typeof(FlexDirectionFormatter))]
-[CssProperty(nameof(StackPanel.Spacing), "gap", Formatter = typeof(PositivePixelFormatter))]
+[CssCustomProperty(nameof(StackPanel.Spacing), "--gap", Formatter = typeof(PositivePixelFormatter))]
 public sealed partial class HtmlDomStackPanel : HtmlDomView
 {
     private readonly StackPanel _panel;
 
     internal HtmlDomStackPanel(StackPanel panel, JSObject? element)
-        : base(panel, element)
+        : base(panel, element, "nui-stackpanel")
     {
         _panel = panel;
     }

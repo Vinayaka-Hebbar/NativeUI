@@ -44,12 +44,11 @@ internal static class ServerViewMetadata
 
             foreach (KeyValuePair<INamedTypeSymbol, PeerMetadata> entry in peers)
             {
-                if (entry.Value.ElementType is null || entry.Value.TagName is null)
+                if (entry.Value.Elements.Count == 0)
                 {
                     continue;
                 }
 
-                ControlMarkupSpec spec = new(entry.Value.TagName, entry.Value.Role, entry.Value.IsVoid);
                 Stack<INamedTypeSymbol> chain = new();
                 for (INamedTypeSymbol? cur = entry.Key; cur is not null; cur = cur.BaseType)
                 {
@@ -59,32 +58,44 @@ internal static class ServerViewMetadata
                     }
                 }
 
+                List<PeerMetadata> chainMetas = [];
                 while (chain.Count > 0)
                 {
-                    PeerMetadata meta = peers[chain.Pop()];
-                    if (meta.ContentProperty is not null)
-                    {
-                        spec.ContentProperty = meta.ContentProperty;
-                    }
-
-                    if (meta.ItemsSourceProperty is not null)
-                    {
-                        spec.ItemsSourceProperty = meta.ItemsSourceProperty;
-                        spec.ItemTemplateProperty = meta.ItemTemplateProperty;
-                    }
-
-                    foreach (KeyValuePair<string, HtmlAttributeSpec> kv in meta.Attributes)
-                    {
-                        spec.Attributes[kv.Key] = kv.Value;
-                    }
-
-                    foreach (KeyValuePair<string, CssPropertySpec> kv in meta.CssProperties)
-                    {
-                        spec.CssProperties[kv.Key] = kv.Value;
-                    }
+                    chainMetas.Add(peers[chain.Pop()]);
                 }
 
-                controlsByName[entry.Value.ElementType.Name] = spec;
+                foreach (ElementSpec element in entry.Value.Elements)
+                {
+                    ControlMarkupSpec spec = new(element.TagName, element.Role, element.IsVoid);
+                    foreach (PeerMetadata meta in chainMetas)
+                    {
+                        if (meta.ContentProperty is not null)
+                        {
+                            spec.ContentProperty = meta.ContentProperty;
+                        }
+
+                        if (meta.ItemsSourceProperty is not null)
+                        {
+                            spec.ItemsSourceProperty = meta.ItemsSourceProperty;
+                            spec.ItemTemplateProperty = meta.ItemTemplateProperty;
+                            spec.ItemContainerTag = meta.ItemContainerTag;
+                            spec.ItemContainerRole = meta.ItemContainerRole;
+                            spec.ItemContainerPart = meta.ItemContainerPart;
+                        }
+
+                        foreach (KeyValuePair<string, HtmlAttributeSpec> kv in meta.Attributes)
+                        {
+                            spec.Attributes[kv.Key] = kv.Value;
+                        }
+
+                        foreach (KeyValuePair<string, CssPropertySpec> kv in meta.CssProperties)
+                        {
+                            spec.CssProperties[kv.Key] = kv.Value;
+                        }
+                    }
+
+                    controlsByName[element.ElementType.Name] = spec;
+                }
             }
         }
 
@@ -116,6 +127,9 @@ internal static class ServerViewMetadata
                 fallback.ContentProperty ??= baseSpec.ContentProperty;
                 fallback.ItemsSourceProperty ??= baseSpec.ItemsSourceProperty;
                 fallback.ItemTemplateProperty ??= baseSpec.ItemTemplateProperty;
+                fallback.ItemContainerTag ??= baseSpec.ItemContainerTag;
+                fallback.ItemContainerRole ??= baseSpec.ItemContainerRole;
+                fallback.ItemContainerPart ??= baseSpec.ItemContainerPart;
                 foreach (KeyValuePair<string, HtmlAttributeSpec> kv in baseSpec.Attributes)
                 {
                     fallback.Attributes.TryAdd(kv.Key, kv.Value);
@@ -409,11 +423,17 @@ internal static class ServerViewMetadata
                 switch (attrName)
                 {
                     case "HtmlElementAttribute" when attr.ConstructorArguments.Length >= 2:
-                        meta.ElementType = attr.ConstructorArguments[0].Value as INamedTypeSymbol;
-                        meta.TagName = attr.ConstructorArguments[1].Value as string;
-                        meta.Role = GetNamedArg<string>(attr, "Role");
-                        meta.IsVoid = GetNamedArg<bool>(attr, "IsVoid");
-                        hasMarkup = true;
+                        if (attr.ConstructorArguments[0].Value is INamedTypeSymbol elementType &&
+                            attr.ConstructorArguments[1].Value is string tagName)
+                        {
+                            meta.Elements.Add(new ElementSpec(
+                                elementType,
+                                tagName,
+                                GetNamedArg<string>(attr, "Role"),
+                                GetNamedArg<bool>(attr, "IsVoid")));
+                            hasMarkup = true;
+                        }
+
                         break;
                     case "HtmlContentAttribute" when attr.ConstructorArguments.Length >= 1:
                         meta.ContentProperty = attr.ConstructorArguments[0].Value as string;
@@ -422,6 +442,9 @@ internal static class ServerViewMetadata
                     case "HtmlItemsSourceAttribute" when attr.ConstructorArguments.Length >= 2:
                         meta.ItemsSourceProperty = attr.ConstructorArguments[0].Value as string;
                         meta.ItemTemplateProperty = attr.ConstructorArguments[1].Value as string;
+                        meta.ItemContainerTag = GetNamedArg<string>(attr, "ItemContainerTag");
+                        meta.ItemContainerRole = GetNamedArg<string>(attr, "ItemContainerRole");
+                        meta.ItemContainerPart = GetNamedArg<string>(attr, "ItemContainerPart");
                         hasMarkup = true;
                         break;
                     case "HtmlAttributeAttribute" when attr.ConstructorArguments.Length >= 2:
@@ -562,15 +585,21 @@ internal static class ServerViewMetadata
         return type.SpecialType != SpecialType.None || type.TypeKind == TypeKind.Enum;
     }
 
+    private sealed record ElementSpec(
+        INamedTypeSymbol ElementType,
+        string TagName,
+        string? Role,
+        bool IsVoid);
+
     private sealed class PeerMetadata
     {
-        public INamedTypeSymbol? ElementType { get; set; }
-        public string? TagName { get; set; }
-        public string? Role { get; set; }
-        public bool IsVoid { get; set; }
+        public List<ElementSpec> Elements { get; } = [];
         public string? ContentProperty { get; set; }
         public string? ItemsSourceProperty { get; set; }
         public string? ItemTemplateProperty { get; set; }
+        public string? ItemContainerTag { get; set; }
+        public string? ItemContainerRole { get; set; }
+        public string? ItemContainerPart { get; set; }
         public Dictionary<string, HtmlAttributeSpec> Attributes { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, CssPropertySpec> CssProperties { get; } = new(StringComparer.Ordinal);
     }

@@ -29,8 +29,9 @@
 :where(native-ui nui-radiobutton) { width: fit-content; align-items: flex-start; user-select: none; flex-direction: row; cursor: pointer; display: flex; }
 :where(native-ui nui-radiogroupitem) { width: fit-content; align-items: flex-start; user-select: none; flex-direction: row; cursor: pointer; display: flex; }
 :where(native-ui nui-togglegroup) { width: fit-content; align-items: flex-start; flex-direction: row; display: flex; }
-:where(native-ui [data-orientation="horizontal"]) { align-items: flex-start; flex-direction: row; display: flex; }
-:where(native-ui [data-orientation="vertical"]) { align-items: stretch; flex-direction: column; display: flex; }
+:where(native-ui nui-stackpanel) { --gap: 0px; align-items: stretch; flex-direction: column; display: flex; gap: var(--gap); }
+:where(native-ui [data-orientation="horizontal"]) { --gap: 0px; align-items: flex-start; flex-direction: row; display: flex; gap: var(--gap); }
+:where(native-ui [data-orientation="vertical"]) { --gap: 0px; align-items: stretch; flex-direction: column; display: flex; gap: var(--gap); }
 :where(native-ui nui-list) { flex-direction: column; display: flex; overflow-y: auto; }
 :where(native-ui nui-virtualizedlist) { display: block; overflow-y: auto; }
 :where(native-ui nui-table, native-ui nui-virtualizedtable) { overflow: auto; display: block; }

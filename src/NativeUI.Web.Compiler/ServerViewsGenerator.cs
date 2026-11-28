@@ -66,6 +66,7 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
         MarkupCatalog markup = ServerViewMetadata.BuildMarkupCatalog(compilation);
         Dictionary<string, ModelSpec> models = new(StringComparer.Ordinal);
         Dictionary<string, EnumSpec> enums = new(StringComparer.Ordinal);
+        Dictionary<string, string> generatedCssClasses = new(StringComparer.Ordinal);
         bool hasServerAssembly = compilation.GetTypeByMetadataName("NativeUI.Controls.Web.Server.IPage") is not null;
 
         ServerViewEmitter.WriteBaseViewAndWriter(outputDir, hasServerAssembly);
@@ -102,7 +103,17 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
             INamedTypeSymbol? classSymbol = compilation.GetTypeByMetadataName(xClass!);
             string? routeTemplate = ServerViewMetadata.ExtractRouteTemplate(classSymbol);
 
-            ViewBuildContext buildContext = new(spc, compilation, xClass!, routeTemplate is not null, markup, models, enums);
+            ViewBuildContext buildContext = new()
+            {
+                Context = spc,
+                Compilation = compilation,
+                ViewClassName = xClass!,
+                IsRouted = routeTemplate is not null,
+                Markup = markup,
+                Models = models,
+                Enums = enums,
+                GeneratedCssClasses = generatedCssClasses
+            };
             string code = ServerViewEmitter.EmitViewClass(xClass!, routeTemplate, hasServerAssembly, root, dataTypeSymbol, buildContext);
             File.WriteAllText(Path.Combine(outputDir, xClass!.Replace('.', '_') + ".View.g.cs"), code, Encoding.UTF8);
         }
@@ -110,6 +121,11 @@ public sealed class ServerViewsGenerator : IIncrementalGenerator
         ServerViewEmitter.EmitModelsAndEnums(outputDir, models.Values, enums.Values);
 
         List<string> cssChunks = CollectAssemblyCss(compilation, cssDir);
+        foreach (KeyValuePair<string, string> entry in generatedCssClasses)
+        {
+            cssChunks.Add($".{entry.Key} {{ {entry.Value} }}");
+        }
+
         File.WriteAllText(Path.Combine(outputDir, "nativeui.css"), string.Join(Environment.NewLine, cssChunks), Encoding.UTF8);
     }
 
