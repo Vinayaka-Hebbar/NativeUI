@@ -17,7 +17,6 @@ namespace NativeUI.Controls.Web;
 public class HtmlDomElement : INativeHandle, IAnimationPeer, IFocusPeer
 {
     private static readonly Dictionary<int, HtmlDomElement> s_attachedElements = [];
-    private static int s_lastNodeId;
 
     private JSObject? _element;
     private HtmlDomElement? _parent;
@@ -246,8 +245,14 @@ public class HtmlDomElement : INativeHandle, IAnimationPeer, IFocusPeer
             throw new InvalidOperationException("The control already owns a native handle.");
         }
 
+        int nodeId = Source.NodeId;
+        if (nodeId == 0)
+        {
+            throw new InvalidOperationException("The element is not attached to a presentation source.");
+        }
+
         _parent = parent;
-        _nodeId = ++s_lastNodeId;
+        _nodeId = nodeId;
         s_attachedElements[_nodeId] = this;
         if (_element is not null)
         {

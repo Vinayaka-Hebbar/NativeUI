@@ -14,7 +14,7 @@ namespace NativeUI.Controls.MacOS;
 /// follows <see cref="Application.CurrentTheme"/>, propagates <see cref="StyleResolver"/>, routes mouse/keyboard text selection
 /// and clipboard operations, and renders its visual tree using <see cref="VisualTreeRenderer"/> and <see cref="SkiaSurface"/>.
 /// </summary>
-public sealed class Window : IDisposable, IRenderHost, IWindow
+public sealed class Window : PresentationSource, IRenderHost, IWindow
 {
     private const ulong StyleMaskTitled = 1UL << 0;
     private const ulong StyleMaskClosable = 1UL << 1;
@@ -43,7 +43,6 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     private bool _isAnimationDriver;
     private Dialog? _hostedDialog;
     private nint _inputBlocker;
-    private UIElement? _content;
     private KeyboardDevice? _keyboard;
     private OverlayManager? _overlayManager;
     private IDisposable? _animationRoot;
@@ -190,10 +189,10 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     /// </summary>
     public UIElement? Content
     {
-        get => _content;
+        get => RootVisual;
         set
         {
-            if (ReferenceEquals(_content, value))
+            if (ReferenceEquals(RootVisual, value))
             {
                 return;
             }
@@ -214,10 +213,10 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
                 _frameBatchDepth--;
             }
 
-            if (_content is not null)
+            if (RootVisual is not null)
             {
-                _content.VisualInvalidated -= OnContentVisualInvalidated;
-                _content.RemoveHandler(Hyperlink.RequestNavigateEvent, OnRequestNavigate);
+                RootVisual.VisualInvalidated -= OnContentVisualInvalidated;
+                RootVisual.RemoveHandler(Hyperlink.RequestNavigateEvent, OnRequestNavigate);
             }
 
             using IDisposable? previousAnimationRoot = _animationRoot;
@@ -226,21 +225,20 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
             RemoveDialogWindows();
             _overlayManager?.Dispose();
             _overlayManager = null;
-            _content?.DetachFromVisualTree(_content, _content.Parent);
+            RootVisual = null;
             DetachKeyboard();
             _activeSelectionText = null;
             _activeSelectionBox = null;
-            _content = value;
-            if (_content is not null)
+            if (value is not null)
             {
                 _keyboard = InputManager.Current.PrimaryKeyboardDevice;
-                _overlayManager = new OverlayManager(_content);
-                _content.AttachToVisualTree(_content);
+                _overlayManager = new OverlayManager(value);
+                RootVisual = value;
                 _keyboard.FocusChanged += OnFocusChanged;
-                _animationRoot = AnimationClock.AttachRoot(_content);
+                _animationRoot = AnimationClock.AttachRoot(value);
                 SyncContentStyle();
-                _content.VisualInvalidated += OnContentVisualInvalidated;
-                _content.AddHandler(Hyperlink.RequestNavigateEvent, OnRequestNavigate);
+                value.VisualInvalidated += OnContentVisualInvalidated;
+                value.AddHandler(Hyperlink.RequestNavigateEvent, OnRequestNavigate);
             }
 
             InvalidateFrame();
@@ -313,9 +311,9 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
         AppKitInterop.SendMessageVoid(_nsWindow, AppKitInterop.GetSelector("setAutorecalculatesKeyViewLoop:"), true);
         _ = AppKitInterop.SendMessage(_nsWindow, AppKitInterop.GetSelector("makeFirstResponder:"), _nsView);
         _displayLink = AppKitInterop.CreateDisplayLink(_nsView);
-        if (_content is not null && AnimationClock.HasActiveAnimations(_content))
+        if (RootVisual is not null && AnimationClock.HasActiveAnimations(RootVisual))
         {
-            OnFrameRequested(_content);
+            OnFrameRequested(RootVisual);
         }
     }
 
@@ -325,9 +323,9 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     internal void HandleDisplayRefresh()
     {
         // A tick invalidates only the windows whose content changed, so other windows draw nothing.
-        if (_content is not null)
+        if (RootVisual is not null)
         {
-            AnimationClock.Tick(_content);
+            AnimationClock.Tick(RootVisual);
         }
 
         if (_isFrameScheduled)
@@ -336,7 +334,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
             UpdateFrame();
         }
 
-        bool hasActiveAnimations = _content is not null && AnimationClock.HasActiveAnimations(_content);
+        bool hasActiveAnimations = RootVisual is not null && AnimationClock.HasActiveAnimations(RootVisual);
         if (!_isFrameScheduled && !hasActiveAnimations && _displayLink != nint.Zero)
         {
             AppKitInterop.SendMessageVoid(_displayLink, AppKitInterop.GetSelector("setPaused:"), true);
@@ -345,7 +343,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
 
     private void OnFrameRequested(UIElement root)
     {
-        if (_displayLink != nint.Zero && ReferenceEquals(root, _content))
+        if (_displayLink != nint.Zero && ReferenceEquals(root, RootVisual))
         {
             AppKitInterop.SendMessageVoid(_displayLink, AppKitInterop.GetSelector("setPaused:"), false);
         }
@@ -376,12 +374,12 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
         int clickCount = 1,
         InputModifiers modifiers = InputModifiers.None)
     {
-        if (_content is null || LastLayout is null)
+        if (RootVisual is null || LastLayout is null)
         {
             return;
         }
 
-        UIElement root = _content;
+        UIElement root = RootVisual;
         OverlayManager? overlayManager = _overlayManager;
         KeyboardDevice? keyboard = _keyboard;
         BeginFrameBatch();
@@ -396,7 +394,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
                 return;
             }
 
-            if (!ReferenceEquals(_content, root))
+            if (!ReferenceEquals(RootVisual, root))
             {
                 return;
             }
@@ -405,7 +403,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
             UpdateHoverState(hoveredElement);
             overlayManager?.HandlePointerPressed(hoveredElement);
             UIElement? inputElement = hoveredElement?.GetInputTarget();
-            if (!ReferenceEquals(_content, root) ||
+            if (!ReferenceEquals(RootVisual, root) ||
                 (hoveredElement is not null && inputElement is null) ||
                 (inputElement is not null && !IsCurrentHitTarget(root, inputElement)))
             {
@@ -482,7 +480,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
 
     private bool IsCurrentHitTarget(UIElement root, UIElement target)
     {
-        return ReferenceEquals(_content, root) && ReferenceEquals(target.VisualRoot, root) && target.IsHitTestVisibleInTree &&
+        return ReferenceEquals(RootVisual, root) && ReferenceEquals(target.VisualRoot, root) && target.IsHitTestVisibleInTree &&
             root.IsAncestorOf(target);
     }
 
@@ -539,7 +537,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
         bool isPressed = true,
         InputModifiers modifiers = InputModifiers.None)
     {
-        if (_content is null || _inputBlocker != nint.Zero)
+        if (RootVisual is null || _inputBlocker != nint.Zero)
         {
             return;
         }
@@ -574,7 +572,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
             }
 
             UIElement? hoveredElement = HitTest(viewportPoint);
-            UIElement? inputElement = InputManager.Current.GetPointerCapture(_content, MousePointerId) ?? hoveredElement?.GetInputTarget();
+            UIElement? inputElement = InputManager.Current.GetPointerCapture(RootVisual, MousePointerId) ?? hoveredElement?.GetInputTarget();
             UpdateHoverState(hoveredElement);
             if (inputElement is not null)
             {
@@ -619,7 +617,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     /// </summary>
     public void HandlePointerReleased(Point viewportPoint, InputModifiers modifiers = InputModifiers.None)
     {
-        if (_content is null)
+        if (RootVisual is null)
         {
             return;
         }
@@ -643,7 +641,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
             }
 
             UIElement? hoveredElement = HitTest(viewportPoint);
-            UIElement? inputElement = InputManager.Current.GetPointerCapture(_content, MousePointerId) ?? hoveredElement?.GetInputTarget();
+            UIElement? inputElement = InputManager.Current.GetPointerCapture(RootVisual, MousePointerId) ?? hoveredElement?.GetInputTarget();
             UpdateHoverState(hoveredElement);
             inputElement?.RaiseEvent(
                 UIElement.PointerReleasedEvent,
@@ -659,7 +657,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
         }
         finally
         {
-            UIElement? captured = InputManager.Current.GetPointerCapture(_content, MousePointerId);
+            UIElement? captured = InputManager.Current.GetPointerCapture(RootVisual, MousePointerId);
             captured?.ReleasePointerCapture(MousePointerId);
             EndFrameBatch();
         }
@@ -670,7 +668,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     /// </summary>
     public void HandlePointerWheel(Point viewportPoint, double deltaX, double deltaY)
     {
-        if (_content is null)
+        if (RootVisual is null)
         {
             return;
         }
@@ -722,7 +720,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
         BeginFrameBatch();
         try
         {
-            if (_content is UIElement root)
+            if (RootVisual is UIElement root)
             {
                 InputManager.Current.ReleasePointerCaptures(root);
             }
@@ -779,7 +777,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     }
 
     /// <inheritdoc />
-    IView? IWindow.Content => _content as IView;
+    IView? IWindow.Content => RootVisual as IView;
 
     private void OnClosed()
     {
@@ -831,7 +829,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
         InputModifiers modifiers = InputModifiers.None,
         bool isRepeat = false)
     {
-        if (_content is null || _keyboard is null || string.IsNullOrEmpty(key) || _inputBlocker != nint.Zero)
+        if (RootVisual is null || _keyboard is null || string.IsNullOrEmpty(key) || _inputBlocker != nint.Zero)
         {
             return false;
         }
@@ -850,14 +848,14 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
         }
 
         (Key logicalKey, string? text) = MapKey(key);
-        if (_keyboard.RaiseKeyEvent(_content, UIElement.KeyDownEvent, new KeyEventArgs(logicalKey, text, modifiers, isRepeat)))
+        if (_keyboard.RaiseKeyEvent(RootVisual, UIElement.KeyDownEvent, new KeyEventArgs(logicalKey, text, modifiers, isRepeat)))
         {
             return true;
         }
 
         if (logicalKey == Key.Tab && !commandOrControl)
         {
-            _ = _keyboard.MoveFocus(_content, modifiers.HasFlag(InputModifiers.Shift) ? FocusNavigationDirection.Previous : FocusNavigationDirection.Next);
+            _ = _keyboard.MoveFocus(RootVisual, modifiers.HasFlag(InputModifiers.Shift) ? FocusNavigationDirection.Previous : FocusNavigationDirection.Next);
             return true;
         }
 
@@ -868,7 +866,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
 
         if (commandOrControl && string.Equals(key, "c", StringComparison.OrdinalIgnoreCase))
         {
-            string selected = CollectSelectedText(_content);
+            string selected = CollectSelectedText(RootVisual);
             if (!string.IsNullOrEmpty(selected))
             {
                 await _clipboard.SetTextAsync(selected).ConfigureAwait(false);
@@ -883,7 +881,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
                 return true;
             }
 
-            SelectAllSelectableText(_content);
+            SelectAllSelectableText(RootVisual);
             return true;
         }
 
@@ -899,14 +897,14 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     /// <returns><see langword="true"/> when a handler handled the release.</returns>
     public bool HandleKeyUp(string key, InputModifiers modifiers = InputModifiers.None)
     {
-        if (_content is null || _keyboard is null || string.IsNullOrEmpty(key) || _inputBlocker != nint.Zero ||
+        if (RootVisual is null || _keyboard is null || string.IsNullOrEmpty(key) || _inputBlocker != nint.Zero ||
             _textFields.Keys.Any(static input => input.IsFocused))
         {
             return false;
         }
 
         (Key logicalKey, string? text) = MapKey(key);
-        return _keyboard.RaiseKeyEvent(_content, UIElement.KeyUpEvent, new KeyEventArgs(logicalKey, text, modifiers));
+        return _keyboard.RaiseKeyEvent(RootVisual, UIElement.KeyUpEvent, new KeyEventArgs(logicalKey, text, modifiers));
     }
 
     /// <summary>
@@ -951,7 +949,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     /// </summary>
     private void OnFocusChanged(UIElement? previousRoot, UIElement? root)
     {
-        if (!ReferenceEquals(root, _content) && (root is not null || !ReferenceEquals(previousRoot, _content)))
+        if (!ReferenceEquals(root, RootVisual) && (root is not null || !ReferenceEquals(previousRoot, RootVisual)))
         {
             return;
         }
@@ -981,7 +979,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     /// </returns>
     public SKImage? RenderFrame()
     {
-        if (_content is null)
+        if (RootVisual is null)
         {
             return null;
         }
@@ -999,7 +997,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
             // The canvas outlives the frame, and a CanvasView handler can leave saved states on it.
             _surface.Canvas.RestoreToCount(1);
             SkiaDrawingContext offscreenContext = new(_surface.Canvas, SkiaTextShaper.Shared);
-            return DrawFrame(_content, offscreenContext) ? _surface.Snapshot() : RenderFrame();
+            return DrawFrame(RootVisual, offscreenContext) ? _surface.Snapshot() : RenderFrame();
         }
 
         if (_sceneRenderer is null || _metalLayer.BeginFrame(pixelWidth, pixelHeight, ScaleFactor) is not SKCanvas canvas)
@@ -1012,7 +1010,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
         try
         {
             MetalDrawingContext frameContext = new(canvas, SkiaTextShaper.Shared, _sceneRenderer);
-            if (DrawFrame(_content, frameContext))
+            if (DrawFrame(RootVisual, frameContext))
             {
                 _metalLayer.EndFrame();
                 isPresented = true;
@@ -1077,7 +1075,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     }
 
     /// <inheritdoc />
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
         if (_disposed)
         {
@@ -1085,10 +1083,26 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
         }
 
         _disposed = true;
-        using IDisposable? animationRoot = _animationRoot;
-        _animationRoot = null;
-        Application.Current.CurrentThemeChanged -= OnCurrentThemeChanged;
-        HotReloadManager.HotReloaded -= OnHotReloaded;
+        if (disposing)
+        {
+            using IDisposable? animationRoot = _animationRoot;
+            _animationRoot = null;
+            Application.Current.CurrentThemeChanged -= OnCurrentThemeChanged;
+            HotReloadManager.HotReloaded -= OnHotReloaded;
+
+            _overlayManager?.Dispose();
+            _overlayManager = null;
+            if (RootVisual is not null)
+            {
+                RootVisual.VisualInvalidated -= OnContentVisualInvalidated;
+                RootVisual.RemoveHandler(Hyperlink.RequestNavigateEvent, OnRequestNavigate);
+                RootVisual = null;
+            }
+
+            RemoveTextFields();
+            RemoveDialogWindows();
+            DetachKeyboard();
+        }
 
         if (_isAnimationDriver)
         {
@@ -1110,19 +1124,6 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
             AppKitInterop.UnregisterWindowView(_nsView);
         }
 
-        _overlayManager?.Dispose();
-        _overlayManager = null;
-        if (_content is not null)
-        {
-            _content.DetachFromVisualTree(_content, _content.Parent);
-            _content.VisualInvalidated -= OnContentVisualInvalidated;
-            _content.RemoveHandler(Hyperlink.RequestNavigateEvent, OnRequestNavigate);
-            _content = null;
-        }
-
-        RemoveTextFields();
-        RemoveDialogWindows();
-        DetachKeyboard();
         if (_hostedDialog is not null && _nsWindow != nint.Zero)
         {
             _ = AppKitInterop.SendMessage(_nsWindow, AppKitInterop.GetSelector("orderOut:"), nint.Zero);
@@ -1142,6 +1143,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
         _sceneRenderer = null;
         _nsView = nint.Zero;
         _nsWindow = nint.Zero;
+        base.Dispose(disposing);
     }
 
     /// <summary>
@@ -1294,7 +1296,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
             return;
         }
 
-        if (element is IWindowHostedElement { HasOwnWindow: true } && !ReferenceEquals(element, _content))
+        if (element is IWindowHostedElement { HasOwnWindow: true } && !ReferenceEquals(element, RootVisual))
         {
             return;
         }
@@ -1398,7 +1400,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     private void SyncDialogWindows()
     {
         HashSet<Dialog> open = [];
-        CollectOpenDialogs(_content!, open);
+        CollectOpenDialogs(RootVisual!, open);
 
         foreach (Dialog dialog in _dialogWindows.Keys.ToArray())
         {
@@ -1589,17 +1591,17 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
 
     private void SyncContentStyle()
     {
-        if (_content is null)
+        if (RootVisual is null)
         {
             return;
         }
 
         if (_styleResolver is not null)
         {
-            _content.StyleResolver = _styleResolver;
+            RootVisual.StyleResolver = _styleResolver;
         }
 
-        _content.InvalidateStyle();
+        RootVisual.InvalidateStyle();
     }
 
     private void OnCurrentThemeChanged(object? sender, ThemeChangedEventArgs e)
@@ -1615,7 +1617,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
 
     private void OnHotReloaded(Type[]? updatedTypes)
     {
-        if (_disposed || _content is null)
+        if (_disposed || RootVisual is null)
         {
             return;
         }
@@ -1650,7 +1652,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     {
         scrollbar = null;
         // A dialog in its own window takes no input during its exit animations.
-        if (LastLayout is null || _content is { IsHitTestVisible: false } || Overlays.Any(overlay => overlay.ContainsPoint(position)))
+        if (LastLayout is null || RootVisual is { IsHitTestVisible: false } || Overlays.Any(overlay => overlay.ContainsPoint(position)))
         {
             return null;
         }
@@ -1688,7 +1690,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     private UIElement? ResolveHoverTarget(Point position)
     {
         UIElement? hovered = _pointerRouter.HoveredElement;
-        if (_content is UIElement root && hovered is not null && IsCurrentHitTarget(root, hovered) &&
+        if (RootVisual is UIElement root && hovered is not null && IsCurrentHitTarget(root, hovered) &&
             FindBoxInFrame(hovered)?.BorderBox.Contains(position) == true)
         {
             return hovered;
@@ -1737,12 +1739,12 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     private void UpdateCursor()
     {
         UIElement? hovered = _pointerRouter.HoveredElement;
-        if (hovered is not null && (_content is null || !IsCurrentHitTarget(_content, hovered)))
+        if (hovered is not null && (RootVisual is null || !IsCurrentHitTarget(RootVisual, hovered)))
         {
             hovered = null;
         }
 
-        Cursor cursor = (_content is UIElement root ? InputManager.Current.GetPointerCapture(root, MousePointerId) : null)?.Cursor ?? hovered?.Cursor ?? Cursor.Auto;
+        Cursor cursor = (RootVisual is UIElement root ? InputManager.Current.GetPointerCapture(root, MousePointerId) : null)?.Cursor ?? hovered?.Cursor ?? Cursor.Auto;
 
         if (_isDraggingSelection)
         {
@@ -1798,7 +1800,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
 
     private void InvalidateFrame()
     {
-        if (_content is null)
+        if (RootVisual is null)
         {
             return;
         }
@@ -1844,7 +1846,7 @@ public sealed class Window : IDisposable, IRenderHost, IWindow
     /// </summary>
     private void UpdateFrame()
     {
-        if (_content is null)
+        if (RootVisual is null)
         {
             return;
         }

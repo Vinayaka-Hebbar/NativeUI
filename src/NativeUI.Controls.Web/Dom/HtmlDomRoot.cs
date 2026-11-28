@@ -13,7 +13,7 @@ namespace NativeUI.Controls.Web;
 /// Mount and disposal operations must run on the browser's UI thread.
 /// </summary>
 [SupportedOSPlatform("browser")]
-internal sealed class HtmlDomRoot : IDisposable
+internal sealed class HtmlDomRoot : PresentationSource
 {
     private const string ThemeAttribute = "data-theme";
 
@@ -22,7 +22,6 @@ internal sealed class HtmlDomRoot : IDisposable
     private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly PointerInputRouter _pointerRouter = new();
     private readonly int _scopeId = ++s_lastScopeId;
-    private UIElement? _root;
     private KeyboardDevice? _keyboard;
     private OverlayManager? _overlayManager;
     private HtmlDomElement? _rootDom;
@@ -71,9 +70,9 @@ internal sealed class HtmlDomRoot : IDisposable
         {
             Application.Current.CurrentThemeChanged -= OnCurrentThemeChanged;
             AnimationClock.FrameRequested -= OnFrameRequested;
-            if (_root is not null)
+            if (RootVisual is not null)
             {
-                _root.VisualInvalidated -= OnVisualInvalidated;
+                RootVisual.VisualInvalidated -= OnVisualInvalidated;
             }
 
             CancelClockTick();
@@ -88,7 +87,7 @@ internal sealed class HtmlDomRoot : IDisposable
             _styleSheet = null;
             _pointerRouter.Reset();
             _overlayManager?.Dispose();
-            _root?.DetachFromVisualTree(_root, _root.Parent);
+            RootVisual = null;
             _rootDom?.Dispose();
         }
         finally
@@ -96,7 +95,6 @@ internal sealed class HtmlDomRoot : IDisposable
             _keyboard = null;
             _overlayManager = null;
             _rootDom = null;
-            _root = null;
             _rootElement?.Dispose();
             _rootElement = null;
             _container?.Dispose();
@@ -110,12 +108,12 @@ internal sealed class HtmlDomRoot : IDisposable
     /// </summary>
     internal void DispatchPointerEvent(in PointerEventData pointerEvent)
     {
-        if (_disposed || _rootDom is null || _root is null)
+        if (_disposed || _rootDom is null || RootVisual is null)
         {
             return;
         }
 
-        UIElement root = _root;
+        UIElement root = RootVisual;
         if (pointerEvent.Kind == PointerEventKind.Press && _keyboard is not null)
         {
             _keyboard.MostRecentInput = FocusState.Pointer;
@@ -144,7 +142,7 @@ internal sealed class HtmlDomRoot : IDisposable
             _overlayManager?.HandlePointerPressed(hoveredElement);
         }
 
-        if (!ReferenceEquals(_root, root) ||
+        if (!ReferenceEquals(RootVisual, root) ||
             (hoveredElement is not null && !root.IsAncestorOf(hoveredElement)))
         {
             return;
@@ -175,7 +173,7 @@ internal sealed class HtmlDomRoot : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
         if (_disposed)
         {
@@ -183,15 +181,20 @@ internal sealed class HtmlDomRoot : IDisposable
         }
 
         _disposed = true;
-        HotReloadManager.HotReloaded -= OnHotReloaded;
-        try
+        if (disposing)
         {
-            Unmount();
+            HotReloadManager.HotReloaded -= OnHotReloaded;
+            try
+            {
+                Unmount();
+            }
+            finally
+            {
+                _stopped.TrySetResult();
+            }
         }
-        finally
-        {
-            _stopped.TrySetResult();
-        }
+
+        base.Dispose(disposing);
     }
 
     /// <summary>
@@ -207,17 +210,11 @@ internal sealed class HtmlDomRoot : IDisposable
 
     private void MountCore(UIElement root, bool useBrowserInterop)
     {
-        if (ReferenceEquals(root.VisualRoot, root))
-        {
-            throw new InvalidOperationException("The element is already a hosted visual root.");
-        }
-
-        _root = root;
         try
         {
             _keyboard = InputManager.Current.PrimaryKeyboardDevice;
             _overlayManager = new OverlayManager(root);
-            root.AttachToVisualTree(root);
+            RootVisual = root;
             _animationRoot = AnimationClock.AttachRoot(root);
             if (useBrowserInterop)
             {
@@ -285,7 +282,7 @@ internal sealed class HtmlDomRoot : IDisposable
     private void OnFocus(int nodeId, bool isFocused, bool isVisible)
     {
         if (_keyboard is null || HtmlDomElement.FindByNodeId(nodeId)?.Source is not UIElement element ||
-            !ReferenceEquals(element.VisualRoot, _root))
+            !ReferenceEquals(element.VisualRoot, RootVisual))
         {
             return;
         }
@@ -309,7 +306,7 @@ internal sealed class HtmlDomRoot : IDisposable
     {
         using (keyEvent)
         {
-            if (_disposed || _root is null)
+            if (_disposed || RootVisual is null)
             {
                 return false;
             }
@@ -323,7 +320,7 @@ internal sealed class HtmlDomRoot : IDisposable
                 text,
                 modifiers,
                 keyEvent.GetPropertyAsBoolean("isRepeat"));
-            UIElement target = HtmlDomElement.FindByNodeId(keyEvent.GetPropertyAsInt32("nodeId"))?.Source ?? _root;
+            UIElement target = HtmlDomElement.FindByNodeId(keyEvent.GetPropertyAsInt32("nodeId"))?.Source ?? RootVisual;
             if (_keyboard is not null)
             {
                 _keyboard.MostRecentInput = FocusState.Keyboard;
@@ -348,7 +345,7 @@ internal sealed class HtmlDomRoot : IDisposable
                     FocusNavigationDirection direction = modifiers.HasFlag(InputModifiers.Shift)
                         ? FocusNavigationDirection.Previous
                         : FocusNavigationDirection.Next;
-                    _keyboard.MoveFocus(_root, direction);
+                    _keyboard.MoveFocus(RootVisual, direction);
                     return true;
                 }
             }
@@ -427,7 +424,7 @@ internal sealed class HtmlDomRoot : IDisposable
     /// </summary>
     private void OnFrameRequested(UIElement root)
     {
-        if (ReferenceEquals(root, _root))
+        if (ReferenceEquals(root, RootVisual))
         {
             ScheduleClockTick();
         }
@@ -435,7 +432,7 @@ internal sealed class HtmlDomRoot : IDisposable
 
     private void ScheduleClockTick()
     {
-        if (_disposed || _rootDom is null || _root is null || !AnimationClock.HasActiveAnimations(_root))
+        if (_disposed || _rootDom is null || RootVisual is null || !AnimationClock.HasActiveAnimations(RootVisual))
         {
             CancelClockTick();
             return;
@@ -461,14 +458,14 @@ internal sealed class HtmlDomRoot : IDisposable
     private void OnClockFrame()
     {
         _clockRequestId = null;
-        if (_disposed || _rootDom is null || _root is null)
+        if (_disposed || _rootDom is null || RootVisual is null)
         {
             return;
         }
 
         try
         {
-            AnimationClock.Tick(_root);
+            AnimationClock.Tick(RootVisual);
         }
         finally
         {
@@ -478,7 +475,7 @@ internal sealed class HtmlDomRoot : IDisposable
 
     private void OnCurrentThemeChanged(object? sender, ThemeChangedEventArgs e)
     {
-        _root?.InvalidateStyle();
+        RootVisual?.InvalidateStyle();
         UpdateThemeAttribute();
     }
 
@@ -496,12 +493,12 @@ internal sealed class HtmlDomRoot : IDisposable
 
     private void OnHotReloaded(Type[]? updatedTypes)
     {
-        if (_disposed || _root is null)
+        if (_disposed || RootVisual is null)
         {
             return;
         }
 
-        _root.RecomputeStyle();
+        RootVisual.RecomputeStyle();
         if (_container is not null)
         {
             UpdateStyleSheet();
@@ -520,18 +517,18 @@ internal sealed class HtmlDomRoot : IDisposable
 
     private AdoptedStyleSheet? AdoptStyleSheet()
     {
-        if (_root?.StyleResolver is StyleSheet styleSheet)
+        if (RootVisual?.StyleResolver is StyleSheet styleSheet)
         {
             return AdoptedStyleSheet.Adopt($"NativeUI.StyleSheet.{_scopeId}", StyleSheetCss.Write(styleSheet, _scopeId));
         }
 
         // HtmlDomView adopts the stylesheet of a root view.
-        if (_root is View { StyleSheet: not null })
+        if (RootVisual is View { StyleSheet: not null })
         {
             return null;
         }
 
-        return _root is not null && CssStyleRegistry.TryGet(_root.StyleSheetId, out CssStyleSheet? sheet) && sheet is not null
+        return RootVisual is not null && CssStyleRegistry.TryGet(RootVisual.StyleSheetId, out CssStyleSheet? sheet) && sheet is not null
             ? AdoptedStyleSheet.Adopt(sheet.Id, sheet.RawCss)
             : null;
     }

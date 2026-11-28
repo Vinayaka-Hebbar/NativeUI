@@ -1291,6 +1291,10 @@ public abstract class UIElement : BindableObject, ILayoutNode, IUIElement
     /// </summary>
     internal UIElement? VisualRoot { get; private set; }
 
+    internal PresentationSource? PresentationSource { get; set; }
+
+    internal int NodeId { get; set; }
+
     /// <summary>
     /// Gets whether this element belongs to a platform-hosted visual tree.
     /// </summary>
@@ -1316,6 +1320,7 @@ public abstract class UIElement : BindableObject, ILayoutNode, IUIElement
         }
 
         VisualRoot = root;
+        root.PresentationSource?.AssignNodeId(this);
         OnAttachedToVisualTree();
     }
 
@@ -1338,6 +1343,7 @@ public abstract class UIElement : BindableObject, ILayoutNode, IUIElement
             return;
         }
 
+        PresentationSource? source = root.PresentationSource;
         InputManager.Current.ReleasePointerCaptures(this);
         VisualRoot = null;
         InputManager.Current.PrimaryKeyboardDevice.ClearFocus(this);
@@ -1345,6 +1351,8 @@ public abstract class UIElement : BindableObject, ILayoutNode, IUIElement
         {
             OnDetachedFromVisualTree();
         }
+
+        source?.ReleaseNodeId(this);
     }
 
     /// <summary>

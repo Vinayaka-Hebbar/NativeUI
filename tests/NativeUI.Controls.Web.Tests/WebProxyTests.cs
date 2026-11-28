@@ -56,7 +56,8 @@ int exitCode = TestRunner.RunSuite("NativeUI.Controls.Web.Tests",
     ("CanvasView mounts as HTML canvas element, synchronizes dimensions, and records 2D drawing", TestCanvasDomProxy),
     ("Select mounts as nui-select custom element and manages selection attributes", TestSelectDomProxy),
     ("Image uses native roots and Portal uses a custom root while Dialog retains native semantics", TestCustomElementRoots),
-    ("UIElement SizeChanged event tracks rendered dimensions and notifies peer", TestSizeChangedSubscription)
+    ("UIElement SizeChanged event tracks rendered dimensions and notifies peer", TestSizeChangedSubscription),
+    ("HtmlDomRoot derives from PresentationSource and shares monotonic NodeIds with elements", TestPresentationSourceAndNodeId)
 ]);
 
 return exitCode;
@@ -1091,6 +1092,36 @@ static void TestCustomElementRoots()
     image.AltText = "Updated picture";
     image.IsDecorative = true;
     Assert.Same(imageElement, GetElement(image));
+}
+
+static void TestPresentationSourceAndNodeId()
+{
+    using View root = new();
+    Text child = new() { Value = "Item" };
+    root.Children.Add(child);
+
+    using HtmlDomRoot host = new();
+    Assert.True(host is PresentationSource);
+    Assert.Null(PresentationSource.FromVisual(root));
+
+    host.MountHeadless(root);
+    Assert.Same(root, host.RootVisual!);
+    Assert.Same(host, PresentationSource.FromVisual(root)!);
+    Assert.Same(host, PresentationSource.FromVisual(child)!);
+
+    int firstNodeId = child.NodeId;
+    Assert.True(firstNodeId > 0);
+    Assert.Equal(firstNodeId, GetElement(child).NodeId);
+
+    host.Unmount();
+    Assert.Null(host.RootVisual);
+    Assert.Null(PresentationSource.FromVisual(child));
+    Assert.Equal(0, child.NodeId);
+
+    host.MountHeadless(root);
+    int secondNodeId = child.NodeId;
+    Assert.True(secondNodeId > firstNodeId);
+    Assert.Equal(secondNodeId, GetElement(child).NodeId);
 }
 
 static HtmlDomElement GetElement(UIElement element)
