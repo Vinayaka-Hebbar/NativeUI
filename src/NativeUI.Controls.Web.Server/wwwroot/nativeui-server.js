@@ -92,6 +92,14 @@
     }
   };
 
+  const commitStaging = (staging) => {
+    for (const attr of staging.attributes) {
+      root.setAttribute(attr.name, attr.value);
+    }
+    root.replaceChildren(...staging.childNodes);
+    nodes.set(0, root);
+  };
+
   const buildSocketUrl = () => {
     const params = new URLSearchParams(location.search);
     if (sessionId) params.set("sessionId", sessionId);
@@ -130,8 +138,7 @@
         const staging = document.createElement("native-ui");
         nodes.set(0, staging);
         applyEdits(batch);
-        root.replaceChildren(...staging.childNodes);
-        nodes.set(0, root);
+        commitStaging(staging);
         initialized = true;
       } else {
         applyEdits(batch);
