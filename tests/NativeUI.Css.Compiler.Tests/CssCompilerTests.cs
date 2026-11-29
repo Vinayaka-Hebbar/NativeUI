@@ -2,6 +2,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using NativeUI.Controls;
 using NativeUI.Css;
+using NativeUI.Layout;
 using NativeUI.Media;
 using System.Reflection;
 using NativeUI.Css.Compiler;
@@ -23,7 +24,9 @@ int exitCode = TestRunner.RunSuite("NativeUI.Css.Compiler.Tests",
     ("CssCompiler compiles platform-specific styling rules", TestPlatformSpecificStyling),
     ("Anchor declarations compile against framework types and apply to styles", TestAnchorCompilation),
     ("Invalid anchor syntax reports NCSS003", TestInvalidAnchors),
-    ("CompileStyleGenerator emits StyleSheetRegistry registration and Apply partial method", TestCompileStyleGenerator)
+    ("CompileStyleGenerator emits StyleSheetRegistry registration and Apply partial method", TestCompileStyleGenerator),
+    ("CompileStyle compiles justify-content values", CompileStyle_SupportsJustifyContentValues),
+    ("CompileStyle compiles border shorthand", CompileStyle_SupportsBorderShorthand)
 ]);
 
 return exitCode;
@@ -402,79 +405,45 @@ static void TestCompileStyleGenerator()
     Assert.Equal(Overflow.Hidden, resolved.OverflowY);
 }
 
-[Fact]
-public void CompileStyle_SupportsJustifyContentValues()
+static void CompileStyle_SupportsJustifyContentValues()
 {
-    const string source = """
-        using NativeUI.Controls;
-        using NativeUI.Css;
+    const string css = """
+        .start { justify-content: flex-start; }
+        .center { justify-content: center; }
+        .end { justify-content: flex-end; }
+        .between { justify-content: space-between; }
+        .around { justify-content: space-around; }
+        .evenly { justify-content: space-evenly; }
+        """;
 
-        namespace CompileStyleTests;
+    ValidatedCssStylesheet validated = CssValidator.Validate(CssParser.Parse("JustifyContent.css", css));
+    Assert.Equal(0, validated.Diagnostics.Count);
 
-        public static partial class JustifyStyleHost
-        {
-            [CompileStyle(typeof(View))]
-            private static partial void ApplyStart(View target, string css = "justify-content: flex-start;");
+    string emitted = CssEmitter.Emit(validated, string.Empty, "TestNamespace");
+    Assert.True(emitted.Contains("JustifyContent.Start", StringComparison.Ordinal));
+    Assert.True(emitted.Contains("JustifyContent.Center", StringComparison.Ordinal));
+    Assert.True(emitted.Contains("JustifyContent.End", StringComparison.Ordinal));
+    Assert.True(emitted.Contains("JustifyContent.SpaceBetween", StringComparison.Ordinal));
+    Assert.True(emitted.Contains("JustifyContent.SpaceAround", StringComparison.Ordinal));
+    Assert.True(emitted.Contains("JustifyContent.SpaceEvenly", StringComparison.Ordinal));
+}
 
-            [CompileStyle(typeof(View))]
-            private static partial void ApplyCenter(View target, string css = "justify-content: center;");
-
-            [CompileStyle(typeof(View))]
-            private static partial void ApplyEnd(View target, string css = "justify-content: flex-end;");
-
-            [CompileStyle(typeof(View))]
-            private static partial void ApplyBetween(View target, string css = "justify-content: space-between;");
-
-            [CompileStyle(typeof(View))]
-            private static partial void ApplyAround(View target, string css = "justify-content: space-around;");
-
-            [CompileStyle(typeof(View))]
-            private static partial void ApplyEvenly(View target, string css = "justify-content: space-evenly;");
+static void CompileStyle_SupportsBorderShorthand()
+{
+    const string css = """
+        .card {
+            --border: #334155;
+            border: 2px solid var(--border);
+        }
+        .none {
+            border: none;
         }
         """;
 
-    IReadOnlyList<string> platformAssemblies = (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string ?? string.Empty)
-        .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
-    IEnumerable<string> assemblies = platformAssemblies.Concat(new[]
-    {
-        typeof(View).Assembly.Location,
-        typeof(CssStyleSheet).Assembly.Location,
-        typeof(JustifyContent).Assembly.Location
-    }).Distinct(StringComparer.OrdinalIgnoreCase);
+    ValidatedCssStylesheet validated = CssValidator.Validate(CssParser.Parse("BorderShorthand.css", css));
+    Assert.Equal(0, validated.Diagnostics.Count);
 
-    CSharpCompilation compilation = CSharpCompilation.Create(
-        "JustifyStyleTestAsm",
-        [CSharpSyntaxTree.ParseText(source)],
-        assemblies.Select(static path => MetadataReference.CreateFromFile(path)),
-        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-
-    CompileStyleGenerator generator = new();
-    GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
-    driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out System.Collections.Immutable.ImmutableArray<Diagnostic> diagnostics);
-    Assert.True(diagnostics.IsEmpty, string.Join(Environment.NewLine, diagnostics));
-
-    using MemoryStream ms = new();
-    Microsoft.CodeAnalysis.Emit.EmitResult emit = outputCompilation.Emit(ms);
-    Assert.True(emit.Success, string.Join(Environment.NewLine, emit.Diagnostics));
-
-    Assembly loaded = Assembly.Load(ms.ToArray());
-    Type hostType = loaded.GetType("CompileStyleTests.JustifyStyleHost", throwOnError: true) ?? throw new InvalidOperationException();
-
-    (string Method, JustifyContent Expected)[] cases =
-    [
-        ("ApplyStart", JustifyContent.Start),
-        ("ApplyCenter", JustifyContent.Center),
-        ("ApplyEnd", JustifyContent.End),
-        ("ApplyBetween", JustifyContent.SpaceBetween),
-        ("ApplyAround", JustifyContent.SpaceAround),
-        ("ApplyEvenly", JustifyContent.SpaceEvenly)
-    ];
-
-    foreach ((string methodName, JustifyContent expected) in cases)
-    {
-        View view = new();
-        MethodInfo method = hostType.GetMethod(methodName, BindingFlags.NonPublic | BindingFlags.Static) ?? throw new InvalidOperationException();
-        method.Invoke(null, [view]);
-        Assert.Equal(expected, CssStyleResolver.Instance.ResolveStyle(view).JustifyContent);
-    }
+    string emitted = CssEmitter.Emit(validated, string.Empty, "TestNamespace");
+    Assert.True(emitted.Contains("CssBorderValue", StringComparison.Ordinal));
+    Assert.True(emitted.Contains("CssVariableReference", StringComparison.Ordinal));
 }

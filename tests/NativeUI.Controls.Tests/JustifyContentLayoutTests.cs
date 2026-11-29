@@ -1,13 +1,13 @@
-using NativeUI.Controls;
+using NativeUI.Graphics.Skia;
 using NativeUI.Layout;
-using Xunit;
+using NativeUI.Media;
+using NativeUI.Tests;
 
 namespace NativeUI.Controls.Tests;
 
-public class JustifyContentLayoutTests
+internal static class JustifyContentLayoutTests
 {
-    [Fact]
-    public void VerticalView_CenterJustifyAndAlign_CentersChildInBothAxes()
+    public static void VerticalView_CenterJustifyAndAlign_CentersChildInBothAxes()
     {
         View child = new() { Style = new Style { Width = WidthValue.Pixels(100), Height = HeightValue.Pixels(60) } };
         View root = new()
@@ -15,49 +15,55 @@ public class JustifyContentLayoutTests
             Style = new Style
             {
                 Width = WidthValue.Pixels(400),
-                Height = WidthValue.Pixels(300),
+                Height = HeightValue.Pixels(300),
                 AlignItems = Alignment.Center,
                 JustifyContent = JustifyContent.Center
             }
         };
         root.Children.Add(child);
 
-        LayoutEngine engine = new();
-        engine.Measure(root, new LayoutConstraints(new Size(400, 300), IsFixedWidth: true, IsFixedHeight: true));
+        new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(root, new Size(400, 300));
 
-        LayoutState childState = engine.GetState(child);
-        Assert.Equal(150, childState.VisualOffset.X, precision: 3);
-        Assert.Equal(120, childState.VisualOffset.Y, precision: 3);
+        LayoutState childState = ((ILayoutNode)child).LayoutState!;
+        Assert.True(Math.Abs(childState.BorderBox.X - 150) < 0.001, $"Expected X=150, got {childState.BorderBox.X}");
+        Assert.True(Math.Abs(childState.BorderBox.Y - 120) < 0.001, $"Expected Y=120, got {childState.BorderBox.Y}");
     }
 
-    [Theory]
-    [InlineData(JustifyContent.Start, 0, 100)]
-    [InlineData(JustifyContent.Center, 100, 200)]
-    [InlineData(JustifyContent.End, 200, 300)]
-    [InlineData(JustifyContent.SpaceBetween, 0, 300)]
-    [InlineData(JustifyContent.SpaceAround, 50, 250)]
-    [InlineData(JustifyContent.SpaceEvenly, 66.6667, 233.3333)]
-    public void HorizontalStack_JustifyContent_DistributesFreeWidth(JustifyContent justify, double expectedX1, double expectedX2)
+    public static void HorizontalStack_JustifyContent_DistributesFreeWidth()
     {
-        View first = new() { Style = new Style { Width = WidthValue.Pixels(100), Height = HeightValue.Pixels(40) } };
-        View second = new() { Style = new Style { Width = WidthValue.Pixels(100), Height = HeightValue.Pixels(40) } };
-        StackPanel stack = new()
+        (JustifyContent Justify, double ExpectedX1, double ExpectedX2)[] cases =
+        [
+            (JustifyContent.Start, 0, 100),
+            (JustifyContent.Center, 100, 200),
+            (JustifyContent.End, 200, 300),
+            (JustifyContent.SpaceBetween, 0, 300),
+            (JustifyContent.SpaceAround, 50, 250),
+            (JustifyContent.SpaceEvenly, 200.0 / 3.0, 200.0 / 3.0 + 100.0 + 200.0 / 3.0)
+        ];
+
+        foreach ((JustifyContent justify, double expectedX1, double expectedX2) in cases)
         {
-            Orientation = Orientation.Horizontal,
-            Style = new Style
+            View first = new() { Style = new Style { Width = WidthValue.Pixels(100), Height = HeightValue.Pixels(40) } };
+            View second = new() { Style = new Style { Width = WidthValue.Pixels(100), Height = HeightValue.Pixels(40) } };
+            StackPanel stack = new()
             {
-                Width = WidthValue.Pixels(400),
-                Height = HeightValue.Pixels(100),
-                JustifyContent = justify
-            }
-        };
-        stack.Children.Add(first);
-        stack.Children.Add(second);
+                Orientation = Orientation.Horizontal,
+                Style = new Style
+                {
+                    Width = WidthValue.Pixels(400),
+                    Height = HeightValue.Pixels(100),
+                    JustifyContent = justify
+                }
+            };
+            stack.Children.Add(first);
+            stack.Children.Add(second);
 
-        LayoutEngine engine = new();
-        engine.Measure(stack, new LayoutConstraints(new Size(400, 100), IsFixedWidth: true, IsFixedHeight: true));
+            new LayoutEngine(SkiaTextShaper.Shared).ComputeLayout(stack, new Size(400, 100));
 
-        Assert.Equal(expectedX1, engine.GetState(first).VisualOffset.X, precision: 3);
-        Assert.Equal(expectedX2, engine.GetState(second).VisualOffset.X, precision: 3);
+            double actualX1 = ((ILayoutNode)first).LayoutState!.BorderBox.X;
+            double actualX2 = ((ILayoutNode)second).LayoutState!.BorderBox.X;
+            Assert.True(Math.Abs(actualX1 - expectedX1) < 0.001, $"{justify} X1: expected {expectedX1}, got {actualX1}");
+            Assert.True(Math.Abs(actualX2 - expectedX2) < 0.001, $"{justify} X2: expected {expectedX2}, got {actualX2}");
+        }
     }
 }

@@ -81,8 +81,9 @@ internal static class CssValueSyntaxBuilder
             "min-width" or "min-height" => TryBuildAutoOrLengthSyntax(valueNode, out expression),
             "max-width" or "max-height" => TryBuildNoneOrLengthSyntax(valueNode, out expression),
             "font-size" or "gap" or "border-width" or "outline-width" or "outline-offset" => TryBuildLengthSyntax(valueNode, out expression),
-            "outline" => TryBuildOutlineSyntax(valueNode, out expression),
+            "outline" => TryBuildLineShorthandSyntax(valueNode, "CssOutlineValue", "outline-width", "outline-color", out expression),
             "outline-style" => TryBuildOutlineStyleSyntax(valueNode, out expression),
+            "border" => TryBuildLineShorthandSyntax(valueNode, "CssBorderValue", "border-width", "border-color", out expression),
             "border-top-left-radius" or "border-top-right-radius" or "border-bottom-right-radius" or "border-bottom-left-radius" => TryBuildLengthSyntax(valueNode, out expression),
             "border-radius" => TryBuildBorderRadiusSyntax(valueNode, out expression),
             "padding" or "margin" => TryBuildThicknessSyntax(valueNode, out expression),
@@ -1404,13 +1405,18 @@ internal static class CssValueSyntaxBuilder
         return false;
     }
 
-    private static bool TryBuildOutlineSyntax(CssValueSyntaxNode node, out ExpressionSyntax? expression)
+    private static bool TryBuildLineShorthandSyntax(
+        CssValueSyntaxNode node,
+        string valueTypeName,
+        string widthProperty,
+        string colorProperty,
+        out ExpressionSyntax? expression)
     {
         expression = null;
         if (node is CssNumberValueNode { Value: 0 })
         {
             ExpressionSyntax nullLiteral = LiteralExpression(SyntaxKind.NullLiteralExpression);
-            expression = BuildNewCssValue("CssOutlineValue", LiteralExpression(SyntaxKind.TrueLiteralExpression), nullLiteral, nullLiteral);
+            expression = BuildNewCssValue(valueTypeName, LiteralExpression(SyntaxKind.TrueLiteralExpression), nullLiteral, nullLiteral);
             return true;
         }
 
@@ -1457,13 +1463,13 @@ internal static class CssValueSyntaxBuilder
                 }
             }
 
-            if (width is null && TryBuildValueExpression("outline-width", item, out ExpressionSyntax? w, out _) && w is not null)
+            if (width is null && TryBuildValueExpression(widthProperty, item, out ExpressionSyntax? w, out _) && w is not null)
             {
                 width = w;
                 continue;
             }
 
-            if (color is null && TryBuildValueExpression("outline-color", item, out ExpressionSyntax? c, out _) && c is not null)
+            if (color is null && TryBuildValueExpression(colorProperty, item, out ExpressionSyntax? c, out _) && c is not null)
             {
                 color = c;
                 continue;
@@ -1474,7 +1480,7 @@ internal static class CssValueSyntaxBuilder
 
         ExpressionSyntax nullExpr = LiteralExpression(SyntaxKind.NullLiteralExpression);
         expression = BuildNewCssValue(
-            "CssOutlineValue",
+            valueTypeName,
             LiteralExpression(isNone ? SyntaxKind.TrueLiteralExpression : SyntaxKind.FalseLiteralExpression),
             width ?? nullExpr,
             color ?? nullExpr);

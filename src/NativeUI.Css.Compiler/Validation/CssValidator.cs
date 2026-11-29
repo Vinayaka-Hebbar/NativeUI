@@ -79,6 +79,7 @@ public sealed class CssValidator : CssSyntaxVisitor
         "border-top-right-radius",
         "border-bottom-right-radius",
         "border-bottom-left-radius",
+        "border",
         "border-width",
         "border-color",
         "outline",

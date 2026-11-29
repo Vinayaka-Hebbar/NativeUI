@@ -178,10 +178,40 @@ public class CssStyleSheet : StyleSheet
         return style;
     }
 
+    private static ComputedStyle ApplyBorder(
+        ComputedStyle style,
+        double fontSize,
+        CssBorderValue border,
+        CssVariables variables)
+    {
+        if (border.IsNone)
+        {
+            return style with { BorderWidth = 0 };
+        }
+
+        double width = style.BorderWidth;
+        if (border.Width is not null && variables.Resolve(border.Width) is CssLengthValue length)
+        {
+            width = length.ToLogicalPixels(fontSize);
+        }
+        else if (width <= 0)
+        {
+            width = 1;
+        }
+
+        Color? color = style.BorderColor;
+        if (border.Color is not null && variables.Resolve(border.Color) is CssColorValue colorValue)
+        {
+            color = colorValue.Color;
+        }
+
+        return style with { BorderWidth = width, BorderColor = color };
+    }
+
     private static ComputedStyle ApplyOutline(
         ComputedStyle style,
-        CssOutlineValue outline,
         double fontSize,
+        CssOutlineValue outline,
         CssVariables variables)
     {
         if (outline.IsNone)
@@ -450,6 +480,8 @@ public class CssStyleSheet : StyleSheet
                 return style with { BorderWidth = borderWidth.ToLogicalPixels(fontSize) };
             case ("border-color", CssColorValue borderColor):
                 return style with { BorderColor = borderColor.Color };
+            case ("border", CssBorderValue border):
+                return ApplyBorder(style, fontSize, border, variables);
             case ("outline-width", CssLengthValue outlineWidth):
                 return style with { OutlineWidth = outlineWidth.ToLogicalPixels(fontSize) };
             case ("outline-color", CssColorValue outlineColor):
@@ -457,7 +489,7 @@ public class CssStyleSheet : StyleSheet
             case ("outline-offset", CssLengthValue outlineOffset):
                 return style with { OutlineOffset = outlineOffset.ToLogicalPixels(fontSize) };
             case ("outline" or "outline-style", CssOutlineValue outline):
-                return ApplyOutline(style, outline, fontSize, variables);
+                return ApplyOutline(style, fontSize, outline, variables);
             case ("box-shadow", CssBoxShadowValue boxShadow):
                 return style with { BoxShadows = ResolveBoxShadows(boxShadow, fontSize, variables) };
             case ("z-index", CssNumberValue zIndex):
