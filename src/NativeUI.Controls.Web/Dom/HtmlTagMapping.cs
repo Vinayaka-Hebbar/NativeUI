@@ -175,6 +175,10 @@ internal static class HtmlTagMapping
         if (element is MenuSeparator) return MenuSeparatorTag;
         if (element is CodeBlock) return "code";
         if (element is RichTextBlock) return "nui-richtextblock";
+        if (element is Accordion) return "nui-accordion";
+        if (element is AccordionItem) return "nui-accordionitem";
+        if (element is Calendar) return "nui-calendar";
+        if (element is DatePicker) return "nui-datepicker";
 
         if (element is Separator)
         {
@@ -365,6 +369,10 @@ internal static class HtmlTagMapping
         if (typeof(MenuSeparator).IsAssignableFrom(type)) return MenuSeparatorTag;
         if (typeof(CodeBlock).IsAssignableFrom(type)) return "code";
         if (typeof(RichTextBlock).IsAssignableFrom(type)) return "nui-richtextblock";
+        if (typeof(Accordion).IsAssignableFrom(type)) return "nui-accordion";
+        if (typeof(AccordionItem).IsAssignableFrom(type)) return "nui-accordionitem";
+        if (typeof(Calendar).IsAssignableFrom(type)) return "nui-calendar";
+        if (typeof(DatePicker).IsAssignableFrom(type)) return "nui-datepicker";
 
         if (typeof(Separator).IsAssignableFrom(type))
         {

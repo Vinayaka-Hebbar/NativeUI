@@ -219,6 +219,7 @@ public class SplitView : ContentControl
             {
                 ZIndex = 2,
                 Height = HeightValue.Percent(100),
+                MinHeight = HeightValue.Pixels(0),
                 OverflowX = Overflow.Hidden,
                 OverflowY = Overflow.Hidden
             }

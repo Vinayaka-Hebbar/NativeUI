@@ -172,6 +172,16 @@ NavigationViewItem:selected Text {
   min-height: 0;
 }
 
+.gallery-nav::part(pane) {
+  min-height: 0;
+}
+
+.navigation-menu-scroll {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+
 .gallery-content {
   height: 100%;
   padding: 24px 32px;

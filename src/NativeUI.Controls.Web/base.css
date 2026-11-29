@@ -15,6 +15,8 @@
 :where(native-ui dialog) { border: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
 :where(native-ui dialog)::backdrop { background: rgb(0 0 0 / 0.5); }
 :where([data-nui-scroll-view]) { overflow: auto; min-height: 0; min-width: 0; }
+:where(native-ui nav, native-ui nui-splitview) { height: 100%; min-height: 0; }
+:where(native-ui nui-splitview > [data-nui-part="layout"], native-ui nui-splitview [data-nui-part="pane"], native-ui .navigation-pane-root, native-ui .navigation-pane-grid) { min-height: 0; }
 :where(native-ui, native-ui *)::-webkit-scrollbar { width: 10px; height: 10px; }
 :where(native-ui, native-ui *)::-webkit-scrollbar-track { background: transparent; }
 :where(native-ui, native-ui *)::-webkit-scrollbar-corner { background: transparent; }
@@ -74,4 +76,4 @@
 :where(native-ui nui-accordionitem [data-nui-part="trigger"]:focus) { outline: none; }
 :where(native-ui nui-calendar, native-ui nui-datepicker) { width: fit-content; display: block; }
 :where(native-ui nui-calendar [data-nui-part="day"]) { cursor: pointer; user-select: none; text-align: center; }
-:where(native-ui nui-richtextblock, native-ui code) { display: block; }
+:where(native-ui nui-richtextblock, native-ui code, native-ui nui-accordion, native-ui nui-accordionitem) { display: block; }

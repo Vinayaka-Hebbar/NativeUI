@@ -272,6 +272,12 @@ public sealed class BrowserCssEmitter : CssSyntaxVisitor
             "popover" => "nui-popover",
             "sheet" => "nui-sheet",
             "tooltip" => "nui-tooltip",
+            "accordion" => "nui-accordion",
+            "accordionitem" => "nui-accordionitem",
+            "calendar" => "nui-calendar",
+            "datepicker" => "nui-datepicker",
+            "richtextblock" => "nui-richtextblock",
+            "codeblock" => "code",
             _ => null
         };
     }
