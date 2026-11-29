@@ -10,7 +10,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="NativeUI.Build" PrivateAssets="all" />
     <PackageReference Include="NativeUI.Controls" />
     <PackageReference Include="NativeUI.Controls.MacOS" />
     <PackageReference Include="NativeUI.Core" />

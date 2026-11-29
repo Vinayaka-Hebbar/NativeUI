@@ -1,8 +1,11 @@
+using NativeUI.Controls;
+
 namespace NativeUIApp;
 
 /// <summary>
 /// Root view for the application.
 /// </summary>
+[Route("/")]
 public partial class MainView
 {
     /// <summary>

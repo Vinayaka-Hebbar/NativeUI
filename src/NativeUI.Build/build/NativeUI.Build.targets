@@ -51,7 +51,7 @@
     <_NativeUIViewsDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', '$(Configuration)', 'views'))</_NativeUIViewsDir>
     <_NativeUIViewsAssembly>$(_NativeUIViewsDir)$(AssemblyName).Views.dll</_NativeUIViewsAssembly>
     <_NativeUIViewsEditorConfig>$(_NativeUIViewsDir)views.editorconfig</_NativeUIViewsEditorConfig>
-    <_NativeUIWebCompilerAssembly>$(MSBuildThisFileDirectory)../../NativeUI.Web.Compiler/bin/$(Configuration)/net10.0/NativeUI.Web.Compiler.dll</_NativeUIWebCompilerAssembly>
+    <_NativeUIWebCompilerAssembly Condition="Exists('$(MSBuildThisFileDirectory)../../NativeUI.Web.Compiler/bin/$(Configuration)/net10.0/NativeUI.Web.Compiler.dll')">$(MSBuildThisFileDirectory)../../NativeUI.Web.Compiler/bin/$(Configuration)/net10.0/NativeUI.Web.Compiler.dll</_NativeUIWebCompilerAssembly>
   </PropertyGroup>
 
   <Target Name="CompileViews"
@@ -82,7 +82,7 @@
     </ItemGroup>
     <Csc Sources="@(Compile)"
          References="@(_NativeUIViewsAnalysisRef)"
-         Analyzers="$(_NativeUIWebCompilerAssembly);@(Analyzer)"
+         Analyzers="$(_NativeUIWebCompilerAssembly);$(NativeUIWebCompilerAssembly);@(Analyzer)"
          AdditionalFiles="@(AdditionalFiles)"
          AnalyzerConfigFiles="$(_NativeUIViewsEditorConfig)"
          OutputAssembly="$(_NativeUIViewsDir)symbols.tmp.dll"

@@ -1,17 +1,23 @@
 <Project>
+  <PropertyGroup>
+    <_NativeUIServerTargetsImported>true</_NativeUIServerTargetsImported>
+  </PropertyGroup>
+
   <Target Name="ResolveViewsReferences"
           AfterTargets="ResolveProjectReferences"
           BeforeTargets="ResolveAssemblyReferences"
           Condition="'@(ViewsReference)' != ''">
     <ItemGroup>
       <_NativeUIServerAsm Include="@(ReferencePath);@(_ResolvedProjectReferencePaths)" Condition="'%(Filename)' == 'NativeUI.Controls.Web.Server'" />
+      <_NativeUIWebCompilerAsm Include="@(Analyzer)" Condition="'%(Filename)' == 'NativeUI.Web.Compiler'" />
     </ItemGroup>
     <PropertyGroup>
       <_NativeUIServerAsmPath>@(_NativeUIServerAsm->'%(Identity)')</_NativeUIServerAsmPath>
+      <_NativeUIWebCompilerPath>@(_NativeUIWebCompilerAsm->'%(Identity)')</_NativeUIWebCompilerPath>
     </PropertyGroup>
     <MSBuild Projects="@(ViewsReference)"
              Targets="CompileViews"
-             Properties="Configuration=$(Configuration);NativeUIServerAssembly=$(_NativeUIServerAsmPath)">
+             Properties="Configuration=$(Configuration);NativeUIServerAssembly=$(_NativeUIServerAsmPath);NativeUIWebCompilerAssembly=$(_NativeUIWebCompilerPath)">
       <Output TaskParameter="TargetOutputs" ItemName="Reference" />
     </MSBuild>
     <ItemGroup>

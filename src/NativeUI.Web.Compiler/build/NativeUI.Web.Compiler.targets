@@ -1,0 +1,29 @@
+<Project>
+  <Target Name="ResolveViewsReferences"
+          AfterTargets="ResolvePackageAssets;ResolveProjectReferences"
+          BeforeTargets="ResolveAssemblyReferences"
+          Condition="'$(UsingMicrosoftNETSdkWeb)' == 'true' and '@(ViewsReference)' != '' and '$(_NativeUIServerTargetsImported)' != 'true'">
+    <ItemGroup>
+      <_NativeUIServerAsm Include="@(ResolvedCompileFileDefinitions);@(_ResolvedProjectReferencePaths)" Condition="'%(Filename)' == 'NativeUI.Controls.Web.Server'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_NativeUIServerAsmPath>@(_NativeUIServerAsm->'%(Identity)')</_NativeUIServerAsmPath>
+      <_NativeUIWebCompilerPath>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'analyzers', 'dotnet', 'cs', 'NativeUI.Web.Compiler.dll'))</_NativeUIWebCompilerPath>
+      <_NativeUIWebCompilerPath Condition="!Exists('$(_NativeUIWebCompilerPath)')"></_NativeUIWebCompilerPath>
+    </PropertyGroup>
+    <MSBuild Projects="@(ViewsReference)"
+             Targets="CompileViews"
+             Properties="Configuration=$(Configuration);NativeUIServerAssembly=$(_NativeUIServerAsmPath);NativeUIWebCompilerAssembly=$(_NativeUIWebCompilerPath)">
+      <Output TaskParameter="TargetOutputs" ItemName="_NativeUIViewsOutput" />
+    </MSBuild>
+    <ItemGroup>
+      <Reference Include="@(_NativeUIViewsOutput)" />
+      <_NativeUIViewsCssCandidate Include="$([System.IO.Path]::GetDirectoryName('%(_NativeUIViewsOutput.Identity)'))/nativeui.css"
+                                  Condition="'%(_NativeUIViewsOutput.Identity)' != ''" />
+      <_NativeUIViewsCss Include="@(_NativeUIViewsCssCandidate)" Condition="Exists('%(Identity)')" />
+      <ContentWithTargetPath Include="@(_NativeUIViewsCss)"
+                             TargetPath="nativeui.css"
+                             CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>
