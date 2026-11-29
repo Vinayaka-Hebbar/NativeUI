@@ -413,18 +413,12 @@ public class NavigationView : ContentControl
             }
         };
 
-        View paneRoot = new View
-        {
-            Class = ["navigation-pane-root"],
-            Height = HeightValue.Percent(100),
-            Style = new Style { MinHeight = HeightValue.Pixels(0) }
-        };
+        View paneRoot = new View { Class = ["navigation-pane-root"], Height = HeightValue.Percent(100) };
         Grid paneLayout = new Grid
         {
             Rows = [GridLength.Auto, GridLength.Star(), GridLength.Auto],
             Class = ["navigation-pane-grid"],
-            Height = HeightValue.Percent(100),
-            Style = new Style { MinHeight = HeightValue.Pixels(0) }
+            Height = HeightValue.Percent(100)
         };
 
         StackPanel paneHeaderSection = new StackPanel { Spacing = 4 };
@@ -445,12 +439,7 @@ public class NavigationView : ContentControl
         Grid.SetRow(paneHeaderSection, 0);
         paneLayout.Children.Add(paneHeaderSection);
 
-        ScrollView menuScroll = new ScrollView
-        {
-            Class = ["navigation-menu-scroll"],
-            Height = HeightValue.Percent(100),
-            Style = new Style { MinHeight = HeightValue.Pixels(0) }
-        };
+        ScrollView menuScroll = new ScrollView { Class = ["navigation-menu-scroll"] };
         _menuItemsHost = DefinePart("menu-items", new StackPanel
         {
             Spacing = 2,

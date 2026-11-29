@@ -17,6 +17,7 @@
 :where([data-nui-scroll-view]) { overflow: auto; min-height: 0; min-width: 0; }
 :where(native-ui nav, native-ui nui-splitview) { height: 100%; min-height: 0; }
 :where(native-ui nui-splitview > [data-nui-part="layout"], native-ui nui-splitview [data-nui-part="pane"], native-ui .navigation-pane-root, native-ui .navigation-pane-grid) { min-height: 0; }
+:where(native-ui .navigation-menu-scroll) { height: 100%; min-height: 0; }
 :where(native-ui, native-ui *)::-webkit-scrollbar { width: 10px; height: 10px; }
 :where(native-ui, native-ui *)::-webkit-scrollbar-track { background: transparent; }
 :where(native-ui, native-ui *)::-webkit-scrollbar-corner { background: transparent; }
