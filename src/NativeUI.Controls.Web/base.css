@@ -14,7 +14,7 @@
 :where([data-nui-progress]) { position: relative; overflow: hidden; height: 8px; }
 :where(native-ui dialog) { border: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
 :where(native-ui dialog)::backdrop { background: rgb(0 0 0 / 0.5); }
-:where([data-nui-scroll-view]) { overflow: auto; }
+:where([data-nui-scroll-view]) { overflow: auto; min-height: 0; min-width: 0; }
 :where(native-ui, native-ui *)::-webkit-scrollbar { width: 10px; height: 10px; }
 :where(native-ui, native-ui *)::-webkit-scrollbar-track { background: transparent; }
 :where(native-ui, native-ui *)::-webkit-scrollbar-corner { background: transparent; }
@@ -74,3 +74,4 @@
 :where(native-ui nui-accordionitem [data-nui-part="trigger"]:focus) { outline: none; }
 :where(native-ui nui-calendar, native-ui nui-datepicker) { width: fit-content; display: block; }
 :where(native-ui nui-calendar [data-nui-part="day"]) { cursor: pointer; user-select: none; text-align: center; }
+:where(native-ui nui-richtextblock, native-ui code) { display: block; }

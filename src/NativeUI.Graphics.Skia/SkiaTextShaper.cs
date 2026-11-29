@@ -114,7 +114,7 @@ public sealed class SkiaTextShaper : ITextMeasurer
             ? double.PositiveInfinity
             : Math.Max(0.0, availableSize.Width);
 
-        bool isNoWrap = style.WhiteSpace == WhiteSpace.NoWrap;
+        bool isNoWrap = style.WhiteSpace is WhiteSpace.NoWrap or WhiteSpace.Pre;
         if (isNoWrap && style.TextOverflow == TextOverflow.Ellipsis && double.IsFinite(maxWidth))
         {
             string? trimmedText = TrimToEllipsis(text, allClusters, primaryTypeface, primarySkFont, style.FontWeight, fontSize, maxWidth, textRuns);

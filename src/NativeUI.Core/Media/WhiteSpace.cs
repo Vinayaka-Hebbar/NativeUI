@@ -13,5 +13,10 @@ public enum WhiteSpace
     /// <summary>
     /// Text breaks only at line feeds and never wraps.
     /// </summary>
-    NoWrap
+    NoWrap,
+
+    /// <summary>
+    /// Preserves whitespace and line breaks without wrapping.
+    /// </summary>
+    Pre
 }

@@ -10,6 +10,12 @@
     </ItemGroup>
   </Target>
 
+  <Target Name="IncludeNativeUIMarkdownReferences" BeforeTargets="GenerateMSBuildEditorConfigFileCore;CoreCompile" Condition="'@(MarkdownReference)' != ''">
+    <ItemGroup>
+      <AdditionalFiles Include="@(MarkdownReference)" MarkdownReference="true" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="FilterNativeUIPairedCssFiles" BeforeTargets="CoreCompile">
     <ItemGroup>
       <AdditionalFiles Remove="@(AdditionalFiles)"
@@ -49,11 +55,21 @@
   </PropertyGroup>
 
   <Target Name="CompileViews"
-          DependsOnTargets="ResolveReferences"
+          DependsOnTargets="ResolveReferences;IncludeNativeUIMarkdownReferences"
           Returns="$(_NativeUIViewsAssembly)">
     <MakeDir Directories="$(_NativeUIViewsDir)" />
+    <ItemGroup>
+      <_NativeUIViewsEditorConfigLine Include="is_global = true" />
+      <_NativeUIViewsEditorConfigLine Include="build_property.NativeUIViewsDirectory = $(_NativeUIViewsDir)" />
+      <_NativeUIViewsEditorConfigLine Include="build_property.MSBuildProjectDirectory = $(MSBuildProjectDirectory)" />
+      <_NativeUIViewsEditorConfigLine Include="build_property.IntermediateOutputPath = $(IntermediateOutputPath)" />
+      <_NativeUIViewsEditorConfigLine Include="build_property.AssemblyName = $(AssemblyName)" />
+      <_NativeUIViewsEditorConfigLine Include="build_property.RootNamespace = $(RootNamespace)" />
+      <_NativeUIViewsEditorConfigLine Include="[%(MarkdownReference.FullPath)]" Condition="'@(MarkdownReference)' != ''" />
+      <_NativeUIViewsEditorConfigLine Include="build_metadata.AdditionalFiles.MarkdownReference = true" Condition="'@(MarkdownReference)' != ''" />
+    </ItemGroup>
     <WriteLinesToFile File="$(_NativeUIViewsEditorConfig)"
-                      Lines="is_global = true;build_property.NativeUIViewsDirectory = $(_NativeUIViewsDir);build_property.MSBuildProjectDirectory = $(MSBuildProjectDirectory);build_property.IntermediateOutputPath = $(IntermediateOutputPath);build_property.AssemblyName = $(AssemblyName)"
+                      Lines="@(_NativeUIViewsEditorConfigLine)"
                       Overwrite="true"
                       WriteOnlyWhenDifferent="true" />
     <PropertyGroup>

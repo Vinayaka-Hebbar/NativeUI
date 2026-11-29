@@ -42,6 +42,14 @@ if (args.Contains("--datepicker"))
     ]);
 }
 
+if (args.Contains("--richtext"))
+{
+    return TestRunner.RunSuite("RichTextBlock",
+    [
+        ("RichTextBlock, CodeBlock, ISyntaxGrammar, and Markdown AST visitor", RichTextBlockTests.Run)
+    ]);
+}
+
 if (args.Contains("--outline-and-selectors"))
 {
     return TestRunner.RunSuite("OutlineAndSelectors",

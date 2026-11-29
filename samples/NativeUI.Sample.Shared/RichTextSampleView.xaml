@@ -1,0 +1,15 @@
+<View xmlns="urn:nativeui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      x:Class="NativeUI.Sample.RichTextSampleView"
+      Class="richtext-page">
+    <StackPanel Orientation="Vertical" Spacing="12">
+        <Text Class="richtext-title" Value="RichTextBlock &amp; CodeBlock" />
+        <Text Class="richtext-description" Value="Markdown rendering, structured Block elements, and pluggable ISyntaxGrammar highlighting." />
+
+        <Text Class="richtext-heading" Value="Compiled Markdown Document (.md to .cs)" />
+        <RichTextBlock x:Name="CompiledMarkdownPreview" Class="richtext-card" />
+
+        <Text Class="richtext-heading" Value="Standalone CodeBlock" />
+        <CodeBlock x:Name="StandaloneCode" Class="richtext-card" Language="csharp" />
+    </StackPanel>
+</View>

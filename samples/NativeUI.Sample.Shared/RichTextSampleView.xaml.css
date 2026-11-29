@@ -1,0 +1,139 @@
+.richtext-page {
+    --background: #ffffff;
+    --foreground: #0a0a0a;
+    --muted: #f5f5f5;
+    --muted-foreground: #737373;
+    --border: #e5e5e5;
+    padding: 24px;
+    color: var(--foreground);
+}
+
+@media (prefers-color-scheme: dark) {
+    .richtext-page {
+        --background: #0a0a0a;
+        --foreground: #fafafa;
+        --muted: #1e1e1e;
+        --muted-foreground: #a3a3a3;
+        --border: #404040;
+    }
+}
+
+.richtext-title {
+    font-size: 24px;
+    font-weight: bold;
+    color: var(--foreground);
+}
+
+.richtext-description {
+    font-size: 14px;
+    color: var(--muted-foreground);
+}
+
+.richtext-heading {
+    font-size: 16px;
+    font-weight: bold;
+    color: var(--foreground);
+}
+
+.richtext-card {
+    padding: 16px;
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: 8px;
+    color: var(--foreground);
+}
+
+.md-h1 {
+    font-size: 22px;
+    font-weight: bold;
+    color: var(--foreground);
+}
+
+.md-h2 {
+    font-size: 18px;
+    font-weight: bold;
+    color: var(--foreground);
+}
+
+.md-h3 {
+    font-size: 16px;
+    font-weight: bold;
+    color: var(--foreground);
+}
+
+.md-p,
+.md-list-item {
+    font-size: 14px;
+    color: var(--foreground);
+}
+
+.md-blockquote {
+    font-size: 14px;
+    color: var(--muted-foreground);
+    padding: 8px 12px;
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: 6px;
+    background-color: var(--muted);
+}
+
+.md-link {
+    color: #569cd6;
+}
+
+.md-code-block {
+    padding: 12px 16px;
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: 6px;
+    background-color: var(--muted);
+}
+
+.md-inline-code {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background-color: var(--muted);
+}
+
+.md-table {
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: 6px;
+}
+
+.md-th {
+    padding: 8px 12px;
+    font-weight: bold;
+    color: var(--foreground);
+    background-color: var(--muted);
+    border-width: 1px;
+    border-color: var(--border);
+}
+
+.md-td {
+    padding: 8px 12px;
+    color: var(--foreground);
+    border-width: 1px;
+    border-color: var(--border);
+}
+
+.md-image {
+    width: 96px;
+    height: 96px;
+}
+
+.token-keyword {
+    color: #569cd6;
+}
+
+.token-string {
+    color: #ce9178;
+}
+
+.token-comment {
+    color: #6a9955;
+}
+
+.token-number {
+    color: #b5cea8;
+}

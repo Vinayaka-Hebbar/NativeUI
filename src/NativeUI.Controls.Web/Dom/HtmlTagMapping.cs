@@ -173,6 +173,8 @@ internal static class HtmlTagMapping
 
         if (element is MenuGroup) return MenuGroupTag;
         if (element is MenuSeparator) return MenuSeparatorTag;
+        if (element is CodeBlock) return "code";
+        if (element is RichTextBlock) return "nui-richtextblock";
 
         if (element is Separator)
         {
@@ -361,6 +363,8 @@ internal static class HtmlTagMapping
         if (typeof(Sheet).IsAssignableFrom(type)) return "nui-sheet";
         if (typeof(MenuGroup).IsAssignableFrom(type)) return MenuGroupTag;
         if (typeof(MenuSeparator).IsAssignableFrom(type)) return MenuSeparatorTag;
+        if (typeof(CodeBlock).IsAssignableFrom(type)) return "code";
+        if (typeof(RichTextBlock).IsAssignableFrom(type)) return "nui-richtextblock";
 
         if (typeof(Separator).IsAssignableFrom(type))
         {
