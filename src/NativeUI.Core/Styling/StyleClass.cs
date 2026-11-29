@@ -7,7 +7,7 @@ namespace NativeUI.Styling;
 /// Represents a set of CSS class names supporting collection expressions and string conversions.
 /// </summary>
 [CollectionBuilder(typeof(StyleClass), nameof(StyleClass.Create))]
-public sealed class StyleClass : IEnumerable<string>, IEquatable<StyleClass>
+public class StyleClass : IEnumerable<string>, IEquatable<StyleClass>
 {
     private static readonly string[] s_empty = [];
     
@@ -20,10 +20,15 @@ public sealed class StyleClass : IEnumerable<string>, IEquatable<StyleClass>
 
     private readonly string[] _names;
 
-    private StyleClass(string[] names)
+    /// <summary>
+    /// Initializes a new instance of the <see cref="StyleClass"/> class.
+    /// </summary>
+    protected StyleClass(string[] names)
     {
         _names = names;
     }
+
+    internal string[] NamesArray => _names;
 
     /// <summary>
     /// Creates a new <see cref="StyleClass"/> from a span of class names.
@@ -37,6 +42,28 @@ public sealed class StyleClass : IEnumerable<string>, IEquatable<StyleClass>
         }
 
         return new StyleClass(names.ToArray());
+    }
+
+    /// <summary>
+    /// Returns a new <see cref="StyleClass"/> containing all current class names plus <paramref name="className"/>.
+    /// </summary>
+    /// <param name="className">The class name to add.</param>
+    public StyleClass Add(string className)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(className);
+
+        for (int i = 0; i < _names.Length; i++)
+        {
+            if (string.Equals(_names[i], className, StringComparison.Ordinal))
+            {
+                return this;
+            }
+        }
+
+        string[] next = new string[_names.Length + 1];
+        Array.Copy(_names, next, _names.Length);
+        next[^1] = className;
+        return new StyleClass(next);
     }
 
     /// <summary>

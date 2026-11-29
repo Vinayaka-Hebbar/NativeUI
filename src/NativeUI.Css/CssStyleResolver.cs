@@ -22,12 +22,29 @@ public sealed class CssStyleResolver : IStyleResolver
         ArgumentNullException.ThrowIfNull(element);
 
         CssStyleSheet? sheet = ResolveSheet(element.StyleSheetId);
-        if (sheet is null)
+        ComputedStyle computed;
+        if (sheet is not null)
         {
-            return ComputedStyle.CreateInitial(element);
+            computed = sheet.ComputeStyle(element);
+        }
+        else
+        {
+            computed = ComputedStyle.CreateInitial(element);
         }
 
-        return sheet.ComputeStyle(element);
+        if (element.Class is CompiledStyleClass compiled)
+        {
+            IReadOnlyList<string> compiledClasses = compiled.CompiledNames;
+            for (int i = 0; i < compiledClasses.Count; i++)
+            {
+                if (StyleSheetRegistry.TryGetByClass(compiledClasses[i], out StyleSheet? compiledSheet))
+                {
+                    computed = compiledSheet.ApplyTo(element, computed);
+                }
+            }
+        }
+
+        return computed;
     }
 
     /// <inheritdoc />

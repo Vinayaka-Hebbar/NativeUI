@@ -22,7 +22,8 @@ int exitCode = TestRunner.RunSuite("NativeUI.Css.Compiler.Tests",
     ("CssEmitter compiles position relative, absolute, fixed, and offset lengths", TestPositionAndOffsetsCssEmission),
     ("CssCompiler compiles platform-specific styling rules", TestPlatformSpecificStyling),
     ("Anchor declarations compile against framework types and apply to styles", TestAnchorCompilation),
-    ("Invalid anchor syntax reports NCSS003", TestInvalidAnchors)
+    ("Invalid anchor syntax reports NCSS003", TestInvalidAnchors),
+    ("CompileStyleGenerator emits StyleSheetRegistry registration and Apply partial method", TestCompileStyleGenerator)
 ]);
 
 return exitCode;
@@ -331,4 +332,72 @@ static void TestInvalidAnchors()
 {
     ValidatedCssStylesheet validated = CssValidator.Validate(CssParser.Parse("InvalidAnchors.css", TestRunner.ReadFixture("InvalidAnchors.css")));
     Assert.Equal(9, validated.Diagnostics.Count(static diagnostic => diagnostic.Id == "NCSS003"));
+}
+
+static void TestCompileStyleGenerator()
+{
+    string source = """
+        using NativeUI.Controls;
+        using NativeUI.Core;
+        using NativeUI.Layout;
+        using NativeUI.Media;
+        using NativeUI.Styling;
+
+        namespace CompileStyleTests;
+
+        public partial class SampleControl : NativeUI.Controls.View
+        {
+            [CompileStyle]
+            private static Style ContentStyle() => new()
+            {
+                ZIndex = 2,
+                Height = HeightValue.Percent(100),
+                MinHeight = HeightValue.Pixels(0),
+                OverflowX = Overflow.Hidden,
+                OverflowY = Overflow.Hidden
+            };
+
+            public static partial void ApplyContentStyle(UIElement element);
+        }
+        """;
+
+    string[] platformAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+    IEnumerable<string> assemblies = platformAssemblies.Concat(new[]
+    {
+        typeof(View).Assembly.Location,
+        typeof(CssStyleSheet).Assembly.Location,
+        typeof(InsetValue).Assembly.Location
+    }).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    CSharpCompilation compilation = CSharpCompilation.Create(
+        "CompileStyleTestAsm",
+        [CSharpSyntaxTree.ParseText(source)],
+        assemblies.Select(static path => MetadataReference.CreateFromFile(path)),
+        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+    CompileStyleGenerator generator = new();
+    GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
+    driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out System.Collections.Immutable.ImmutableArray<Diagnostic> diagnostics);
+    Assert.True(diagnostics.IsEmpty, string.Join(Environment.NewLine, diagnostics));
+
+    using MemoryStream ms = new();
+    Microsoft.CodeAnalysis.Emit.EmitResult emit = outputCompilation.Emit(ms);
+    Assert.True(emit.Success, string.Join(Environment.NewLine, emit.Diagnostics));
+
+    Assembly loaded = Assembly.Load(ms.ToArray());
+    Type controlType = loaded.GetType("CompileStyleTests.SampleControl", throwOnError: true) ?? throw new InvalidOperationException();
+    MethodInfo applyMethod = controlType.GetMethod("ApplyContentStyle", BindingFlags.Public | BindingFlags.Static) ?? throw new InvalidOperationException();
+
+    NativeUI.Controls.View view = new() { Class = "existing" };
+    applyMethod.Invoke(null, [view]);
+
+    Assert.True(view.Classes.Contains("existing"), "Existing class should be preserved.");
+    Assert.True(view.Classes.Any(static c => c.StartsWith("nui-cs-", StringComparison.Ordinal)), "Generated nui-cs-* class should be attached.");
+
+    ComputedStyle resolved = CssStyleResolver.Instance.ResolveStyle(view);
+    Assert.Equal(2, resolved.ZIndex);
+    Assert.Equal(HeightValue.Percent(100), resolved.Height);
+    Assert.Equal(HeightValue.Pixels(0), resolved.MinHeight);
+    Assert.Equal(Overflow.Hidden, resolved.OverflowX);
+    Assert.Equal(Overflow.Hidden, resolved.OverflowY);
 }

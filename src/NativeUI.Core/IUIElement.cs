@@ -20,6 +20,11 @@ public interface IUIElement
     IReadOnlyList<string> Classes { get; }
 
     /// <summary>
+    /// Gets the element's <see cref="StyleClass"/> value.
+    /// </summary>
+    StyleClass Class => StyleClass.Empty;
+
+    /// <summary>
     /// Gets the identifier of the enclosing view's stylesheet.
     /// </summary>
     string? StyleSheetId { get; }

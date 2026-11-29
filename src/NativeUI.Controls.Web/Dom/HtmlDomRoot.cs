@@ -660,19 +660,56 @@ internal sealed class HtmlDomRoot : PresentationSource
 
     private AdoptedStyleSheet? AdoptStyleSheet()
     {
-        if (RootVisual?.StyleResolver is StyleSheet styleSheet)
+        string id = $"NativeUI.StyleSheet.{_scopeId}";
+        string? baseCss = ResolveBaseStyleSheet(_scopeId);
+        IReadOnlyList<StyleSheet> compiled = StyleSheetRegistry.GetAll();
+        if (compiled.Count == 0 && baseCss is null)
         {
-            return AdoptedStyleSheet.Adopt($"NativeUI.StyleSheet.{_scopeId}", StyleSheetCss.Write(styleSheet, _scopeId));
+            return null;
         }
 
-        // HtmlDomView adopts the stylesheet of a root view.
+        if (compiled.Count == 0)
+        {
+            return AdoptedStyleSheet.Adopt(id, baseCss!);
+        }
+
+        string[] chunks = new string[compiled.Count + (baseCss is not null ? 1 : 0)];
+        int index = 0;
+        if (baseCss is not null)
+        {
+            chunks[index++] = baseCss;
+        }
+
+        for (int i = 0; i < compiled.Count; i++)
+        {
+            chunks[index++] = StyleSheetCss.Write(compiled[i], _scopeId);
+        }
+
+        return AdoptedStyleSheet.Adopt(id, string.Concat(chunks));
+    }
+
+    private string? ResolveBaseStyleSheet(int scopeId)
+    {
+        if (RootVisual is null)
+        {
+            return null;
+        }
+
+        if (RootVisual.StyleResolver is StyleSheet styleSheet)
+        {
+            return StyleSheetCss.Write(styleSheet, scopeId);
+        }
+
         if (RootVisual is View { StyleSheet: not null })
         {
             return null;
         }
 
-        return RootVisual is not null && CssStyleRegistry.TryGet(RootVisual.StyleSheetId, out CssStyleSheet? sheet) && sheet is not null
-            ? AdoptedStyleSheet.Adopt(sheet.Id, sheet.RawCss)
-            : null;
+        if (CssStyleRegistry.TryGet(RootVisual.StyleSheetId, out CssStyleSheet? sheet) && sheet is not null)
+        {
+            return sheet.RawCss;
+        }
+
+        return null;
     }
 }

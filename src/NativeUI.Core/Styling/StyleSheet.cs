@@ -235,6 +235,25 @@ public class StyleSheet : IStyleResolver
             return computed;
         }
 
+        return ApplyMatchedRules(element, computed);
+    }
+
+    /// <summary>
+    /// Applies any rules in this stylesheet that match <paramref name="element"/> onto <paramref name="computed"/>.
+    /// </summary>
+    public ComputedStyle ApplyTo(IUIElement element, ComputedStyle computed)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        if (_rules.Count == 0)
+        {
+            return computed;
+        }
+
+        return ApplyMatchedRules(element, computed);
+    }
+
+    private ComputedStyle ApplyMatchedRules(IUIElement element, ComputedStyle computed)
+    {
         List<MatchedStyleRule> matched = GetMatchingRules(element);
         if (matched.Count == 0)
         {
