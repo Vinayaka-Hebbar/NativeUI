@@ -156,6 +156,29 @@ internal static class ServerViewMetadata
         return fallback;
     }
 
+    public static bool IsUIElement(string localName, XElement element, ViewBuildContext ctx)
+    {
+        if (ctx.Markup.ControlsByName.ContainsKey(localName))
+        {
+            return true;
+        }
+
+        INamedTypeSymbol? symbol = FindControlSymbol(localName, element, ctx.Compilation);
+        if (symbol is null)
+        {
+            return true;
+        }
+
+        INamedTypeSymbol? uiElementInterface = ctx.Compilation.GetTypeByMetadataName("NativeUI.Core.IUIElement");
+        if (uiElementInterface is null)
+        {
+            return true;
+        }
+
+        return symbol.AllInterfaces.Any(iface =>
+            SymbolEqualityComparer.Default.Equals(iface, uiElementInterface));
+    }
+
     public static string? ApplyFormatter(string? formatterName, string rawValue, int cssUnit)
     {
         return formatterName switch

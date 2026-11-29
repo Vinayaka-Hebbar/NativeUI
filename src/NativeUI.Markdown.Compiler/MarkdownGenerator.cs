@@ -8,7 +8,7 @@ using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 namespace NativeUI.Markdown.Compiler;
 
 /// <summary>
-/// Compiles <c>.md</c> <see cref="AdditionalText"/> files into <see cref="Document"/> subclasses
+/// Compiles <c>.md</c> <see cref="AdditionalText"/> files into <c>Document</c> subclasses
 /// using Roslyn's <see cref="SyntaxFactory"/>.
 /// </summary>
 [Generator]

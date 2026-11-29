@@ -201,7 +201,7 @@ internal static class ServerViewEmitter
         ViewBuildContext ctx)
     {
         string localName = element.Name.LocalName;
-        if (localName.Contains('.'))
+        if (localName.Contains('.') || !ServerViewMetadata.IsUIElement(localName, element, ctx))
         {
             return;
         }
