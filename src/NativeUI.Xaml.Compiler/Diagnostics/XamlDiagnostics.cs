@@ -108,6 +108,17 @@ public static class XamlDiagnostics
         isEnabledByDefault: true);
 
     /// <summary>
+    /// Diagnostic reported when a <c>{Binding ...}</c> expression is used without <c>x:DataType</c> on the root element.
+    /// </summary>
+    public static readonly DiagnosticDescriptor MissingXDataType = new(
+        id: "NXAML010",
+        title: "Missing x:DataType attribute",
+        messageFormat: "Binding '{0}' requires x:DataType on the root element so it can be compiled without reflection",
+        category: "NativeUI.Xaml",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    /// <summary>
     /// Creates a Roslyn <see cref="Location"/> from a file path and 1-based <see cref="XamlSourcePosition"/>.
     /// </summary>
     public static Location CreateLocation(string filePath, XamlSourcePosition position)

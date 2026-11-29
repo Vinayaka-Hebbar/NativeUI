@@ -148,14 +148,6 @@ internal static class FormTests
         Assert.Equal("Must be at least 18.", Validation.GetErrors(input)[0].ErrorMessage);
         input.Value = "30";
         Assert.False(Validation.GetHasError(input));
-        using Input path = new() { DataContext = model };
-        using IDisposable pathBinding = PathBinding.Bind(path, Input.ValueProperty, nameof(LegacyModel.Age), BindingMode.TwoWay);
-        path.Value = "bad";
-        Assert.True(Validation.GetHasError(path));
-        Assert.Equal(30, model.Age);
-        path.Value = "42";
-        Assert.Equal(42, model.Age);
-        Assert.False(Validation.GetHasError(path));
     }
 
     public static void VerifyAsyncSubmission()

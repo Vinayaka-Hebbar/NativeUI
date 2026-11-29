@@ -361,10 +361,13 @@ public static class XamlEmitter
                 {
                     statements.Add(assignment);
                 }
+
+                TryEmitMemberPathSelector(statements, targetExpr, element, prop, dataType, viewNamespace);
             }
             else if (prop.LiteralValue is not null)
             {
                 statements.Add(BuildLiteralAssignmentStatement(targetExpr, prop.PropertyName, prop.Kind, prop.LiteralValue));
+                TryEmitMemberPathSelector(statements, targetExpr, element, prop, dataType, viewNamespace);
             }
         }
 
@@ -436,6 +439,66 @@ public static class XamlEmitter
         }
 
         return BuildPropertyAssignmentStatement(targetExpr, propertyName, BuildLiteralValue(kind, rawLiteral));
+    }
+
+    private static void TryEmitMemberPathSelector(
+        List<StatementSyntax> statements,
+        ExpressionSyntax targetExpr,
+        ValidatedXamlElement element,
+        ValidatedXamlProperty prop,
+        string? enclosingDataType,
+        string viewNamespace)
+    {
+        if (prop.MemberPathTarget is not MemberPathTargetSpec target ||
+            prop.LiteralValue is not string memberPath)
+        {
+            return;
+        }
+
+        string? itemDataType = target.TemplateProperty is string templateProp
+            ? FindTemplateDataType(element, templateProp)
+            : enclosingDataType;
+        if (itemDataType is null)
+        {
+            return;
+        }
+
+        statements.Add(BuildMemberSelectorStatement(targetExpr, target.SelectorProperty, itemDataType, memberPath, viewNamespace));
+    }
+
+    private static string? FindTemplateDataType(ValidatedXamlElement element, string templatePropertyName)
+    {
+        foreach (ValidatedXamlPropertyElement propertyElement in element.PropertyElements)
+        {
+            if (!string.Equals(propertyElement.PropertyName, templatePropertyName, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (ValidatedXamlElement child in propertyElement.Children)
+            {
+                if (child.TemplateDataType is string templateDataType)
+                {
+                    return templateDataType;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static ExpressionStatementSyntax BuildMemberSelectorStatement(
+        ExpressionSyntax targetExpr,
+        string selectorProperty,
+        string itemDataType,
+        string memberPath,
+        string viewNamespace)
+    {
+        string shortDataType = SimplifyTypeNameInNamespace(itemDataType, viewNamespace);
+        string[] parts = memberPath.Split('.', StringSplitOptions.RemoveEmptyEntries);
+        string memberAccess = parts.Length > 0 ? $"typed.{string.Join("?.", parts)}" : "typed";
+        ExpressionSyntax selectorLambda = ParseExpression($"static item => item is {shortDataType} typed ? (object?)({memberAccess}) : null");
+        return BuildPropertyAssignmentStatement(targetExpr, selectorProperty, selectorLambda);
     }
 
     private static ExpressionStatementSyntax BuildPropertyAssignmentStatement(
@@ -527,74 +590,62 @@ public static class XamlEmitter
 
         string topPropertyName = binding.Path.Split('.')[0];
 
-        if (!string.IsNullOrWhiteSpace(dataType))
+        if (string.IsNullOrWhiteSpace(dataType))
         {
-            string shortDataType = SimplifyTypeNameInNamespace(dataType, viewNamespace);
-
-            ParameterSyntax sourceParam = Parameter(Identifier("source"))
-                .WithType(ParseTypeName(shortDataType));
-
-            LambdaExpressionSyntax getterLambda = ParenthesizedLambdaExpression(
-                ParameterList(SingletonSeparatedList(sourceParam)),
-                ParseExpression($"source.{binding.Path}"))
-                .WithModifiers(TokenList(Token(SyntaxKind.StaticKeyword)));
-
-            ExpressionSyntax setterArg = binding.Mode == "TwoWay"
-                ? ParenthesizedLambdaExpression(
-                    ParameterList(SeparatedList(
-                    [
-                        Parameter(Identifier("source")),
-                        Parameter(Identifier("value"))
-                    ])),
-                    AssignmentExpression(
-                        SyntaxKind.SimpleAssignmentExpression,
-                        ParseExpression($"source.{binding.Path}"),
-                        IdentifierName("value")))
-                    .WithModifiers(TokenList(Token(SyntaxKind.StaticKeyword)))
-                : LiteralExpression(SyntaxKind.NullLiteralExpression);
-
-            InvocationExpressionSyntax bindingCreation = InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    IdentifierName("CompiledBinding"),
-                    IdentifierName("Create")))
-                .WithArgumentList(ArgumentList(SeparatedList<ArgumentSyntax>(
-                [
-                    Argument(StringLiteral(topPropertyName)),
-                    Argument(getterLambda),
-                    Argument(setterArg),
-                    Argument(modeEnum)
-                ])));
-
-            ExpressionSyntax setBindingTarget = targetExpr is ThisExpressionSyntax
-                ? IdentifierName("SetBinding")
-                : MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    targetExpr,
-                    IdentifierName("SetBinding"));
-
-            return ExpressionStatement(
-                InvocationExpression(setBindingTarget)
-                    .WithArgumentList(ArgumentList(SeparatedList<ArgumentSyntax>(
-                    [
-                        Argument(propertyDescriptor),
-                        Argument(bindingCreation)
-                    ]))));
+            throw new InvalidOperationException(
+                $"Binding '{binding.Path}' requires x:DataType on the root element or DataType on the enclosing DataTemplate.");
         }
 
-        MemberAccessExpressionSyntax pathBindMethod = MemberAccessExpression(
-            SyntaxKind.SimpleMemberAccessExpression,
-            IdentifierName("PathBinding"),
-            IdentifierName("Bind"));
+        string shortDataType = SimplifyTypeNameInNamespace(dataType, viewNamespace);
+
+        ParameterSyntax sourceParam = Parameter(Identifier("source"))
+            .WithType(ParseTypeName(shortDataType));
+
+        LambdaExpressionSyntax getterLambda = ParenthesizedLambdaExpression(
+            ParameterList(SingletonSeparatedList(sourceParam)),
+            ParseExpression($"source.{binding.Path}"))
+            .WithModifiers(TokenList(Token(SyntaxKind.StaticKeyword)));
+
+        ExpressionSyntax setterArg = binding.Mode == "TwoWay"
+            ? ParenthesizedLambdaExpression(
+                ParameterList(SeparatedList(
+                [
+                    Parameter(Identifier("source")),
+                    Parameter(Identifier("value"))
+                ])),
+                AssignmentExpression(
+                    SyntaxKind.SimpleAssignmentExpression,
+                    ParseExpression($"source.{binding.Path}"),
+                    IdentifierName("value")))
+                .WithModifiers(TokenList(Token(SyntaxKind.StaticKeyword)))
+            : LiteralExpression(SyntaxKind.NullLiteralExpression);
+
+        InvocationExpressionSyntax bindingCreation = InvocationExpression(
+            MemberAccessExpression(
+                SyntaxKind.SimpleMemberAccessExpression,
+                IdentifierName("CompiledBinding"),
+                IdentifierName("Create")))
+            .WithArgumentList(ArgumentList(SeparatedList<ArgumentSyntax>(
+            [
+                Argument(StringLiteral(topPropertyName)),
+                Argument(getterLambda),
+                Argument(setterArg),
+                Argument(modeEnum)
+            ])));
+
+        ExpressionSyntax setBindingTarget = targetExpr is ThisExpressionSyntax
+            ? IdentifierName("SetBinding")
+            : MemberAccessExpression(
+                SyntaxKind.SimpleMemberAccessExpression,
+                targetExpr,
+                IdentifierName("SetBinding"));
 
         return ExpressionStatement(
-            InvocationExpression(pathBindMethod)
+            InvocationExpression(setBindingTarget)
                 .WithArgumentList(ArgumentList(SeparatedList<ArgumentSyntax>(
                 [
-                    Argument(targetExpr),
                     Argument(propertyDescriptor),
-                    Argument(StringLiteral(binding.Path)),
-                    Argument(modeEnum)
+                    Argument(bindingCreation)
                 ]))));
     }
 

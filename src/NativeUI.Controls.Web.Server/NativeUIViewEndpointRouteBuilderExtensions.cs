@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Builder;
@@ -14,8 +15,31 @@ public static class NativeUIViewEndpointRouteBuilderExtensions
     private static readonly ConditionalWeakTable<IEndpointRouteBuilder, EndpointState> s_states = new();
 
     /// <summary>
+    /// Maps <typeparamref name="TView"/> at its <c>RouteTemplate</c> using an AOT-safe <paramref name="factory"/>.
+    /// </summary>
+    public static IEndpointConventionBuilder MapView<TView>(this IEndpointRouteBuilder endpoints, Func<TView> factory)
+        where TView : class, IRoutedPage
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+        ArgumentNullException.ThrowIfNull(factory);
+
+        string template = TView.RouteTemplate;
+        EndpointState state = GetState(endpoints);
+        EnsureCssEndpoint(endpoints, state);
+        state.MappedViews.Add(typeof(TView));
+
+        return endpoints.MapGet(template, async (HttpContext context) =>
+        {
+            TView page = factory();
+            await NativeUIDocument.WriteAsync(context, page, state.DocumentOptions).ConfigureAwait(false);
+        });
+    }
+
+    /// <summary>
     /// Maps <typeparamref name="TView"/> at its <c>RouteTemplate</c> using <paramref name="handler"/> to populate view state.
     /// </summary>
+    [RequiresUnreferencedCode("Minimal API Delegate handlers perform reflection on handler parameters and return values.")]
+    [RequiresDynamicCode("Minimal API Delegate handlers may require runtime code generation.")]
     public static RouteHandlerBuilder MapView<TView>(this IEndpointRouteBuilder endpoints, Delegate handler)
         where TView : class, IRoutedPage
     {
@@ -42,7 +66,7 @@ public static class NativeUIViewEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// Maps every compile-time registered <see cref="PageRoute"/> that was not already mapped by <see cref="MapView{TView}"/>.
+    /// Maps every compile-time registered <see cref="PageRoute"/> that was not already mapped by <see cref="MapView{TView}(IEndpointRouteBuilder, Func{TView})"/>.
     /// </summary>
     public static IEndpointRouteBuilder MapViews(this IEndpointRouteBuilder endpoints)
     {

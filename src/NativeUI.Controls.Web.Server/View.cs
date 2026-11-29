@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
@@ -133,8 +134,66 @@ public static class ViewWriter
     }
 
     /// <summary>
+    /// Writes a string JSON property on <paramref name="writer"/> without reflection.
+    /// </summary>
+    public static void WriteJsonProperty(Utf8JsonWriter writer, string name, string? value)
+    {
+        writer.WriteString(name, value);
+    }
+
+    /// <summary>
+    /// Writes a boolean JSON property on <paramref name="writer"/> without reflection.
+    /// </summary>
+    public static void WriteJsonProperty(Utf8JsonWriter writer, string name, bool value)
+    {
+        writer.WriteBoolean(name, value);
+    }
+
+    /// <summary>
+    /// Writes an integer JSON property on <paramref name="writer"/> without reflection.
+    /// </summary>
+    public static void WriteJsonProperty(Utf8JsonWriter writer, string name, int value)
+    {
+        writer.WriteNumber(name, value);
+    }
+
+    /// <summary>
+    /// Writes a 64-bit integer JSON property on <paramref name="writer"/> without reflection.
+    /// </summary>
+    public static void WriteJsonProperty(Utf8JsonWriter writer, string name, long value)
+    {
+        writer.WriteNumber(name, value);
+    }
+
+    /// <summary>
+    /// Writes a double-precision JSON property on <paramref name="writer"/> without reflection.
+    /// </summary>
+    public static void WriteJsonProperty(Utf8JsonWriter writer, string name, double value)
+    {
+        writer.WriteNumber(name, value);
+    }
+
+    /// <summary>
+    /// Writes a single-precision JSON property on <paramref name="writer"/> without reflection.
+    /// </summary>
+    public static void WriteJsonProperty(Utf8JsonWriter writer, string name, float value)
+    {
+        writer.WriteNumber(name, value);
+    }
+
+    /// <summary>
+    /// Writes a decimal JSON property on <paramref name="writer"/> without reflection.
+    /// </summary>
+    public static void WriteJsonProperty(Utf8JsonWriter writer, string name, decimal value)
+    {
+        writer.WriteNumber(name, value);
+    }
+
+    /// <summary>
     /// Serializes <paramref name="value"/> as a JSON property on <paramref name="writer"/>.
     /// </summary>
+    [RequiresUnreferencedCode("JSON serialization of arbitrary objects may require types that cannot be statically analyzed.")]
+    [RequiresDynamicCode("JSON serialization of arbitrary objects may require runtime code generation.")]
     public static void WriteJsonProperty(Utf8JsonWriter writer, string name, object value)
     {
         string json = JsonSerializer.Serialize(value);

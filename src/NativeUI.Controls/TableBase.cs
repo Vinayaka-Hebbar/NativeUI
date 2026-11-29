@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Globalization;
-using System.Reflection;
 using NativeUI.Core;
 using NativeUI.Layout;
 using NativeUI.Media;
@@ -144,7 +143,6 @@ public abstract class TableBase : Selector
     private readonly Dictionary<TableCell, TableColumn> _headerCells = [];
     private readonly Dictionary<View, TableColumn> _columnResizers = [];
     private readonly List<TableColumn> _visibleColumns = [];
-    private readonly Dictionary<(Type Type, string Path), PropertyInfo?> _sortProperties = [];
     private View _header = null!;
     private TableRow _columnHeader = null!;
     private View _footer = null!;
@@ -375,7 +373,7 @@ public abstract class TableBase : Selector
         List<TableColumn> sortColumns = [];
         foreach (TableColumn column in _sortColumns)
         {
-            if (column.SortComparer is not null || !string.IsNullOrEmpty(column.SortMemberPath))
+            if (column.SortComparer is not null || column.SortKeySelector is not null || !string.IsNullOrEmpty(column.SortMemberPath))
             {
                 sortColumns.Add(column);
             }
@@ -627,6 +625,7 @@ public abstract class TableBase : Selector
             OnSortChanged();
         }
         else if ((ReferenceEquals(args.Property, TableColumn.SortComparerProperty) ||
+            ReferenceEquals(args.Property, TableColumn.SortKeySelectorProperty) ||
             ReferenceEquals(args.Property, TableColumn.SortMemberPathProperty)) && _sortColumns.Contains(column))
         {
             OnSortChanged();
@@ -758,9 +757,16 @@ public abstract class TableBase : Selector
         object? rightItem = Items[right];
         foreach (TableColumn column in sortColumns)
         {
-            int result = column.SortComparer is IComparer<object?> comparer
-                ? comparer.Compare(leftItem, rightItem)
-                : CompareValues(ReadSortValue(leftItem, column.SortMemberPath!), ReadSortValue(rightItem, column.SortMemberPath!));
+            int result = 0;
+            if (column.SortComparer is IComparer<object?> comparer)
+            {
+                result = comparer.Compare(leftItem, rightItem);
+            }
+            else if (column.SortKeySelector is Func<object?, object?> selector)
+            {
+                result = CompareValues(selector(leftItem), selector(rightItem));
+            }
+
             if (result != 0)
             {
                 return column.SortDirection == SortDirection.Descending ? -result : result;
@@ -769,23 +775,6 @@ public abstract class TableBase : Selector
 
         // Equal items keep their source order, which makes the sort stable.
         return left.CompareTo(right);
-    }
-
-    private object? ReadSortValue(object? item, string path)
-    {
-        if (item is null)
-        {
-            return null;
-        }
-
-        Type type = item.GetType();
-        if (!_sortProperties.TryGetValue((type, path), out PropertyInfo? property))
-        {
-            property = type.GetProperty(path, BindingFlags.Public | BindingFlags.Instance);
-            _sortProperties[(type, path)] = property;
-        }
-
-        return property?.GetValue(item);
     }
 
     /// <summary>

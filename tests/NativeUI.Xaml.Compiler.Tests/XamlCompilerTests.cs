@@ -19,7 +19,8 @@ int exitCode = TestRunner.RunSuite("NativeUI.Xaml.Compiler.Tests",
     ("XamlEmitter converts literals by property type, not by their text", TestXamlEmitterLiteralsUsePropertyTypes),
     ("XamlValidator rejects literals that cannot convert to the property type", TestXamlValidatorRejectsInvalidLiterals),
     ("XamlEmitter emits int, long, and double literals using the invariant culture", TestXamlEmitterNumericLiterals),
-    ("XamlValidator accepts numeric literals only within their property type's range", TestXamlValidatorNumericLiteralRanges)
+    ("XamlValidator accepts numeric literals only within their property type's range", TestXamlValidatorNumericLiteralRanges),
+    ("XamlValidator requires x:DataType when bindings are used", TestXamlValidatorRequiresXDataTypeForBindings)
 ]);
 
 return exitCode;
@@ -133,7 +134,7 @@ static void TestXamlEmitterLiteralsUsePropertyTypes()
     Assert.Contains("BooleanLikeButton.Text = \"false\";", emittedCSharp);
     Assert.Contains("BooleanLikeButton.IsEnabled = true;", emittedCSharp);
     Assert.Contains("BooleanLikeButton.CommandParameter = \"true\";", emittedCSharp);
-    Assert.Contains("PathBinding.Bind(BooleanLikeButton, Button.CommandProperty, \"Save\"", emittedCSharp);
+    Assert.Contains("BooleanLikeButton.SetBinding(Button.CommandProperty, CompiledBinding.Create(\"Save\", static (LiteralPropertiesViewModel source) => source.Save, null, BindingMode.OneWay));", emittedCSharp);
 }
 
 static void TestXamlEmitterNumericLiterals()
@@ -196,4 +197,25 @@ static void TestXamlValidatorRejectsInvalidLiterals()
     Assert.Contains("'1' is not valid for property 'IsEnabled' on control '<Text>'", messages[1]);
     Assert.Contains("'Save' is not valid for property 'Command' on control '<Button>'", messages[2]);
     Assert.False(doc.RootElement!.Properties.Any(static p => p.PropertyName == "IsVisible"), "Invalid literals must not reach the emitter.");
+}
+
+static void TestXamlValidatorRequiresXDataTypeForBindings()
+{
+    const string xaml = """
+        <View xmlns="urn:nativeui"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              x:Class="TestApp.UntypedBindingView">
+            <Text Value="{Binding Greeting}" />
+        </View>
+        """;
+
+    ValidatedXamlDocument doc = XamlValidator.Validate(XamlParser.Parse("UntypedBindingView.xaml", xaml));
+
+    string[] messages = doc.Diagnostics
+        .Where(static d => d.Id == "NXAML010")
+        .Select(static d => d.GetMessage())
+        .ToArray();
+
+    Assert.Equal(1, messages.Length);
+    Assert.Contains("{Binding Greeting}", messages[0]);
 }

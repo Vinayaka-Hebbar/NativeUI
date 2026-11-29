@@ -1,5 +1,6 @@
 using NativeUI.Core;
 using NativeUI.Layout;
+using NativeUI.Xaml;
 
 namespace NativeUI.Controls;
 
@@ -74,6 +75,12 @@ public class TableColumn : BindableObject
     /// </summary>
     public static readonly BindableProperty<IComparer<object?>?> SortComparerProperty =
         BindableProperty.Create<TableColumn, IComparer<object?>?>(nameof(SortComparer), defaultValue: null);
+
+    /// <summary>
+    /// Identifies the <see cref="SortKeySelector"/> bindable property.
+    /// </summary>
+    public static readonly BindableProperty<Func<object?, object?>?> SortKeySelectorProperty =
+        BindableProperty.Create<TableColumn, Func<object?, object?>?>(nameof(SortKeySelector), defaultValue: null);
 
     /// <summary>
     /// Identifies the <see cref="IsResizable"/> bindable property.
@@ -171,6 +178,7 @@ public class TableColumn : BindableObject
     /// <see cref="IComparable"/> compare by it, and other values by their string form. The property is read by
     /// reflection, so trimming must keep it. <see cref="SortComparer"/> takes precedence.
     /// </summary>
+    [MemberPathTarget(nameof(SortKeySelector), nameof(CellTemplate))]
     public string? SortMemberPath
     {
         get => GetValue(SortMemberPathProperty);
@@ -185,6 +193,15 @@ public class TableColumn : BindableObject
     {
         get => GetValue(SortComparerProperty);
         set => SetValue(SortComparerProperty, value);
+    }
+
+    /// <summary>
+    /// Gets or sets the selector that extracts a sort key from a data item when <see cref="SortComparer"/> is not set.
+    /// </summary>
+    public Func<object?, object?>? SortKeySelector
+    {
+        get => GetValue(SortKeySelectorProperty);
+        set => SetValue(SortKeySelectorProperty, value);
     }
 
     /// <summary>

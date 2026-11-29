@@ -104,6 +104,11 @@ public enum XamlPropertyKind
 }
 
 /// <summary>
+/// Describes a compiled selector target declared via <c>MemberPathTargetAttribute</c>.
+/// </summary>
+public sealed record MemberPathTargetSpec(string SelectorProperty, string? TemplateProperty);
+
+/// <summary>
 /// Represents a validated property assignment or binding on a XAML element.
 /// </summary>
 /// <param name="PropertyName">The property name.</param>
@@ -111,12 +116,14 @@ public enum XamlPropertyKind
 /// <param name="LiteralValue">The attribute text, when the attribute is not a binding.</param>
 /// <param name="Binding">The binding, when the attribute is one.</param>
 /// <param name="ConvertedValue">The expression that creates the value, when <paramref name="Kind"/> is <see cref="XamlPropertyKind.Converted"/>.</param>
+/// <param name="MemberPathTarget">Compiled selector target metadata, when the property declares <c>MemberPathTargetAttribute</c>.</param>
 public sealed record ValidatedXamlProperty(
     string PropertyName,
     XamlPropertyKind Kind,
     string? LiteralValue,
     BindingExpressionNode? Binding,
-    ExpressionSyntax? ConvertedValue = null);
+    ExpressionSyntax? ConvertedValue = null,
+    MemberPathTargetSpec? MemberPathTarget = null);
 
 /// <summary>
 /// Represents a validated XAML element node ready for C# code emission.
@@ -893,6 +900,15 @@ public sealed class XamlValidator : XamlSyntaxVisitor
                     continue;
                 }
 
+                if (_templateDepth == 0 && string.IsNullOrWhiteSpace(_dataType))
+                {
+                    _diagnostics.Add(Diagnostic.Create(
+                        XamlDiagnostics.MissingXDataType,
+                        XamlDiagnostics.CreateLocation(_filePath, attr.Position),
+                        attr.Value));
+                    continue;
+                }
+
                 validProps.Add(new ValidatedXamlProperty(attr.LocalName, kind, null, bindingNode));
             }
             else if (typedPropertyType is not null)
@@ -900,7 +916,8 @@ public sealed class XamlValidator : XamlSyntaxVisitor
                 XamlValueConverter? converter = XamlValueConverters.ForType(typedPropertyType);
                 if (converter is not null && converter.TryConvert(attr.Value, out ExpressionSyntax? convertedValue))
                 {
-                    validProps.Add(new ValidatedXamlProperty(attr.LocalName, kind, attr.Value, null, convertedValue));
+                    MemberPathTargetSpec? memberPathTarget = ResolveMemberPathTarget(control.Type, attr.LocalName);
+                    validProps.Add(new ValidatedXamlProperty(attr.LocalName, kind, attr.Value, null, convertedValue, memberPathTarget));
                 }
                 else
                 {
@@ -914,7 +931,8 @@ public sealed class XamlValidator : XamlSyntaxVisitor
             }
             else if (IsValidLiteral(kind, attr.Value))
             {
-                validProps.Add(new ValidatedXamlProperty(attr.LocalName, kind, attr.Value, null));
+                MemberPathTargetSpec? memberPathTarget = ResolveMemberPathTarget(control.Type, attr.LocalName);
+                validProps.Add(new ValidatedXamlProperty(attr.LocalName, kind, attr.Value, null, MemberPathTarget: memberPathTarget));
             }
             else
             {
@@ -1380,6 +1398,33 @@ public sealed class XamlValidator : XamlSyntaxVisitor
         return string.Equals(element.LocalName, DataTemplateElementName, StringComparison.Ordinal) &&
             (string.IsNullOrEmpty(element.NamespaceUri) ||
              string.Equals(element.NamespaceUri, XamlParser.NativeUINamespace, StringComparison.Ordinal));
+    }
+
+    private static MemberPathTargetSpec? ResolveMemberPathTarget(INamedTypeSymbol? controlType, string propertyName)
+    {
+        for (INamedTypeSymbol? current = controlType; current is not null; current = current.BaseType)
+        {
+            IPropertySymbol? property = current.GetMembers(propertyName).OfType<IPropertySymbol>().FirstOrDefault();
+            if (property is null)
+            {
+                continue;
+            }
+
+            foreach (AttributeData attr in property.GetAttributes())
+            {
+                if (string.Equals(attr.AttributeClass?.ToDisplayString(), "NativeUI.Xaml.MemberPathTargetAttribute", StringComparison.Ordinal) &&
+                    attr.ConstructorArguments.Length >= 1 &&
+                    attr.ConstructorArguments[0].Value is string selectorProperty)
+                {
+                    string? templateProperty = attr.ConstructorArguments.Length >= 2
+                        ? attr.ConstructorArguments[1].Value as string
+                        : null;
+                    return new MemberPathTargetSpec(selectorProperty, templateProperty);
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
