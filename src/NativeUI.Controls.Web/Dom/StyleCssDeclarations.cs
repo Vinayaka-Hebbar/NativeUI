@@ -1,5 +1,7 @@
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Globalization;
+using NativeUI.Core;
 using NativeUI.Layout;
 using NativeUI.Media;
 using NativeUI.Styling;
@@ -7,63 +9,169 @@ using NativeUI.Styling;
 namespace NativeUI.Controls.Web;
 
 /// <summary>
+/// Represents a single CSS property-value declaration.
+/// </summary>
+internal readonly record struct CssDeclaration(string Property, string? Value);
+
+/// <summary>
 /// Converts specified style values to browser CSS declarations for inline styles and generated stylesheets.
 /// </summary>
 internal static class StyleCssDeclarations
 {
+    private static readonly FrozenDictionary<BindableProperty, Func<IStyle, CssDeclaration>> s_formatters =
+        new Dictionary<BindableProperty, Func<IStyle, CssDeclaration>>
+        {
+            [Style.ColorProperty] = static s => new("color", FormatColor(s.Color)),
+            [Style.BackgroundColorProperty] = static s => new("background-color", FormatColor(s.BackgroundColor)),
+            [Style.FontSizeProperty] = static s => new("font-size", FormatLength(s.FontSize)),
+            [Style.FontWeightProperty] = static s => new("font-weight", FormatFontWeight(s.FontWeight)),
+            [Style.FontFamilyProperty] = static s => new("font-family", s.FontFamily),
+            [Style.TextAlignProperty] = static s => new("text-align", FormatTextAlign(s.TextAlign)),
+            [Style.LineHeightProperty] = static s => new("line-height", FormatLineHeight(s.LineHeight)),
+            [Style.WhiteSpaceProperty] = static s => new("white-space", FormatWhiteSpace(s.WhiteSpace)),
+            [Style.TextOverflowProperty] = static s => new("text-overflow", FormatTextOverflow(s.TextOverflow)),
+            [Style.AlignItemsProperty] = static s => new("align-items", FormatAlignItems(s.AlignItems)),
+            [Style.JustifyContentProperty] = static s => new("justify-content", FormatJustifyContent(s.JustifyContent)),
+            [Style.PaddingProperty] = static s => new("padding", FormatThickness(s.Padding)),
+            [Style.MarginProperty] = static s => new("margin", FormatThickness(s.Margin)),
+            [Style.GapProperty] = static s => new("gap", FormatLength(s.Gap)),
+            [Style.BorderRadiusProperty] = static s => new("border-radius", FormatCornerRadius(s.BorderRadius)),
+            [Style.BorderWidthProperty] = static s => new("border-width", FormatLength(s.BorderWidth)),
+            [Style.BorderColorProperty] = static s => new("border-color", FormatColor(s.BorderColor)),
+            [Style.OutlineWidthProperty] = static s => new("outline-width", FormatLength(s.OutlineWidth)),
+            [Style.OutlineColorProperty] = static s => new("outline-color", FormatColor(s.OutlineColor)),
+            [Style.OutlineOffsetProperty] = static s => new("outline-offset", FormatLength(s.OutlineOffset)),
+            [Style.BoxShadowsProperty] = static s => new("box-shadow", FormatBoxShadows(s.BoxShadows)),
+            [Style.OpacityProperty] = static s => new("opacity", FormatOpacity(s.Opacity)),
+            [Style.WidthProperty] = static s => new("width", FormatWidth(s.Width)),
+            [Style.HeightProperty] = static s => new("height", FormatHeight(s.Height)),
+            [Style.MinWidthProperty] = static s => new("min-width", FormatWidth(s.MinWidth)),
+            [Style.MaxWidthProperty] = static s => new("max-width", FormatWidth(s.MaxWidth)),
+            [Style.MinHeightProperty] = static s => new("min-height", FormatHeight(s.MinHeight)),
+            [Style.MaxHeightProperty] = static s => new("max-height", FormatHeight(s.MaxHeight)),
+            [Style.CursorProperty] = static s => new("cursor", FormatCursor(s.Cursor)),
+            [Style.OverflowXProperty] = static s => new("overflow-x", FormatOverflow(s.OverflowX)),
+            [Style.OverflowYProperty] = static s => new("overflow-y", FormatOverflow(s.OverflowY)),
+            [Style.ScrollbarThumbColorProperty] = static s => new("scrollbar-color", FormatScrollbarColor(s)),
+            [Style.ScrollbarTrackColorProperty] = static s => new("scrollbar-color", FormatScrollbarColor(s)),
+            [Style.ScrollbarWidthProperty] = static s => new("scrollbar-width", FormatScrollbarWidth(s.ScrollbarWidth)),
+            [Style.TransformProperty] = static s => new("transform", FormatTransform(s.Transform)),
+            [Style.ZIndexProperty] = static s => new("z-index", FormatZIndex(s.ZIndex)),
+            [Style.PositionProperty] = static s => new("position", FormatPosition(s.Position)),
+            [Style.AnchorNameProperty] = static s => new("anchor-name", s.AnchorName),
+            [Style.PositionAnchorProperty] = static s => new("position-anchor", s.PositionAnchor),
+            [Style.PositionAreaProperty] = static s => new("position-area", FormatPositionArea(s.PositionArea)),
+            [Style.PositionTryFallbacksProperty] = static s => new("position-try-fallbacks", FormatPositionTryFallbacks(s.PositionTryFallbacks)),
+            [Style.TopProperty] = static s => new("top", FormatInset(s.Top)),
+            [Style.RightProperty] = static s => new("right", FormatInset(s.Right)),
+            [Style.BottomProperty] = static s => new("bottom", FormatInset(s.Bottom)),
+            [Style.LeftProperty] = static s => new("left", FormatInset(s.Left))
+        }.ToFrozenDictionary();
+
+
     /// <summary>
     /// Returns every supported CSS property with its value, or a null value when <paramref name="style"/> leaves it unspecified.
     /// </summary>
-    public static (string Property, string? Value)[] Get(IStyle? style)
+    public static CssDeclaration[] Get(IStyle? style)
     {
         return
         [
-            ("color", FormatColor(style?.Color)),
-            ("background-color", FormatColor(style?.BackgroundColor)),
-            ("font-size", FormatLength(style?.FontSize)),
-            ("font-weight", style?.FontWeight is FontWeight weight ? ((int)weight).ToString(CultureInfo.InvariantCulture) : null),
-            ("font-family", style?.FontFamily),
-            ("text-align", FormatTextAlign(style?.TextAlign)),
-            ("line-height", FormatLineHeight(style?.LineHeight)),
-            ("white-space", style?.WhiteSpace switch { WhiteSpace.NoWrap => "nowrap", WhiteSpace.Pre => "pre", WhiteSpace.Normal => "normal", _ => null }),
-            ("text-overflow", style?.TextOverflow switch { TextOverflow.Ellipsis => "ellipsis", TextOverflow.Clip => "clip", _ => null }),
-            ("align-items", FormatAlignItems(style?.AlignItems)),
-            ("justify-content", FormatJustifyContent(style?.JustifyContent)),
-            ("padding", FormatThickness(style?.Padding)),
-            ("margin", FormatThickness(style?.Margin)),
-            ("gap", FormatLength(style?.Gap)),
-            ("border-radius", FormatCornerRadius(style?.BorderRadius)),
-            ("border-width", FormatLength(style?.BorderWidth)),
-            ("border-color", FormatColor(style?.BorderColor)),
-            ("outline-width", FormatLength(style?.OutlineWidth)),
-            ("outline-style", style?.OutlineWidth is double outlineWidth ? (outlineWidth > 0 ? "solid" : "none") : null),
-            ("outline-color", FormatColor(style?.OutlineColor)),
-            ("outline-offset", FormatLength(style?.OutlineOffset)),
-            ("box-shadow", FormatBoxShadows(style?.BoxShadows)),
-            ("opacity", style?.Opacity is double opacity ? Math.Clamp(opacity, 0, 1).ToString("R", CultureInfo.InvariantCulture) : null),
-            ("width", FormatWidth(style?.Width)),
-            ("height", FormatHeight(style?.Height)),
-            ("min-width", FormatWidth(style?.MinWidth)),
-            ("max-width", FormatWidth(style?.MaxWidth)),
-            ("min-height", FormatHeight(style?.MinHeight)),
-            ("max-height", FormatHeight(style?.MaxHeight)),
-            ("cursor", FormatCursor(style?.Cursor)),
-            ("overflow-x", FormatOverflow(style?.OverflowX)),
-            ("overflow-y", FormatOverflow(style?.OverflowY)),
-            ("scrollbar-color", FormatScrollbarColor(style)),
-            ("scrollbar-width", FormatScrollbarWidth(style?.ScrollbarWidth)),
-            ("transform", FormatTransform(style?.Transform)),
-            ("z-index", style?.ZIndex?.ToString(CultureInfo.InvariantCulture)),
-            ("position", FormatPosition(style?.Position)),
-            ("anchor-name", style?.AnchorName),
-            ("position-anchor", style?.PositionAnchor),
-            ("position-area", FormatPositionArea(style?.PositionArea)),
-            ("position-try-fallbacks", FormatPositionTryFallbacks(style?.PositionTryFallbacks)),
-            ("top", FormatInset(style?.Top)),
-            ("right", FormatInset(style?.Right)),
-            ("bottom", FormatInset(style?.Bottom)),
-            ("left", FormatInset(style?.Left))
+            new("color", FormatColor(style?.Color)),
+            new("background-color", FormatColor(style?.BackgroundColor)),
+            new("font-size", FormatLength(style?.FontSize)),
+            new("font-weight", FormatFontWeight(style?.FontWeight)),
+            new("font-family", style?.FontFamily),
+            new("text-align", FormatTextAlign(style?.TextAlign)),
+            new("line-height", FormatLineHeight(style?.LineHeight)),
+            new("white-space", FormatWhiteSpace(style?.WhiteSpace)),
+            new("text-overflow", FormatTextOverflow(style?.TextOverflow)),
+            new("align-items", FormatAlignItems(style?.AlignItems)),
+            new("justify-content", FormatJustifyContent(style?.JustifyContent)),
+            new("padding", FormatThickness(style?.Padding)),
+            new("margin", FormatThickness(style?.Margin)),
+            new("gap", FormatLength(style?.Gap)),
+            new("border-radius", FormatCornerRadius(style?.BorderRadius)),
+            new("border-width", FormatLength(style?.BorderWidth)),
+            new("border-color", FormatColor(style?.BorderColor)),
+            new("outline-width", FormatLength(style?.OutlineWidth)),
+            new("outline-color", FormatColor(style?.OutlineColor)),
+            new("outline-offset", FormatLength(style?.OutlineOffset)),
+            new("box-shadow", FormatBoxShadows(style?.BoxShadows)),
+            new("opacity", FormatOpacity(style?.Opacity)),
+            new("width", FormatWidth(style?.Width)),
+            new("height", FormatHeight(style?.Height)),
+            new("min-width", FormatWidth(style?.MinWidth)),
+            new("max-width", FormatWidth(style?.MaxWidth)),
+            new("min-height", FormatHeight(style?.MinHeight)),
+            new("max-height", FormatHeight(style?.MaxHeight)),
+            new("cursor", FormatCursor(style?.Cursor)),
+            new("overflow-x", FormatOverflow(style?.OverflowX)),
+            new("overflow-y", FormatOverflow(style?.OverflowY)),
+            new("scrollbar-color", FormatScrollbarColor(style)),
+            new("scrollbar-width", FormatScrollbarWidth(style?.ScrollbarWidth)),
+            new("transform", FormatTransform(style?.Transform)),
+            new("z-index", FormatZIndex(style?.ZIndex)),
+            new("position", FormatPosition(style?.Position)),
+            new("anchor-name", style?.AnchorName),
+            new("position-anchor", style?.PositionAnchor),
+            new("position-area", FormatPositionArea(style?.PositionArea)),
+            new("position-try-fallbacks", FormatPositionTryFallbacks(style?.PositionTryFallbacks)),
+            new("top", FormatInset(style?.Top)),
+            new("right", FormatInset(style?.Right)),
+            new("bottom", FormatInset(style?.Bottom)),
+            new("left", FormatInset(style?.Left))
         ];
+    }
+
+    /// <summary>
+    /// Formats the CSS declaration for a single changed <see cref="Style"/> property without allocating an array.
+    /// </summary>
+    public static bool TryGetDeclaration(IStyle style, BindableProperty property, out CssDeclaration declaration)
+    {
+        if (!s_formatters.TryGetValue(property, out Func<IStyle, CssDeclaration>? formatter))
+        {
+            declaration = default;
+            return false;
+        }
+
+        declaration = formatter(style);
+        return true;
+    }
+
+    private static string? FormatFontWeight(FontWeight? weight)
+    {
+        return weight is FontWeight value ? ((int)value).ToString(CultureInfo.InvariantCulture) : null;
+    }
+
+    private static string? FormatWhiteSpace(WhiteSpace? whiteSpace)
+    {
+        return whiteSpace switch
+        {
+            WhiteSpace.NoWrap => "nowrap",
+            WhiteSpace.Pre => "pre",
+            WhiteSpace.Normal => "normal",
+            _ => null
+        };
+    }
+
+    private static string? FormatTextOverflow(TextOverflow? textOverflow)
+    {
+        return textOverflow switch
+        {
+            TextOverflow.Ellipsis => "ellipsis",
+            TextOverflow.Clip => "clip",
+            _ => null
+        };
+    }
+
+    private static string? FormatOpacity(double? opacity)
+    {
+        return opacity is double value ? Math.Clamp(value, 0, 1).ToString("R", CultureInfo.InvariantCulture) : null;
+    }
+
+    private static string? FormatZIndex(int? zIndex)
+    {
+        return zIndex?.ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>

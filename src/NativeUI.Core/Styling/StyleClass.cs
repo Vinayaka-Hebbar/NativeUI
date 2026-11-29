@@ -10,7 +10,7 @@ namespace NativeUI.Styling;
 public class StyleClass : IEnumerable<string>, IEquatable<StyleClass>
 {
     private static readonly string[] s_empty = [];
-    
+
     private static readonly char[] s_seperator = [];
 
     /// <summary>

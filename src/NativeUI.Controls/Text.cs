@@ -254,7 +254,13 @@ public class Text : UIElement, ITextSource
     public override void InvalidateStyle()
     {
         _textRuns = null;
+        _textLayout = null;
         base.InvalidateStyle();
+        if (HasInlines)
+        {
+            InvalidateMeasure();
+        }
+
         InlinesChanged?.Invoke(this, EventArgs.Empty);
     }
 

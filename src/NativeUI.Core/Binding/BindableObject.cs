@@ -18,7 +18,7 @@ public readonly record struct BindablePropertyChangedEventArgs(
 public abstract class BindableObject : IDisposable
 {
     private readonly Dictionary<BindableProperty, object?> _values = [];
-    private readonly Dictionary<BindableProperty, IBindingSubscription> _bindings = [];
+    private Dictionary<BindableProperty, IBindingSubscription>? _bindings;
     private object? _localDataContext;
     private bool _hasLocalDataContext;
     private object? _inheritedDataContext;
@@ -62,12 +62,22 @@ public abstract class BindableObject : IDisposable
     /// <summary>Gets the current validation errors across this object's bindings.</summary>
     public IReadOnlyList<ValidationError> GetBindingErrors()
     {
+        if (_bindings is null || _bindings.Count == 0)
+        {
+            return [];
+        }
+
         return Array.AsReadOnly(_bindings.Values.SelectMany(static binding => binding.Errors).Distinct().ToArray());
     }
 
     /// <summary>Refreshes synchronous binding validation without transferring property values.</summary>
     public void ValidateBindings()
     {
+        if (_bindings is null || _bindings.Count == 0)
+        {
+            return;
+        }
+
         foreach (IBindingSubscription binding in _bindings.Values.ToArray())
         {
             binding.Validate();
@@ -113,10 +123,26 @@ public abstract class BindableObject : IDisposable
             return store.SetValue(property, value);
         }
 
-        TValue oldValue = GetValue(property);
+        if (_values.TryGetValue(property, out object? rawValue))
+        {
+            return UpdateExistingValue(property, (TValue)rawValue!, value);
+        }
+
+        TValue defaultValue = property.GetDefaultValue(this);
+        _values[property] = value;
+        if (EqualityComparer<TValue>.Default.Equals(defaultValue, value))
+        {
+            return false;
+        }
+
+        NotifyPropertyChanged(property, defaultValue, value);
+        return true;
+    }
+
+    private bool UpdateExistingValue<TValue>(BindableProperty<TValue> property, TValue oldValue, TValue value)
+    {
         if (EqualityComparer<TValue>.Default.Equals(oldValue, value))
         {
-            _values[property] = value;
             return false;
         }
 
@@ -196,6 +222,7 @@ public abstract class BindableObject : IDisposable
         ArgumentNullException.ThrowIfNull(binding);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        _bindings ??= [];
         if (_bindings.TryGetValue(property, out IBindingSubscription? existing))
         {
             existing.Dispose();
@@ -265,7 +292,7 @@ public abstract class BindableObject : IDisposable
             return;
         }
 
-        if (disposing)
+        if (disposing && _bindings is not null)
         {
             foreach (IBindingSubscription subscription in _bindings.Values.ToArray())
             {
@@ -308,9 +335,12 @@ public abstract class BindableObject : IDisposable
     /// </summary>
     private void NotifyDataContextChanged(object? oldDataContext, object? newDataContext)
     {
-        foreach (IBindingSubscription subscription in _bindings.Values.ToArray())
+        if (_bindings is not null)
         {
-            subscription.OnDataContextChanged(newDataContext);
+            foreach (IBindingSubscription subscription in _bindings.Values.ToArray())
+            {
+                subscription.OnDataContextChanged(newDataContext);
+            }
         }
 
         OnDataContextChanged(new DataContextChangedEventArgs(oldDataContext, newDataContext));
@@ -329,6 +359,12 @@ public abstract class BindableObject : IDisposable
         {
             subscription.Dispose();
             propertySubscription?.Dispose();
+
+            if (owner._bindings is null)
+            {
+                return;
+            }
+
             if (owner._bindings.TryGetValue(property, out IBindingSubscription? current) &&
                 ReferenceEquals(current, subscription))
             {

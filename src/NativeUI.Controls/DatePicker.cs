@@ -286,6 +286,7 @@ public class DatePicker : Control, IFormControl
         Path icon = new()
         {
             Data = Icons.Calendar,
+            Fill = null,
             Stroke = SvgCurrentColorBrush.Instance,
             StrokeThickness = 1.4,
             Stretch = Stretch.None,

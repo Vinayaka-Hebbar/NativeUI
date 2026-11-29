@@ -1582,7 +1582,7 @@ public abstract partial class UIElement : BindableObject, IUIElement
 
     private void UpdateClassList(StyleClass styleClass)
     {
-        _classes = [.. styleClass];
+        _classes = styleClass.NamesArray;
         InvalidateStyle();
     }
 

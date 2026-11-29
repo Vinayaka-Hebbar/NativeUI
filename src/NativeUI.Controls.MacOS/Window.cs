@@ -133,7 +133,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             }
 
             _styleResolver = value;
-            SyncContentStyle();
+            ApplyContentStyle();
             InvalidateFrame();
         }
     }
@@ -289,7 +289,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
                 RootVisual = value;
                 _keyboard.FocusChanged += OnFocusChanged;
                 _animationRoot = AnimationClock.AttachRoot(value);
-                SyncContentStyle();
+                ApplyContentStyle();
                 value.VisualInvalidated += OnContentVisualInvalidated;
                 value.AddHandler(Hyperlink.RequestNavigateEvent, OnRequestNavigate);
             }
@@ -321,7 +321,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     {
         AppKitInterop.EnsureFrameworksLoaded();
 
-        SyncContentStyle();
+        ApplyContentStyle();
 
         AppKitInterop.CGRect rect = new(120, 120, Width, Height);
 
@@ -1051,8 +1051,8 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             BeginFrameBatch();
             try
             {
-                SyncTextFields(RootVisual);
-                SyncDialogWindows();
+                UpdateTextFields(RootVisual);
+                UpdateDialogWindows();
             }
             finally
             {
@@ -1265,7 +1265,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     /// <summary>
     /// Creates, positions, and removes native fields to match the <see cref="Input"/> elements visible in the layout.
     /// </summary>
-    private void SyncTextFields(UIElement root)
+    private void UpdateTextFields(UIElement root)
     {
         HashSet<UIElement> placed = [];
         Rect windowArea = new(0, 0, Width, Height);
@@ -1419,7 +1419,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     /// <summary>
     /// Creates, positions, and closes child windows to match the open <see cref="Dialog"/> elements in the content.
     /// </summary>
-    private void SyncDialogWindows()
+    private void UpdateDialogWindows()
     {
         HashSet<Dialog> open = [];
         CollectOpenDialogs(RootVisual!, open);
@@ -1613,7 +1613,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
         _nativeTextControls.Clear();
     }
 
-    private void SyncContentStyle()
+    private void ApplyContentStyle()
     {
         if (RootVisual is null)
         {
@@ -1635,7 +1635,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             return;
         }
 
-        SyncContentStyle();
+        ApplyContentStyle();
         InvalidateFrame();
     }
 
@@ -1646,7 +1646,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             return;
         }
 
-        SyncContentStyle();
+        ApplyContentStyle();
         InvalidateFrame();
     }
 

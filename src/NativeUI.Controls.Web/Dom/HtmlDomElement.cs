@@ -636,9 +636,14 @@ public partial class HtmlDomElement : IElementHandler, IDisposable
 
     private void OnInlineStyleChanged(object? sender, BindablePropertyChangedEventArgs args)
     {
-        if (_attached)
+        if (!_attached || _inlineStyle is null)
         {
-            UpdateInlineStyle();
+            return;
+        }
+
+        if (StyleCssDeclarations.TryGetDeclaration(_inlineStyle, args.Property, out CssDeclaration declaration))
+        {
+            SetStyleProperty(declaration.Property, declaration.Value);
         }
     }
 
