@@ -631,7 +631,7 @@ public partial class HtmlDomElement : IElementHandler, IDisposable
             return;
         }
 
-        UpdateInlineStyle();
+        UpdateInlineStyle(clearUnset: previous is not null);
     }
 
     private void OnInlineStyleChanged(object? sender, BindablePropertyChangedEventArgs args)
@@ -647,11 +647,18 @@ public partial class HtmlDomElement : IElementHandler, IDisposable
         }
     }
 
-    private void UpdateInlineStyle()
+    private void UpdateInlineStyle(bool clearUnset)
     {
-        foreach ((string property, string? value) in StyleCssDeclarations.Get(_inlineStyle))
+        CssDeclaration[] declarations = StyleCssDeclarations.Get(_inlineStyle);
+        for (int i = 0; i < declarations.Length; i++)
         {
-            SetStyleProperty(property, value);
+            CssDeclaration declaration = declarations[i];
+            if (declaration.Value is null && !clearUnset)
+            {
+                continue;
+            }
+
+            SetStyleProperty(declaration.Property, declaration.Value);
         }
     }
 
