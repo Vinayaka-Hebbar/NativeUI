@@ -174,6 +174,7 @@ internal static class HtmlTagMapping
         if (element is MenuGroup) return MenuGroupTag;
         if (element is MenuSeparator) return MenuSeparatorTag;
         if (element is CodeBlock) return "code";
+        if (element is Textarea) return "textarea";
         if (element is RichTextBlock) return "nui-richtextblock";
         if (element is Accordion) return "nui-accordion";
         if (element is AccordionItem) return "nui-accordionitem";
@@ -368,6 +369,7 @@ internal static class HtmlTagMapping
         if (typeof(MenuGroup).IsAssignableFrom(type)) return MenuGroupTag;
         if (typeof(MenuSeparator).IsAssignableFrom(type)) return MenuSeparatorTag;
         if (typeof(CodeBlock).IsAssignableFrom(type)) return "code";
+        if (typeof(Textarea).IsAssignableFrom(type)) return "textarea";
         if (typeof(RichTextBlock).IsAssignableFrom(type)) return "nui-richtextblock";
         if (typeof(Accordion).IsAssignableFrom(type)) return "nui-accordion";
         if (typeof(AccordionItem).IsAssignableFrom(type)) return "nui-accordionitem";

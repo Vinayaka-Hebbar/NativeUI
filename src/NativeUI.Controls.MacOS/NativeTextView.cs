@@ -10,7 +10,7 @@ namespace NativeUI.Controls.MacOS;
 /// Presents a <see cref="Textarea"/> with an <c>NSTextView</c> inside an <c>NSScrollView</c> placed over the window's
 /// rendered image, inside a view that applies ancestor clipping. Operations must run on the AppKit main thread.
 /// </summary>
-internal sealed class NativeTextView : IDisposable
+internal sealed class NativeTextView : INativeTextControl
 {
     private const string ClassName = "NativeUITextView";
     private const string DarkAppearanceName = "NSAppearanceNameDarkAqua";
@@ -26,6 +26,7 @@ internal sealed class NativeTextView : IDisposable
     private readonly nint _clipView;
     private readonly nint _scrollView;
     private readonly nint _textView;
+    private readonly nint _placeholderField;
     private ComputedStyle? _appliedStyle;
     private Theme? _appliedTheme;
     private bool _disposed;
@@ -59,11 +60,19 @@ internal sealed class NativeTextView : IDisposable
 
         ConfigureViews();
 
+        _placeholderField = AppKitInterop.SendMessageViewInit(
+            AppKitInterop.SendMessage(AppKitInterop.GetClass("NSTextField"), AppKitInterop.GetSelector("alloc")),
+            AppKitInterop.GetSelector("initWithFrame:"),
+            default);
+        ConfigurePlaceholderField();
+
         AppKitInterop.SendMessageVoid(_scrollView, AppKitInterop.GetSelector("setDocumentView:"), _textView);
+        AppKitInterop.SendMessageVoid(_clipView, AppKitInterop.GetSelector("addSubview:"), _placeholderField);
         AppKitInterop.SendMessageVoid(_clipView, AppKitInterop.GetSelector("addSubview:"), _scrollView);
         AppKitInterop.SendMessageVoid(parentView, AppKitInterop.GetSelector("addSubview:"), _clipView);
 
         UpdateValue();
+        UpdatePlaceholder();
         UpdateLabel();
         SetString("setAccessibilityHelp:", _textarea.ValidationMessage);
         UpdateEditable();
@@ -72,7 +81,7 @@ internal sealed class NativeTextView : IDisposable
         _textarea.PropertyChanged += OnTextareaPropertyChanged;
     }
 
-    internal void Focus()
+    public void Focus()
     {
         nint window = AppKitInterop.SendMessage(_textView, AppKitInterop.GetSelector("window"));
         if (window != nint.Zero)
@@ -81,7 +90,7 @@ internal sealed class NativeTextView : IDisposable
         }
     }
 
-    internal void Blur()
+    public void Blur()
     {
         nint window = AppKitInterop.SendMessage(_textView, AppKitInterop.GetSelector("window"));
         if (window != nint.Zero)
@@ -123,6 +132,21 @@ internal sealed class NativeTextView : IDisposable
                 scrollFrame.Origin.Y - clipFrame.Origin.Y,
                 scrollFrame.Size.Width,
                 scrollFrame.Size.Height));
+
+        AppKitInterop.SendMessageSetFrame(
+            _textView,
+            AppKitInterop.GetSelector("setFrame:"),
+            new AppKitInterop.CGRect(0, 0, scrollFrame.Size.Width, scrollFrame.Size.Height));
+
+        double placeholderInset = 3;
+        AppKitInterop.SendMessageSetFrame(
+            _placeholderField,
+            AppKitInterop.GetSelector("setFrame:"),
+            new AppKitInterop.CGRect(
+                scrollFrame.Origin.X - clipFrame.Origin.X + placeholderInset,
+                scrollFrame.Origin.Y - clipFrame.Origin.Y,
+                Math.Max(0, scrollFrame.Size.Width - placeholderInset),
+                scrollFrame.Size.Height));
     }
 
     public void Dispose()
@@ -145,6 +169,7 @@ internal sealed class NativeTextView : IDisposable
         s_views.Remove(_textView);
         AppKitInterop.SendMessageVoid(_textView, AppKitInterop.GetSelector("setDelegate:"), nint.Zero);
         _ = AppKitInterop.SendMessage(_clipView, AppKitInterop.GetSelector("removeFromSuperview"));
+        _ = AppKitInterop.SendMessage(_placeholderField, AppKitInterop.GetSelector("release"));
         _ = AppKitInterop.SendMessage(_textView, AppKitInterop.GetSelector("release"));
         _ = AppKitInterop.SendMessage(_scrollView, AppKitInterop.GetSelector("release"));
         _ = AppKitInterop.SendMessage(_clipView, AppKitInterop.GetSelector("release"));
@@ -252,6 +277,20 @@ internal sealed class NativeTextView : IDisposable
         AppKitInterop.SendMessageVoid(_textView, AppKitInterop.GetSelector("setDelegate:"), _textView);
     }
 
+    private void ConfigurePlaceholderField()
+    {
+        AppKitInterop.SendMessageVoid(_placeholderField, AppKitInterop.GetSelector("setBezeled:"), false);
+        AppKitInterop.SendMessageVoid(_placeholderField, AppKitInterop.GetSelector("setBordered:"), false);
+        AppKitInterop.SendMessageVoid(_placeholderField, AppKitInterop.GetSelector("setDrawsBackground:"), false);
+        AppKitInterop.SendMessageVoid(_placeholderField, AppKitInterop.GetSelector("setEditable:"), false);
+        AppKitInterop.SendMessageVoid(_placeholderField, AppKitInterop.GetSelector("setSelectable:"), false);
+        AppKitInterop.SendMessageVoid(_placeholderField, AppKitInterop.GetSelector("setRefusesFirstResponder:"), true);
+
+        nint cell = AppKitInterop.SendMessage(_placeholderField, AppKitInterop.GetSelector("cell"));
+        AppKitInterop.SendMessageVoid(cell, AppKitInterop.GetSelector("setWraps:"), true);
+        AppKitInterop.SendMessageVoid(cell, AppKitInterop.GetSelector("setUsesSingleLineMode:"), false);
+    }
+
     private void UpdateLabel()
     {
         Label? label = Label.GetLabeledBy(_textarea);
@@ -302,6 +341,10 @@ internal sealed class NativeTextView : IDisposable
         {
             UpdateWrapping();
         }
+        else if (ReferenceEquals(args.Property, Textarea.PlaceholderProperty))
+        {
+            UpdatePlaceholder();
+        }
     }
 
     private string ReadTextValue()
@@ -317,6 +360,19 @@ internal sealed class NativeTextView : IDisposable
         {
             SetString("setString:", value);
         }
+
+        UpdatePlaceholder();
+    }
+
+    private void UpdatePlaceholder()
+    {
+        string placeholder = _textarea.Placeholder ?? string.Empty;
+        nint text = AppKitInterop.CreateNSString(placeholder);
+        AppKitInterop.SendMessageVoid(_placeholderField, AppKitInterop.GetSelector("setStringValue:"), text);
+        _ = AppKitInterop.SendMessage(text, AppKitInterop.GetSelector("release"));
+
+        bool hidePlaceholder = !string.IsNullOrEmpty(_textarea.Value) || string.IsNullOrEmpty(placeholder);
+        AppKitInterop.SendMessageVoid(_placeholderField, AppKitInterop.GetSelector("setHidden:"), hidePlaceholder);
     }
 
     private void UpdateEditable()
@@ -364,8 +420,9 @@ internal sealed class NativeTextView : IDisposable
             green / 255.0,
             blue / 255.0,
             alpha / 255.0);
+        nint font = CreateFont(style);
         AppKitInterop.SendMessageVoid(_textView, AppKitInterop.GetSelector("setTextColor:"), textColor);
-        AppKitInterop.SendMessageVoid(_textView, AppKitInterop.GetSelector("setFont:"), CreateFont(style));
+        AppKitInterop.SendMessageVoid(_textView, AppKitInterop.GetSelector("setFont:"), font);
 
         nint appearanceName = AppKitInterop.CreateNSString(theme == Theme.Dark ? DarkAppearanceName : LightAppearanceName);
         nint appearance = AppKitInterop.SendMessage(
@@ -373,6 +430,12 @@ internal sealed class NativeTextView : IDisposable
             AppKitInterop.GetSelector("appearanceNamed:"),
             appearanceName);
         AppKitInterop.SendMessageVoid(_textView, AppKitInterop.GetSelector("setAppearance:"), appearance);
+        AppKitInterop.SendMessageVoid(_placeholderField, AppKitInterop.GetSelector("setFont:"), font);
+        AppKitInterop.SendMessageVoid(_placeholderField, AppKitInterop.GetSelector("setAppearance:"), appearance);
+        nint placeholderColor = AppKitInterop.SendMessage(
+            AppKitInterop.GetClass("NSColor"),
+            AppKitInterop.GetSelector("placeholderTextColor"));
+        AppKitInterop.SendMessageVoid(_placeholderField, AppKitInterop.GetSelector("setTextColor:"), placeholderColor);
         _ = AppKitInterop.SendMessage(appearanceName, AppKitInterop.GetSelector("release"));
     }
 

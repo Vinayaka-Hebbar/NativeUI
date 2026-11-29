@@ -10,7 +10,7 @@ namespace NativeUI.Controls.MacOS;
 /// Presents an <see cref="Input"/> with an <c>NSTextField</c> placed over the window's rendered image, inside a view that
 /// applies the clipping of the element's ancestors. Operations must run on the AppKit main thread.
 /// </summary>
-internal sealed class NativeTextField : IDisposable
+internal sealed class NativeTextField : INativeTextControl
 {
     private const string ClassName = "NativeUITextField";
     private const string DarkAppearanceName = "NSAppearanceNameDarkAqua";
@@ -69,7 +69,7 @@ internal sealed class NativeTextField : IDisposable
         _input.PropertyChanged += OnInputPropertyChanged;
     }
 
-    internal void Focus()
+    public void Focus()
     {
         nint window = AppKitInterop.SendMessage(_field, AppKitInterop.GetSelector("window"));
         if (window != nint.Zero)
@@ -81,7 +81,7 @@ internal sealed class NativeTextField : IDisposable
     /// <summary>
     /// Ends editing by making the window's content view the first responder, which keeps keyboard events in the window.
     /// </summary>
-    internal void Blur()
+    public void Blur()
     {
         nint window = AppKitInterop.SendMessage(_field, AppKitInterop.GetSelector("window"));
         if (window != nint.Zero)

@@ -5,7 +5,7 @@
 :where(native-ui, native-ui span, native-ui button, native-ui img, native-ui svg) { display: block; }
 :where(native-ui fieldset, native-ui legend, native-ui form) { font: inherit; margin: 0; padding: 0; min-width: 0; color: inherit; }
 :where(native-ui button) { width: fit-content; font: inherit; margin: 0; user-select: none; background: none; padding: 0; color: inherit; }
-:where(native-ui input) { width: 100%; font: inherit; margin: 0; outline: none; background: none; display: block; padding: 0; color: inherit; }
+:where(native-ui input, native-ui textarea) { width: 100%; font: inherit; margin: 0; outline: none; background: none; display: block; padding: 0; color: inherit; }
 :where(native-ui canvas) { width: 100%; display: block; height: 0; }
 :where(native-ui nui-sheet) { display: block; }
 :where(native-ui nui-sheet [data-nui-part="popup"]) { border: 0; box-sizing: border-box; }

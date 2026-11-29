@@ -7,7 +7,7 @@ namespace NativeUI.Controls;
 /// A multi-line text field edited by a platform control: <c>NSTextView</c> on macOS and <c>&lt;textarea&gt;</c> on Web,
 /// which own the caret, selection, scrolling, IME, and clipboard.
 /// </summary>
-public class Textarea : UIElement, IFormControl, ITextSource
+public class Textarea : UIElement, IFormControl, ITextSource, ITextInput
 {
     private const string LineMeasureText = "Mg";
     private string _initialValue = string.Empty;

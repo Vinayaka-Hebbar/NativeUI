@@ -34,9 +34,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     private readonly PointerInputRouter _pointerRouter = new();
     private readonly IClipboard _clipboard;
 
-    // TODO: Remove this dictionary fields and find better way
-    private readonly Dictionary<Input, NativeTextField> _textFields = [];
-    private readonly Dictionary<Textarea, NativeTextView> _textViews = [];
+    private readonly Dictionary<UIElement, INativeTextControl> _nativeTextControls = [];
     private readonly Dictionary<Dialog, DialogWindow> _dialogWindows = [];
     private SkiaSurface? _surface;
     private SkiaMetalLayer? _metalLayer;
@@ -170,15 +168,9 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     /// <inheritdoc />
     protected internal override bool TryFocus(UIElement element)
     {
-        if (element is Input input && _textFields.TryGetValue(input, out NativeTextField? field))
+        if (_nativeTextControls.TryGetValue(element, out INativeTextControl? control))
         {
-            field.Focus();
-            return true;
-        }
-
-        if (element is Textarea textarea && _textViews.TryGetValue(textarea, out NativeTextView? textView))
-        {
-            textView.Focus();
+            control.Focus();
             return true;
         }
 
@@ -188,13 +180,9 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     /// <inheritdoc />
     protected internal override void Blur(UIElement element)
     {
-        if (element is Input input && _textFields.TryGetValue(input, out NativeTextField? field))
+        if (_nativeTextControls.TryGetValue(element, out INativeTextControl? control))
         {
-            field.Blur();
-        }
-        else if (element is Textarea textarea && _textViews.TryGetValue(textarea, out NativeTextView? textView))
-        {
-            textView.Blur();
+            control.Blur();
         }
     }
 
@@ -864,7 +852,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             }
         }
 
-        if (_textFields.Keys.Any(static input => input.IsFocused))
+        if (IsNativeTextInputFocused())
         {
             return false;
         }
@@ -920,7 +908,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     public bool HandleKeyUp(string key, InputModifiers modifiers = InputModifiers.None)
     {
         if (RootVisual is null || _keyboard is null || string.IsNullOrEmpty(key) || _inputBlocker != nint.Zero ||
-            _textFields.Keys.Any(static input => input.IsFocused))
+            IsNativeTextInputFocused())
         {
             return false;
         }
@@ -976,11 +964,15 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             return;
         }
 
-        bool isNativeFieldFocused = _keyboard?.FocusedElement is Input input && _textFields.ContainsKey(input);
-        if (!isNativeFieldFocused && _nsWindow != nint.Zero && _nsView != nint.Zero)
+        if (!IsNativeTextInputFocused() && _nsWindow != nint.Zero && _nsView != nint.Zero)
         {
             _ = AppKitInterop.SendMessage(_nsWindow, AppKitInterop.GetSelector("makeFirstResponder:"), _nsView);
         }
+    }
+
+    private bool IsNativeTextInputFocused()
+    {
+        return _keyboard?.FocusedElement is UIElement focused && _nativeTextControls.ContainsKey(focused);
     }
 
     private void DetachKeyboard()
@@ -1287,21 +1279,12 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             AppKitInterop.SendMessageVoid(_nsView, AppKitInterop.GetSelector("addSubview:"), _inputBlocker);
         }
 
-        foreach (Input input in _textFields.Keys.ToArray())
+        foreach (UIElement element in _nativeTextControls.Keys.ToArray())
         {
-            if (!placed.Contains(input))
+            if (!placed.Contains(element))
             {
-                _textFields.Remove(input, out NativeTextField? field);
-                field?.Dispose();
-            }
-        }
-
-        foreach (Textarea textarea in _textViews.Keys.ToArray())
-        {
-            if (!placed.Contains(textarea))
-            {
-                _textViews.Remove(textarea, out NativeTextView? textView);
-                textView?.Dispose();
+                _nativeTextControls.Remove(element, out INativeTextControl? control);
+                control?.Dispose();
             }
         }
     }
@@ -1332,31 +1315,17 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
         }
 
         double boxOpacity = opacity * style.Opacity;
-        if (element is Input input)
+        if (element is ITextInput)
         {
-            if (!_textFields.TryGetValue(input, out NativeTextField? field))
+            if (!_nativeTextControls.TryGetValue(element, out INativeTextControl? control))
             {
-                field = new NativeTextField(input, _nsView, this);
-                _textFields[input] = field;
+                control = CreateNativeTextControl(element);
+                _nativeTextControls[element] = control;
             }
 
-            Rect visible = ComputeNativeTextVisibleRect(input, clip, borderBox, covers);
-            field.Place(visible, state.ContentBox, style, boxOpacity, Height);
-            placed.Add(input);
-            return;
-        }
-
-        if (element is Textarea textarea)
-        {
-            if (!_textViews.TryGetValue(textarea, out NativeTextView? textView))
-            {
-                textView = new NativeTextView(textarea, _nsView, this);
-                _textViews[textarea] = textView;
-            }
-
-            Rect visible = ComputeNativeTextVisibleRect(textarea, clip, borderBox, covers);
-            textView.Place(visible, state.ContentBox, style, boxOpacity, Height);
-            placed.Add(textarea);
+            Rect visible = ComputeNativeTextVisibleRect(element, clip, borderBox, covers);
+            control.Place(visible, state.ContentBox, style, boxOpacity, Height);
+            placed.Add(element);
             return;
         }
 
@@ -1370,6 +1339,16 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
                 PlaceTextFields(child, childClip, boxOpacity, placed, covers);
             }
         }
+    }
+
+    private INativeTextControl CreateNativeTextControl(UIElement element)
+    {
+        return element switch
+        {
+            Input input => new NativeTextField(input, _nsView, this),
+            Textarea textarea => new NativeTextView(textarea, _nsView, this),
+            _ => throw new NotSupportedException($"Unsupported native text control type '{element.GetType().Name}'.")
+        };
     }
 
     private static Rect ComputeNativeTextVisibleRect(UIElement element, Rect clip, Rect borderBox, IReadOnlyList<UIElement> covers)
@@ -1626,19 +1605,12 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
 
     private void RemoveTextFields()
     {
-        foreach (NativeTextField field in _textFields.Values)
+        foreach (INativeTextControl control in _nativeTextControls.Values)
         {
-            field.Dispose();
+            control.Dispose();
         }
 
-        _textFields.Clear();
-
-        foreach (NativeTextView textView in _textViews.Values)
-        {
-            textView.Dispose();
-        }
-
-        _textViews.Clear();
+        _nativeTextControls.Clear();
     }
 
     private void SyncContentStyle()
@@ -1821,9 +1793,9 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
         else if (cursor == Cursor.Auto)
         {
             bool isSelectableText = hovered is Text { IsTextSelectionEnabled: true, IsEffectivelyEnabled: true };
-            bool isEnabledInput = hovered is Input { IsEffectivelyEnabled: true };
+            bool isEnabledTextInput = hovered is ITextInput && hovered.IsEffectivelyEnabled;
 
-            cursor = isSelectableText || isEnabledInput ? Cursor.IBeam : Cursor.Default;
+            cursor = isSelectableText || isEnabledTextInput ? Cursor.IBeam : Cursor.Default;
         }
 
         IsTextCursorActive = cursor == Cursor.IBeam;
