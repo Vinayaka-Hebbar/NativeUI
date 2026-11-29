@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NativeUI WebAssembly Benchmarks</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 16px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            background: #09090b;
+            color: #fafafa;
+        }
+        #results {
+            white-space: pre-wrap;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        #bench-stage {
+            position: absolute;
+            left: -99999px;
+            top: 0;
+            width: 1024px;
+            height: 768px;
+            overflow: hidden;
+        }
+    </style>
+    <script type="module" src="./bench-interop.js"></script>
+</head>
+<body>
+    <h2>NativeUI WebAssembly DOM Interop Benchmarks</h2>
+    <pre id="results">Booting .NET WebAssembly (Release)...</pre>
+    <div id="bench-stage"></div>
+    <script type="module" src="./_content/NativeUI.Controls.Web/nativeui.js"></script>
+</body>
+</html>

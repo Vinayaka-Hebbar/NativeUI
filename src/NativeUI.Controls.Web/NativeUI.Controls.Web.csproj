@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="NativeUI.Controls.Web.Tests" />
+    <InternalsVisibleTo Include="NativeUI.Benchmarks.Web" />
+    <InternalsVisibleTo Include="NativeUI.Benchmarks" />
   </ItemGroup>
 
   <ItemGroup>

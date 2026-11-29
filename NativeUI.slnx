@@ -18,6 +18,10 @@
     <Project Path="src/NativeUI.Xaml.Compiler/NativeUI.Xaml.Compiler.csproj" />
     <Project Path="src/NativeUI.Xaml/NativeUI.Xaml.csproj" />
   </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/NativeUI.Benchmarks.Web/NativeUI.Benchmarks.Web.csproj" />
+    <Project Path="benchmarks/NativeUI.Benchmarks/NativeUI.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/HelloWorld.Web/HelloWorld.Web.csproj" />
     <Project Path="samples/NativeUI.Sample.MacOS/NativeUI.Sample.MacOS.csproj" />

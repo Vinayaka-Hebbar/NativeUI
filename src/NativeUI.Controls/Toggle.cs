@@ -102,7 +102,7 @@ public class Toggle : ContentControl
         }
 
         IsPressed = !IsPressed;
-        RaiseEvent(new RoutedEventArgs(ClickEvent, this));
+        RaiseEvent(ClickEvent, new RoutedEventArgs());
     }
 
     private void OnIsPressedChanged()

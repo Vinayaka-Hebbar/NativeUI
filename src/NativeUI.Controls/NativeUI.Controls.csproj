@@ -11,6 +11,8 @@
     <InternalsVisibleTo Include="NativeUI.Controls.Web.Server" />
     <InternalsVisibleTo Include="NativeUI.Controls.Tests" />
     <InternalsVisibleTo Include="NativeUI.Controls.Web.Tests" />
+    <InternalsVisibleTo Include="NativeUI.Benchmarks.Web" />
+    <InternalsVisibleTo Include="NativeUI.Benchmarks" />
   </ItemGroup>
 
   <ItemGroup>
