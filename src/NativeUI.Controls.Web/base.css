@@ -24,8 +24,8 @@
 :where(native-ui, native-ui *)::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 5px; background-clip: padding-box; }
 :where(native-ui[data-theme="light"], native-ui[data-theme="light"] *)::-webkit-scrollbar-thumb { background-color: rgb(0 0 0 / 0.35); }
 :where(native-ui[data-theme="dark"], native-ui[data-theme="dark"] *)::-webkit-scrollbar-thumb { background-color: rgb(255 255 255 / 0.35); }
-:where(native-ui[data-theme="light"]) { color-scheme: light; }
-:where(native-ui[data-theme="dark"]) { color-scheme: dark; }
+:where(html:has(native-ui[data-theme="light"]), native-ui[data-theme="light"]) { color-scheme: light; }
+:where(html:has(native-ui[data-theme="dark"]), native-ui[data-theme="dark"]) { color-scheme: dark; }
 @media (prefers-reduced-motion: reduce) { :where(native-ui, native-ui *) { animation-iteration-count: 1 !important; animation-duration: 0s !important; transition-duration: 0s !important; } }
 :where(native-ui nui-switch, native-ui nui-toggle) { width: fit-content; user-select: none; cursor: pointer; display: block; }
 :where(native-ui nui-checkbox) { width: fit-content; align-items: flex-start; user-select: none; flex-direction: row; cursor: pointer; display: flex; }

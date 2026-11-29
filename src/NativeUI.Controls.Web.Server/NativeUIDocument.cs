@@ -60,7 +60,7 @@ public static class NativeUIDocument
         html.Append("<link rel=\"stylesheet\" href=\"").Append(WebUtility.HtmlEncode(resolved.StyleSheetHref)).Append("\">");
         html.Append("</head><body><native-ui>");
         html.Append(bodyWriter);
-        html.Append("</native-ui><script type=\"application/json\" id=\"nativeui-state\">");
+        html.Append("</native-ui><script>(function(){var e=document.querySelector('native-ui');if(e&&!e.hasAttribute('data-theme')){e.setAttribute('data-theme',matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');}})();</script><script type=\"application/json\" id=\"nativeui-state\">");
         html.Append(stateJson);
         html.Append("</script><script type=\"module\" src=\"").Append(WebUtility.HtmlEncode(resolved.ScriptHref)).Append("\"></script></body></html>");
 
