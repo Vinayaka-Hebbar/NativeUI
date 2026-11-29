@@ -26,6 +26,8 @@ public abstract partial class UIElement : BindableObject, IUIElement
     private IStyleResolver? _styleResolver;
     private RoutedEventHandlerStore? _routedHandlers;
     private StyleAnimator? _animator;
+    private bool _styleDirty = true;
+    private bool _isRecomputingStyle;
     private static readonly TimeSpan s_defaultAnimationDuration = TimeSpan.FromMilliseconds(300);
 
     /// <summary>
@@ -957,10 +959,32 @@ public abstract partial class UIElement : BindableObject, IUIElement
     public abstract string TagName { get; }
 
     /// <inheritdoc />
-    public ComputedStyle ComputedStyle => _computedStyle;
+    public ComputedStyle ComputedStyle
+    {
+        get
+        {
+            if (_styleDirty && !_isRecomputingStyle)
+            {
+                RecomputeStyle();
+            }
+
+            return _computedStyle;
+        }
+    }
 
     /// <inheritdoc />
-    public SelectionStyle SelectionStyle => _selectionStyle;
+    public SelectionStyle SelectionStyle
+    {
+        get
+        {
+            if (_styleDirty && !_isRecomputingStyle)
+            {
+                RecomputeStyle();
+            }
+
+            return _selectionStyle;
+        }
+    }
 
     /// <inheritdoc />
     public string StyleSheetId => FindScopeTypeName();
@@ -1114,11 +1138,45 @@ public abstract partial class UIElement : BindableObject, IUIElement
         States = enabled ? States | state : States & ~state;
     }
 
+    private bool ShouldDeferStyleResolution
+    {
+        get
+        {
+            PresentationSource? source = VisualRoot?.PresentationSource;
+            if (source is null)
+            {
+                return true;
+            }
+
+            return source.StyleResolutionMode == StyleResolutionMode.Deferred;
+        }
+    }
+
     /// <summary>
-    /// Invalidates and recomputes the element's <see cref="ComputedStyle"/> and propagates style invalidation.
+    /// Invalidates the element's <see cref="ComputedStyle"/>, recomputing it immediately when eager resolution is
+    /// required or deferring until the style is accessed.
     /// </summary>
     public virtual void InvalidateStyle()
     {
+        if (_isRecomputingStyle)
+        {
+            _styleDirty = true;
+            return;
+        }
+
+        PresentationSource? source = VisualRoot?.PresentationSource;
+        if (source is null && _layoutState is not null)
+        {
+            RecomputeStyle();
+            return;
+        }
+
+        if (source is null || source.StyleResolutionMode == StyleResolutionMode.Deferred)
+        {
+            _styleDirty = true;
+            return;
+        }
+
         RecomputeStyle();
     }
 
@@ -1128,9 +1186,31 @@ public abstract partial class UIElement : BindableObject, IUIElement
     /// </summary>
     public virtual void RecomputeStyle()
     {
-        ComputedStyle computedStyle = ApplyAnimations(ResolveComputedStyle());
-        SelectionStyle selectionStyle = ResolveSelectionStyle();
-        UpdateComputedStyle(computedStyle, selectionStyle, Application.Current.CurrentTheme);
+        if (_isRecomputingStyle)
+        {
+            return;
+        }
+
+        _styleDirty = false;
+        _isRecomputingStyle = true;
+        try
+        {
+            ComputedStyle computedStyle = ApplyAnimations(ResolveComputedStyle());
+            SelectionStyle selectionStyle = ResolveSelectionStyle();
+            _isRecomputingStyle = false;
+            UpdateComputedStyle(computedStyle, selectionStyle, Application.Current.CurrentTheme);
+        }
+        catch
+        {
+            _isRecomputingStyle = false;
+            _styleDirty = true;
+            throw;
+        }
+
+        if (_styleDirty && !ShouldDeferStyleResolution)
+        {
+            RecomputeStyle();
+        }
     }
 
     /// <summary>
@@ -1314,6 +1394,11 @@ public abstract partial class UIElement : BindableObject, IUIElement
         if (root.PresentationSource is PresentationSource source)
         {
             source.AssignNodeId(this);
+            if (_styleDirty && source.StyleResolutionMode == StyleResolutionMode.Eager)
+            {
+                RecomputeStyle();
+            }
+
             OnAttachedToVisualTree(source);
         }
         else

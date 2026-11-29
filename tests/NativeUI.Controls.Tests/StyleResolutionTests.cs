@@ -1,6 +1,7 @@
 using NativeUI.Core;
 using NativeUI.Css;
 using NativeUI.Media;
+using NativeUI.Media.Animation;
 using NativeUI.Styling;
 using NativeUI.Tests;
 
@@ -129,11 +130,12 @@ internal static class StyleResolutionTests
         using View parent = new() { Style = parentInline };
         Text child = new();
         parent.Children.Add(child);
+        using EagerSource source = new(parent);
+        ComputedStyle originalChildStyle = child.ComputedStyle;
         int parentInvalidations = 0;
         int childInvalidations = 0;
         parent.VisualInvalidated += (_, _) => parentInvalidations++;
         child.VisualInvalidated += (_, _) => childInvalidations++;
-        ComputedStyle originalChildStyle = child.ComputedStyle;
 
         parent.RecomputeStyle();
         child.Style = new Style();
@@ -457,6 +459,113 @@ internal static class StyleResolutionTests
         {
             Application.Current.Platform = originalPlatform;
         }
+    }
+
+    internal static void VerifyDeferredStyleResolutionAndSafety()
+    {
+        using Button freshButton = new();
+        Assert.Equal(Cursor.Pointer, freshButton.ComputedStyle.Cursor);
+        Assert.Equal(WidthValue.FitContent, freshButton.ComputedStyle.Width);
+
+        CountingStyleResolver resolver = new();
+        using View root = new() { StyleResolver = resolver, Style = new Style { FontSize = 20 } };
+        Text child = new();
+        root.Children.Add(child);
+        resolver.Reset();
+
+        using DeferredSource source = new(root);
+        Assert.Equal(0, resolver.ResolveCount);
+
+        root.Class = "updated";
+        root.Style.FontSize = 24;
+        Assert.Equal(0, resolver.ResolveCount);
+        Assert.Equal(24.0, child.ComputedStyle.FontSize);
+        Assert.Equal(2, resolver.ResolveCount);
+
+        resolver.ThrowNext = true;
+        root.InvalidateStyle();
+        bool threw = false;
+        try
+        {
+            _ = child.ComputedStyle;
+        }
+        catch (InvalidOperationException)
+        {
+            threw = true;
+        }
+
+        Assert.True(threw);
+        resolver.ThrowNext = false;
+        resolver.Reset();
+        Assert.Equal(24.0, child.ComputedStyle.FontSize);
+        Assert.Equal(2, resolver.ResolveCount);
+
+        resolver.ReadComputedStyleDuringResolve = true;
+        resolver.InvalidateDuringResolve = true;
+        resolver.Reset();
+        root.InvalidateStyle();
+        ComputedStyle resolved = root.ComputedStyle;
+        Assert.Equal(24.0, resolved.FontSize);
+        Assert.Equal(1, resolver.ResolveCount);
+        // Invalidation triggered during resolution must remain pending for the next read.
+        _ = root.ComputedStyle;
+        Assert.Equal(2, resolver.ResolveCount);
+    }
+
+    private sealed class EagerSource : PresentationSource
+    {
+        public EagerSource(UIElement root)
+        {
+            RootVisual = root;
+        }
+    }
+
+    private sealed class DeferredSource : PresentationSource
+    {
+        public DeferredSource(UIElement root)
+        {
+            RootVisual = root;
+        }
+
+        protected internal override StyleResolutionMode StyleResolutionMode => StyleResolutionMode.Deferred;
+    }
+
+    private sealed class CountingStyleResolver : IStyleResolver
+    {
+        public int ResolveCount { get; private set; }
+        public bool ThrowNext { get; set; }
+        public bool ReadComputedStyleDuringResolve { get; set; }
+        public bool InvalidateDuringResolve { get; set; }
+
+        public void Reset() => ResolveCount = 0;
+
+        public ComputedStyle ResolveStyle(IUIElement element)
+        {
+            if (ThrowNext)
+            {
+                throw new InvalidOperationException("Simulated style resolution failure.");
+            }
+
+            ResolveCount++;
+            if (ReadComputedStyleDuringResolve)
+            {
+                _ = element.ComputedStyle;
+            }
+
+            if (InvalidateDuringResolve && element is UIElement uiElement)
+            {
+                InvalidateDuringResolve = false;
+                uiElement.InvalidateStyle();
+            }
+
+            return ComputedStyle.CreateInitial(element);
+        }
+
+        public SelectionStyle ResolveSelectionStyle(IUIElement element) => SelectionStyle.Default;
+
+        public Color? ResolveColor(ThemeValue<Color> value, IUIElement element) => null;
+
+        public IReadOnlyList<AnimationKeyframe>? ResolveKeyframes(string name, IUIElement element) => null;
     }
 
     private static CssRule Rule(string className, IReadOnlyDictionary<string, CssValue> declarations)

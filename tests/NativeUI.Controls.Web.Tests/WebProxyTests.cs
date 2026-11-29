@@ -61,6 +61,7 @@ int exitCode = TestRunner.RunSuite("NativeUI.Controls.Web.Tests",
     ("Image uses native roots and Portal uses a custom root while Dialog retains native semantics", TestCustomElementRoots),
     ("UIElement SizeChanged event tracks rendered dimensions and notifies peer", TestSizeChangedSubscription),
     ("HtmlDomRoot derives from PresentationSource and shares monotonic NodeIds with elements", TestPresentationSourceAndNodeId),
+    ("HtmlDomRoot defers managed style resolution until ComputedStyle is accessed", TestDeferredStyleResolutionOnWebHost),
     ("WebGPU WGSL structs match Graphics3D buffer layouts and Viewport3D mounts headlessly", TestWebGpuLayoutsAndViewport)
 ]);
 
@@ -1162,6 +1163,27 @@ static void AssertDisposed(Action action)
     Assert.True(rejected, "Expected disposed objects to reject updates.");
 }
 
+static void TestDeferredStyleResolutionOnWebHost()
+{
+    CountingWebStyleResolver resolver = new();
+    using View root = new() { StyleResolver = resolver, Style = new Style { FontSize = 18 } };
+    Text child = new() { Value = "Deferred" };
+    root.Children.Add(child);
+    resolver.Reset();
+
+    using HtmlDomRoot host = new();
+    Assert.Equal(StyleResolutionMode.Deferred, ((PresentationSource)host).StyleResolutionMode);
+    host.MountHeadless(root);
+    Assert.Equal(0, resolver.ResolveCount);
+
+    root.Class = "active";
+    root.Style.FontSize = 22;
+    Assert.Equal(0, resolver.ResolveCount);
+
+    Assert.Equal(22.0, child.ComputedStyle.FontSize);
+    Assert.Equal(2, resolver.ResolveCount);
+}
+
 file sealed class CustomText : Text;
 
 file sealed class CustomElement : UIElement
@@ -1186,4 +1208,23 @@ file sealed class AttachmentView : View
         Detachments++;
         base.OnDetachedFromVisualTree();
     }
+}
+
+sealed class CountingWebStyleResolver : IStyleResolver
+{
+    public int ResolveCount { get; private set; }
+
+    public void Reset() => ResolveCount = 0;
+
+    public ComputedStyle ResolveStyle(IUIElement element)
+    {
+        ResolveCount++;
+        return ComputedStyle.CreateInitial(element);
+    }
+
+    public SelectionStyle ResolveSelectionStyle(IUIElement element) => SelectionStyle.Default;
+
+    public Color? ResolveColor(ThemeValue<Color> value, IUIElement element) => null;
+
+    public IReadOnlyList<NativeUI.Media.Animation.AnimationKeyframe>? ResolveKeyframes(string name, IUIElement element) => null;
 }

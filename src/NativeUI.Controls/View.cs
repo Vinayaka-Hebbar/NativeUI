@@ -197,9 +197,9 @@ public class View : UIElement, IView, IScrollContainer
     }
 
     /// <inheritdoc />
-    public override void RecomputeStyle()
+    public override void InvalidateStyle()
     {
-        base.RecomputeStyle();
+        base.InvalidateStyle();
         foreach (UIElement child in _children)
         {
             child.InvalidateStyle();

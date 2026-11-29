@@ -47,6 +47,9 @@ internal sealed class HtmlDomRoot : PresentationSource
     public Task Stopped => _stopped.Task;
 
     /// <inheritdoc />
+    protected internal override StyleResolutionMode StyleResolutionMode => StyleResolutionMode.Deferred;
+
+    /// <inheritdoc />
     protected internal override bool TryFocus(UIElement element)
     {
         if (element.Handler is not HtmlDomElement peer)
@@ -651,7 +654,7 @@ internal sealed class HtmlDomRoot : PresentationSource
             return;
         }
 
-        RootVisual.RecomputeStyle();
+        RootVisual.InvalidateStyle();
         if (_container is not null)
         {
             UpdateStyleSheet();

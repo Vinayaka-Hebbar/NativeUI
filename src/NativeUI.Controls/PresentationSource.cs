@@ -5,6 +5,22 @@ using NativeUI.Media.Animation;
 namespace NativeUI.Controls;
 
 /// <summary>
+/// Specifies when a <see cref="PresentationSource"/> resolves element <see cref="UIElement.ComputedStyle"/> values.
+/// </summary>
+public enum StyleResolutionMode
+{
+    /// <summary>
+    /// Recomputes styles immediately when invalidated or attached to the visual tree.
+    /// </summary>
+    Eager,
+
+    /// <summary>
+    /// Defers style recomputation until <see cref="UIElement.ComputedStyle"/> or <see cref="UIElement.SelectionStyle"/> is accessed.
+    /// </summary>
+    Deferred
+}
+
+/// <summary>
 /// Connects a presented <see cref="UIElement"/> tree to a platform host.
 /// </summary>
 public abstract class PresentationSource : IDisposable
@@ -137,6 +153,11 @@ public abstract class PresentationSource : IDisposable
     protected internal virtual void LoadImage(Image image)
     {
     }
+
+    /// <summary>
+    /// Gets the style resolution policy for elements presented by this source.
+    /// </summary>
+    protected internal virtual StyleResolutionMode StyleResolutionMode => StyleResolutionMode.Eager;
 
     /// <summary>
     /// Requests a frame in which this source updates, through <see cref="MediaContext"/>.

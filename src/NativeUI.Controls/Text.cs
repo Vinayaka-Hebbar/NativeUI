@@ -251,11 +251,11 @@ public class Text : UIElement, ITextSource
 
 
     /// <inheritdoc />
-    public override void InvalidateStyle()
+    public override void RecomputeStyle()
     {
         IReadOnlyList<TextRun>? previousRuns = _textRuns;
         _textRuns = null;
-        base.InvalidateStyle();
+        base.RecomputeStyle();
         if (previousRuns is null)
         {
             return;
