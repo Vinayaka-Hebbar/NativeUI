@@ -1,9 +1,9 @@
 namespace NativeUI.Core;
 
 /// <summary>
-/// A synchronous <see cref="IDispatcher"/> implementation that executes actions immediately on the calling thread.
+/// A synchronous <see cref="IDispatcherImpl"/> implementation that executes actions immediately on the calling thread.
 /// </summary>
-public sealed class ImmediateDispatcher : IDispatcher
+public sealed class ImmediateDispatcher : IDispatcherImpl
 {
     /// <summary>
     /// Gets the shared singleton instance of <see cref="ImmediateDispatcher"/>.

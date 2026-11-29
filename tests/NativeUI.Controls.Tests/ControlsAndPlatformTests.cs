@@ -32,6 +32,16 @@ if (args.Contains("--inlines"))
     ]);
 }
 
+if (args.Contains("--media-context"))
+{
+    return TestRunner.RunSuite("MediaContext",
+    [
+        ("MediaContext updates synchronously up to the limit without a render timer", MediaContextTests.VerifySynchronousUpdatesWithoutTimer),
+        ("MediaContext runs frame phases in order and stops the timer when idle", MediaContextTests.VerifyFrameOrderAndIdleStop),
+        ("MediaContext runs nested render callbacks in the same frame and enforces the loop limit", MediaContextTests.VerifyReentrantRenderCallbackAndLoopLimit)
+    ]);
+}
+
 if (args.Contains("--textarea"))
 {
     return TestRunner.RunSuite("Textarea",
@@ -215,6 +225,9 @@ int exitCode = TestRunner.RunSuite("NativeUI.Controls.Tests",
     ("Accordion keyboard navigation skips disabled items and toggles with Enter/Space", AccordionTests.VerifyKeyboardNavigation),
     ("Textarea validates required state, rows, wrapping, and read-only rules", TextareaTests.VerifyPropertiesAndValidation),
     ("Textarea resets initial values, measures rows, and lays out in Window", TextareaTests.VerifyFormResetAndMacOSWindowPlacement),
+    ("MediaContext updates synchronously up to the limit without a render timer", MediaContextTests.VerifySynchronousUpdatesWithoutTimer),
+    ("MediaContext runs frame phases in order and stops the timer when idle", MediaContextTests.VerifyFrameOrderAndIdleStop),
+    ("MediaContext runs nested render callbacks in the same frame and enforces the loop limit", MediaContextTests.VerifyReentrantRenderCallbackAndLoopLimit),
     ("Forms validate, submit, gate commands, and reset through bindings", FormTests.VerifySubmissionAndReset),
     ("Fieldsets preserve the first legend exemption and ancestor restrictions", FormTests.VerifyFieldsetLegendSemantics),
     ("Binding errors work outside forms and unsubscribe when sources change", FormTests.VerifyIndependentBindingErrors),

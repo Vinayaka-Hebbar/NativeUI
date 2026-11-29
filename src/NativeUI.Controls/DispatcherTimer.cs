@@ -3,7 +3,7 @@ using NativeUI.Core;
 namespace NativeUI.Controls;
 
 /// <summary>
-/// A timer whose <see cref="Tick"/> event is raised on the application's <see cref="IDispatcher"/> at a recurring interval.
+/// A timer whose <see cref="Tick"/> event is raised on the application's <see cref="Core.Dispatcher"/> at a recurring interval.
 /// </summary>
 public sealed class DispatcherTimer
 {
@@ -85,7 +85,7 @@ public sealed class DispatcherTimer
                     return;
                 }
 
-                IDispatcher dispatcher = Application.Current.Dispatcher;
+                Dispatcher dispatcher = Application.Current.Dispatcher;
                 if (dispatcher.CheckAccess())
                 {
                     RaiseTick(cancellationToken);

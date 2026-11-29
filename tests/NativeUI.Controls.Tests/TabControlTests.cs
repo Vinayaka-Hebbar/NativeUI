@@ -142,7 +142,8 @@ internal static class TabControlTests
 
     public static void VerifyAlignmentAndAnimatedVerticalTabs()
     {
-        AnimationClock.AttachDriver();
+        IRenderTimer? previousTimer = MediaContext.Instance.RenderTimer;
+        MediaContext.Instance.RenderTimer = new MediaContextTests.TestRenderTimer();
         try
         {
             using TabSampleView sample = new();
@@ -193,7 +194,7 @@ internal static class TabControlTests
         }
         finally
         {
-            AnimationClock.DetachDriver();
+            MediaContext.Instance.RenderTimer = previousTimer;
         }
     }
 

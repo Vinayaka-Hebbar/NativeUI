@@ -302,7 +302,8 @@ internal static class OverlayManagerTests
         window.HandlePointerMoved(new Point(70, 70), isPressed: false);
         Assert.True(window.IsTextCursorActive);
 
-        AnimationClock.AttachDriver();
+        IRenderTimer? previousTimer = MediaContext.Instance.RenderTimer;
+        MediaContext.Instance.RenderTimer = new MediaContextTests.TestRenderTimer();
         try
         {
             window.HandlePointerPressed(new Point(70, 70));
@@ -316,7 +317,7 @@ internal static class OverlayManagerTests
         }
         finally
         {
-            AnimationClock.DetachDriver();
+            MediaContext.Instance.RenderTimer = previousTimer;
         }
     }
 

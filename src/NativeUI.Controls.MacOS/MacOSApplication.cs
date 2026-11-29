@@ -26,8 +26,9 @@ public class MacOSApplication : Application
         AppKitInterop.EnsureFrameworksLoaded();
         MacOSPlatformSettings.Instance.ThemeChanged += OnSystemThemeChanged;
         AnimationClock.IsMotionReduced = AppKitInterop.IsReduceMotionEnabled();
-        Dispatcher = MacOSDispatcher.Shared;
+        Dispatcher = new Dispatcher(MacOSDispatcher.Shared);
         Current = this;
+        MediaContext.Instance.RenderTimer ??= MacOSRenderTimer.Create();
     }
 
     /// <summary>

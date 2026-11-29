@@ -123,7 +123,7 @@ public abstract class Application : BindableObject
             }
 
             Application previous = s_current;
-            if (ReferenceEquals(value.Dispatcher, ImmediateDispatcher.Instance))
+            if (ReferenceEquals(value.Dispatcher, Dispatcher.Immediate))
             {
                 value.Dispatcher = previous.Dispatcher;
             }

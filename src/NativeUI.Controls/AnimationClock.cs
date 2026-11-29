@@ -12,7 +12,6 @@ internal static class AnimationClock
 {
     private static readonly Dictionary<IFrameTarget, Registration> s_registrations = new(ReferenceEqualityComparer.Instance);
     private static readonly Dictionary<UIElement, RootState> s_roots = new(ReferenceEqualityComparer.Instance);
-    private static int s_driverCount;
     private static bool s_isMotionReduced;
 
     /// <summary>
@@ -22,14 +21,14 @@ internal static class AnimationClock
     public static event Action<UIElement>? FrameRequested;
 
     /// <summary>
-    /// Gets whether desktop style animations are enabled by driver availability and application motion policy.
+    /// Gets whether desktop style animations are enabled by render timer availability and application motion policy.
     /// </summary>
     public static bool IsEnabled
     {
         get
         {
             VerifyAccess();
-            return s_driverCount > 0 && !s_isMotionReduced;
+            return MediaContext.Instance.RenderTimer is not null && !s_isMotionReduced;
         }
     }
 
@@ -99,29 +98,6 @@ internal static class AnimationClock
 
             throw;
         }
-    }
-
-    /// <summary>
-    /// Registers a desktop frame driver without changing the application motion policy.
-    /// </summary>
-    public static void AttachDriver()
-    {
-        VerifyAccess();
-        s_driverCount++;
-    }
-
-    /// <summary>
-    /// Removes a registered driver. Unbalanced removal is an error.
-    /// </summary>
-    public static void DetachDriver()
-    {
-        VerifyAccess();
-        if (s_driverCount == 0)
-        {
-            throw new InvalidOperationException("No animation frame driver is attached.");
-        }
-
-        s_driverCount--;
     }
 
     /// <summary>

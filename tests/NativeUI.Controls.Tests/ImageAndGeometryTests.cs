@@ -81,7 +81,7 @@ internal static class ImageAndGeometryTests
         PathGeometry first = Geometry.Parse("M0 0 L24 0 L12 24 Z");
         using Image image = new()
         {
-            Dispatcher = dispatcher,
+            Dispatcher = new Dispatcher(dispatcher),
             Source = new CompiledSvgSource(() =>
             {
                 factories++;
@@ -124,7 +124,7 @@ internal static class ImageAndGeometryTests
             "The resource URI must be replaced by a compiled factory using its logical resource name.");
         QueuedDispatcher dispatcher = new();
         Image preview = page.Preview;
-        preview.Dispatcher = dispatcher;
+        preview.Dispatcher = new Dispatcher(dispatcher);
         int opened = 0;
         int failed = 0;
         preview.ImageOpened += (_, _) => opened++;
@@ -283,7 +283,7 @@ internal static class ImageAndGeometryTests
         Assert.True(complete(), "Image operation did not complete.");
     }
 
-    private sealed class QueuedDispatcher : IDispatcher
+    private sealed class QueuedDispatcher : IDispatcherImpl
     {
         private readonly ConcurrentQueue<Action> _actions = new();
         public bool CheckAccess() => true;

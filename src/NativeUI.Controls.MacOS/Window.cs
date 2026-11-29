@@ -42,9 +42,6 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     private SkiaMetalLayer? _metalLayer;
     private MetalSceneRenderer? _sceneRenderer;
     private readonly int _ownerThreadId = Environment.CurrentManagedThreadId;
-    private nint _displayLink;
-    private bool _isFrameScheduled;
-    private bool _isAnimationDriver;
     private Dialog? _hostedDialog;
     private nint _inputBlocker;
     private KeyboardDevice? _keyboard;
@@ -204,7 +201,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     /// <inheritdoc />
     protected internal override void LoadImage(Image image)
     {
-        if (ReferenceEquals(image.Dispatcher, ImmediateDispatcher.Instance))
+        if (ReferenceEquals(image.Dispatcher, Dispatcher.Immediate))
         {
             image.Dispatcher = Application.Current.Dispatcher;
         }
@@ -336,14 +333,6 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     {
         AppKitInterop.EnsureFrameworksLoaded();
 
-        // Attaching first lets the style sync below start the animations of elements styled before the window existed.
-        if (AppKitInterop.IsDisplayLinkSupported())
-        {
-            AnimationClock.AttachDriver();
-            _isAnimationDriver = true;
-            AnimationClock.FrameRequested += OnFrameRequested;
-        }
-
         SyncContentStyle();
 
         AppKitInterop.CGRect rect = new(120, 120, Width, Height);
@@ -378,43 +367,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
         AppKitInterop.InstallPointerTracking(_nsWindow, _nsView);
         AppKitInterop.SendMessageVoid(_nsWindow, AppKitInterop.GetSelector("setAutorecalculatesKeyViewLoop:"), true);
         _ = AppKitInterop.SendMessage(_nsWindow, AppKitInterop.GetSelector("makeFirstResponder:"), _nsView);
-        _displayLink = AppKitInterop.CreateDisplayLink(_nsView);
-        if (RootVisual is not null && AnimationClock.HasActiveAnimations(RootVisual))
-        {
-            OnFrameRequested(RootVisual);
-        }
-    }
-
-    /// <summary>
-    /// Renders the frame scheduled for this screen refresh.
-    /// </summary>
-    internal void HandleDisplayRefresh()
-    {
-        // A tick invalidates only the windows whose content changed, so other windows draw nothing.
-        if (RootVisual is not null)
-        {
-            AnimationClock.Tick(RootVisual);
-        }
-
-        if (_isFrameScheduled)
-        {
-            _isFrameScheduled = false;
-            UpdateFrame();
-        }
-
-        bool hasActiveAnimations = RootVisual is not null && AnimationClock.HasActiveAnimations(RootVisual);
-        if (!_isFrameScheduled && !hasActiveAnimations && _displayLink != nint.Zero)
-        {
-            AppKitInterop.SendMessageVoid(_displayLink, AppKitInterop.GetSelector("setPaused:"), true);
-        }
-    }
-
-    private void OnFrameRequested(UIElement root)
-    {
-        if (_displayLink != nint.Zero && ReferenceEquals(root, RootVisual))
-        {
-            AppKitInterop.SendMessageVoid(_displayLink, AppKitInterop.GetSelector("setPaused:"), false);
-        }
+        StartRendering();
     }
 
     /// <summary>
@@ -1168,19 +1121,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             DetachKeyboard();
         }
 
-        if (_isAnimationDriver)
-        {
-            _isAnimationDriver = false;
-            AnimationClock.FrameRequested -= OnFrameRequested;
-            AnimationClock.DetachDriver();
-        }
-
-        if (_displayLink != nint.Zero)
-        {
-            _ = AppKitInterop.SendMessage(_displayLink, AppKitInterop.GetSelector("invalidate"));
-            _ = AppKitInterop.SendMessage(_displayLink, AppKitInterop.GetSelector("release"));
-            _displayLink = nint.Zero;
-        }
+        StopRendering();
 
         if (_nsView != nint.Zero)
         {
@@ -1934,8 +1875,8 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
 
         if (Environment.CurrentManagedThreadId != _ownerThreadId)
         {
-            IDispatcher dispatcher = Application.Current.Dispatcher;
-            if (ReferenceEquals(dispatcher, ImmediateDispatcher.Instance))
+            Dispatcher dispatcher = Application.Current.Dispatcher;
+            if (ReferenceEquals(dispatcher, Dispatcher.Immediate))
             {
                 _isFrameDirty = true;
             }
@@ -1953,19 +1894,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             return;
         }
 
-        // A shown window renders at most once per screen refresh; any number of invalidations before it share one frame.
-        if (_displayLink != nint.Zero)
-        {
-            if (!_isFrameScheduled)
-            {
-                _isFrameScheduled = true;
-                AppKitInterop.SendMessageVoid(_displayLink, AppKitInterop.GetSelector("setPaused:"), false);
-            }
-
-            return;
-        }
-
-        UpdateFrame();
+        base.InvalidateRender();
     }
 
     /// <summary>
@@ -1994,14 +1923,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
         if (_isFrameDirty)
         {
             _isFrameDirty = false;
-            if (_displayLink != nint.Zero)
-            {
-                InvalidateFrame();
-            }
-            else
-            {
-                RenderInvalidatedFrame();
-            }
+            InvalidateFrame();
         }
     }
 

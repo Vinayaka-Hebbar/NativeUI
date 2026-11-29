@@ -13,7 +13,7 @@ public sealed class HtmlDomCanvas : HtmlDomElement
 {
     private readonly CanvasView _canvasView;
     private JSObject? _resizeObserver;
-    private int? _renderRequestId;
+    private bool _isRenderValid = true;
 
     internal HtmlDomCanvas(CanvasView canvasView, JSObject? element)
         : base(canvasView, element, "canvas")
@@ -29,7 +29,7 @@ public sealed class HtmlDomCanvas : HtmlDomElement
         if (Element is JSObject element)
         {
             // The observer reports the first size once the element is connected and visible.
-            _resizeObserver = CanvasInterop.ObserveResize(element, ScheduleRender);
+            _resizeObserver = CanvasInterop.ObserveResize(element, Invalidate);
         }
     }
 
@@ -37,12 +37,6 @@ public sealed class HtmlDomCanvas : HtmlDomElement
     protected override void OnDisposing()
     {
         _canvasView.VisualInvalidated -= OnVisualInvalidated;
-        if (_renderRequestId is int requestId)
-        {
-            DomInterop.CancelAnimationFrame(requestId);
-            _renderRequestId = null;
-        }
-
         if (_resizeObserver is JSObject observer)
         {
             _resizeObserver = null;
@@ -57,30 +51,29 @@ public sealed class HtmlDomCanvas : HtmlDomElement
 
     private void OnVisualInvalidated(object? sender, EventArgs e)
     {
-        ScheduleRender();
+        Invalidate();
     }
 
-    private void ScheduleRender()
+    /// <summary>
+    /// Schedules this canvas to draw in the next frame.
+    /// </summary>
+    private void Invalidate()
     {
-        if (IsDisposed || Element is null || _renderRequestId is not null)
+        if (_isRenderValid && !IsDisposed && Element is not null)
         {
-            return;
-        }
-
-        _renderRequestId = DomInterop.RequestAnimationFrame(OnAnimationFrame);
-    }
-
-    private void OnAnimationFrame()
-    {
-        _renderRequestId = null;
-        if (!IsDisposed)
-        {
-            Render();
+            _isRenderValid = false;
+            MediaContext.Instance.BeginInvokeOnRender(Render);
         }
     }
 
     private void Render()
     {
+        _isRenderValid = true;
+        if (IsDisposed)
+        {
+            return;
+        }
+
         if (Element is not JSObject element)
         {
             return;

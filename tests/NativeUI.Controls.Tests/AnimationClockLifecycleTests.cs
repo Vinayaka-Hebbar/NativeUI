@@ -263,13 +263,13 @@ internal static class AnimationClockLifecycleTests
 
     public static void VerifyDispatcherAccess()
     {
-        IDispatcher previousDispatcher = Application.Current.Dispatcher;
+        Dispatcher previousDispatcher = Application.Current.Dispatcher;
         TestDispatcher dispatcher = new();
         using View root = new();
         using IDisposable attachment = AnimationClock.AttachRoot(root);
         FrameTarget target = new(root);
         AnimationClock.Add(target);
-        Application.Current.Dispatcher = dispatcher;
+        Application.Current.Dispatcher = new Dispatcher(dispatcher);
         try
         {
             Action[] operations =
@@ -279,7 +279,7 @@ internal static class AnimationClockLifecycleTests
                 () => AnimationClock.Add(target),
                 () => AnimationClock.Remove(target),
                 attachment.Dispose,
-                AnimationClock.AttachDriver,
+                () => _ = AnimationClock.IsEnabled,
                 () => AnimationClock.IsMotionReduced = true
             ];
             dispatcher.HasAccess = false;
@@ -317,35 +317,20 @@ internal static class AnimationClockLifecycleTests
     public static void VerifyDriverMotionPolicyAndBalancedRemoval()
     {
         bool originalMotion = AnimationClock.IsMotionReduced;
-        int attached = 0;
+        IRenderTimer? previousTimer = MediaContext.Instance.RenderTimer;
         try
         {
             AnimationClock.IsMotionReduced = true;
-            AnimationClock.AttachDriver();
-            attached++;
-            AnimationClock.AttachDriver();
-            attached++;
-            Assert.False(AnimationClock.IsEnabled);
-            AnimationClock.DetachDriver();
-            attached--;
+            MediaContext.Instance.RenderTimer = new MediaContextTests.TestRenderTimer();
             Assert.False(AnimationClock.IsEnabled);
             AnimationClock.IsMotionReduced = false;
             Assert.True(AnimationClock.IsEnabled);
-            AnimationClock.DetachDriver();
-            attached--;
-            ExpectFailure(AnimationClock.DetachDriver);
+            MediaContext.Instance.RenderTimer = null;
             Assert.False(AnimationClock.IsEnabled);
-            AnimationClock.AttachDriver();
-            attached++;
-            Assert.True(AnimationClock.IsEnabled);
         }
         finally
         {
-            while (attached-- > 0)
-            {
-                AnimationClock.DetachDriver();
-            }
-
+            MediaContext.Instance.RenderTimer = previousTimer;
             AnimationClock.IsMotionReduced = originalMotion;
         }
     }
@@ -365,7 +350,7 @@ internal static class AnimationClockLifecycleTests
         Assert.True(failed, "The operation should have rejected the failure path.");
     }
 
-    private sealed class TestDispatcher : IDispatcher
+    private sealed class TestDispatcher : IDispatcherImpl
     {
         public bool HasAccess { get; set; } = true;
 

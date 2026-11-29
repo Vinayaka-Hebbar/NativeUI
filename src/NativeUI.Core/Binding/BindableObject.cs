@@ -30,7 +30,7 @@ public abstract class BindableObject : IDisposable
     /// <summary>
     /// Gets or sets the UI thread dispatcher used to marshal bound property changes.
     /// </summary>
-    public IDispatcher Dispatcher { get; set; } = ImmediateDispatcher.Instance;
+    public Dispatcher Dispatcher { get; set; } = Dispatcher.Immediate;
 
     /// <summary>
     /// Gets or sets the data context used as the default source for bindings on this object and its descendants.

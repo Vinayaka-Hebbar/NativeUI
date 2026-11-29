@@ -141,11 +141,6 @@ internal static class LayoutManagerTests
 
     private sealed class TestSource(List<string> phases) : PresentationSource
     {
-        public void RunFrame()
-        {
-            UpdateFrame();
-        }
-
         protected override void Render()
         {
             phases.Add("render");

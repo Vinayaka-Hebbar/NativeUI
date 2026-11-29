@@ -19,7 +19,7 @@ public abstract class PresentationSource : IDisposable
     protected PresentationSource()
     {
         LayoutManager = new LayoutManager(this);
-        Dispatcher = ImmediateDispatcher.Instance;
+        Dispatcher = Dispatcher.Immediate;
     }
 
     /// <summary>
@@ -30,7 +30,7 @@ public abstract class PresentationSource : IDisposable
     /// <summary>
     /// Gets the dispatcher that runs every event, layout pass, and frame of the presented tree.
     /// </summary>
-    public IDispatcher Dispatcher { get; protected init; }
+    public Dispatcher Dispatcher { get; protected init; }
 
     /// <summary>
     /// Gets or sets the theme of the presented tree. <see cref="Theme.Default"/> follows the application.
@@ -139,10 +139,45 @@ public abstract class PresentationSource : IDisposable
     }
 
     /// <summary>
-    /// Requests a frame.
+    /// Requests a frame in which this source updates, through <see cref="MediaContext"/>.
     /// </summary>
     protected internal virtual void InvalidateRender()
     {
+        MediaContext.Instance.InvalidateRender(this);
+    }
+
+    /// <summary>
+    /// Schedules <paramref name="callback"/> to run once with the frame time in the next frame.
+    /// </summary>
+    public void RequestAnimationFrame(Action<TimeSpan> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        Dispatcher.VerifyAccess();
+        MediaContext.Instance.RequestAnimationFrame(callback);
+    }
+
+    /// <summary>
+    /// Starts receiving frames.
+    /// </summary>
+    protected void StartRendering()
+    {
+        MediaContext.Instance.AddPresentationSource(this);
+    }
+
+    /// <summary>
+    /// Stops receiving frames.
+    /// </summary>
+    protected void StopRendering()
+    {
+        MediaContext.Instance.RemovePresentationSource(this);
+    }
+
+    /// <summary>
+    /// Updates and presents this source for the current frame.
+    /// </summary>
+    internal void RunFrame()
+    {
+        UpdateFrame();
     }
 
     /// <summary>

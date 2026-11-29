@@ -244,22 +244,39 @@ internal static partial class AppKitInterop
     }
 
     /// <summary>
-    /// Returns a retained, paused display link that calls <paramref name="nsView"/> on the main run loop at the refresh
-    /// rate of its screen, or <see cref="nint.Zero"/> before macOS 14, which has no view display link. The view must be in a window.
+    /// Creates a retained, paused display link on the main screen that invokes <paramref name="selector"/> on
+    /// <paramref name="target"/> in common run loop modes, or returns <see cref="nint.Zero"/> before macOS 14.
     /// </summary>
-    public static nint CreateDisplayLink(nint nsView)
+    public static nint CreateScreenDisplayLink(nint target, nint selector)
     {
-        nint selector = GetSelector("displayLinkWithTarget:selector:");
-        if ((SendMessage(nsView, GetSelector("respondsToSelector:"), selector) & 0xFF) == 0)
+        nint screen = SendMessage(GetClass("NSScreen"), GetSelector("mainScreen"));
+        if (screen == nint.Zero)
+        {
+            nint screens = SendMessage(GetClass("NSScreen"), GetSelector("screens"));
+            screen = SendMessage(screens, GetSelector("firstObject"));
+        }
+
+        if (screen == nint.Zero)
         {
             return nint.Zero;
         }
 
-        nint displayLink = SendMessage(nsView, selector, nsView, GetSelector("nativeUIDisplayLinkFired:"));
+        nint displayLinkSelector = GetSelector("displayLinkWithTarget:selector:");
+        if ((SendMessage(screen, GetSelector("respondsToSelector:"), displayLinkSelector) & 0xFF) == 0)
+        {
+            return nint.Zero;
+        }
+
+        nint displayLink = SendMessage(screen, displayLinkSelector, target, selector);
+        if (displayLink == nint.Zero)
+        {
+            return nint.Zero;
+        }
+
         _ = SendMessage(displayLink, GetSelector("retain"));
         SendMessageVoid(displayLink, GetSelector("setPaused:"), true);
 
-        // Common modes keep frames coming during scroll gestures and live resizing.
+        // Common modes keep frames active during scroll gestures and live resizing.
         _ = SendMessage(
             displayLink,
             GetSelector("addToRunLoop:forMode:"),
@@ -484,7 +501,6 @@ internal static partial class AppKitInterop
         delegate* unmanaged[Cdecl]<nint, nint, nint, void> windowDidResignKeyPtr = &OnWindowDidResignKey;
         delegate* unmanaged[Cdecl]<nint, nint, nint, void> windowDidResizePtr = &OnWindowDidResize;
         delegate* unmanaged[Cdecl]<nint, nint, nint, void> windowWillClosePtr = &OnWindowWillClose;
-        delegate* unmanaged[Cdecl]<nint, nint, nint, void> displayLinkFiredPtr = &OnDisplayLinkFired;
         delegate* unmanaged[Cdecl]<nint, nint, nint, void> keyDownPtr = &OnKeyDown;
         delegate* unmanaged[Cdecl]<nint, nint, nint, void> keyUpPtr = &OnKeyUp;
         delegate* unmanaged[Cdecl]<nint, nint, nint, byte> performKeyEquivPtr = &OnPerformKeyEquivalent;
@@ -507,7 +523,6 @@ internal static partial class AppKitInterop
         _ = ClassAddMethod(subClass, GetSelector("nativeUIWindowDidResignKey:"), (nint)windowDidResignKeyPtr, "v@:@");
         _ = ClassAddMethod(subClass, GetSelector("nativeUIWindowDidResize:"), (nint)windowDidResizePtr, "v@:@");
         _ = ClassAddMethod(subClass, GetSelector("nativeUIWindowWillClose:"), (nint)windowWillClosePtr, "v@:@");
-        _ = ClassAddMethod(subClass, GetSelector("nativeUIDisplayLinkFired:"), (nint)displayLinkFiredPtr, "v@:@");
         _ = ClassAddMethod(subClass, GetSelector("keyDown:"), (nint)keyDownPtr, "v@:@");
         _ = ClassAddMethod(subClass, GetSelector("keyUp:"), (nint)keyUpPtr, "v@:@");
         _ = ClassAddMethod(subClass, GetSelector("performKeyEquivalent:"), (nint)performKeyEquivPtr, "c@:@");
@@ -803,15 +818,6 @@ internal static partial class AppKitInterop
         {
             CGRect bounds = GetBounds(self);
             window.HandleResized(new Size(bounds.Size.Width, bounds.Size.Height));
-        }
-    }
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void OnDisplayLinkFired(nint self, nint cmd, nint displayLink)
-    {
-        if (s_viewToWindow.TryGetValue(self, out Window? window))
-        {
-            window.HandleDisplayRefresh();
         }
     }
 

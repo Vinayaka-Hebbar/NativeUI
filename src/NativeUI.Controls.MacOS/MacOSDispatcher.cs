@@ -6,7 +6,7 @@ using NativeUI.Core;
 namespace NativeUI.Controls.MacOS;
 
 /// <summary>Marshals UI work to the AppKit main queue.</summary>
-public sealed unsafe partial class MacOSDispatcher : IDispatcher
+public sealed unsafe partial class MacOSDispatcher : IDispatcherImpl
 {
     private const string SystemLibrary = "/usr/lib/libSystem.B.dylib";
     private static readonly nint MainQueue = NativeLibrary.GetExport(NativeLibrary.Load("/usr/lib/system/libdispatch.dylib"), "_dispatch_main_q");

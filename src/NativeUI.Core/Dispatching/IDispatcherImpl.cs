@@ -1,9 +1,9 @@
 namespace NativeUI.Core;
 
 /// <summary>
-/// Provides UI-thread marshaling for observable property updates and UI mutations.
+/// Provides the platform's UI-thread operations behind a <see cref="Dispatcher"/>.
 /// </summary>
-public interface IDispatcher
+public interface IDispatcherImpl
 {
     /// <summary>
     /// Gets a value indicating whether the caller is currently executing on the UI thread.

@@ -30,7 +30,7 @@ internal sealed class HtmlDomRoot : PresentationSource
     private JSObject? _rootElement;
     private AdoptedStyleSheet? _styleSheet;
     private IDisposable? _animationRoot;
-    private int? _clockRequestId;
+    private bool _isRendering;
     private bool _disposed;
 
     /// <summary>
@@ -199,14 +199,13 @@ internal sealed class HtmlDomRoot : PresentationSource
             DomInterop.SetFocusDispatcher(_rootElement, OnFocus);
             DomInterop.SetKeyDispatcher(_rootElement, OnKeyEvent);
             DomInterop.SetResizeDispatcher(_rootElement, OnResize);
-            AnimationClock.FrameRequested += OnFrameRequested;
-            root.VisualInvalidated += OnVisualInvalidated;
             Application.Current.CurrentThemeChanged += OnCurrentThemeChanged;
             UpdateThemeAttribute();
 
             _rootDom = AdoptOrCreatePeer(root, _rootElement, 0);
             _rootDom.Attach();
-            ScheduleClockTick();
+            _isRendering = true;
+            StartRendering();
         }
         catch
         {
@@ -270,13 +269,12 @@ internal sealed class HtmlDomRoot : PresentationSource
         try
         {
             Application.Current.CurrentThemeChanged -= OnCurrentThemeChanged;
-            AnimationClock.FrameRequested -= OnFrameRequested;
-            if (RootVisual is not null)
+            if (_isRendering)
             {
-                RootVisual.VisualInvalidated -= OnVisualInvalidated;
+                _isRendering = false;
+                StopRendering();
             }
 
-            CancelClockTick();
 
             // Disconnecting the native-ui element removes its pointer listeners.
             if (_rootElement is not null)
@@ -433,8 +431,6 @@ internal sealed class HtmlDomRoot : PresentationSource
                 DomInterop.SetFocusDispatcher(_rootElement, OnFocus);
                 DomInterop.SetKeyDispatcher(_rootElement, OnKeyEvent);
                 DomInterop.SetResizeDispatcher(_rootElement, OnResize);
-                AnimationClock.FrameRequested += OnFrameRequested;
-                root.VisualInvalidated += OnVisualInvalidated;
 
                 Application.Current.CurrentThemeChanged += OnCurrentThemeChanged;
                 UpdateThemeAttribute();
@@ -446,7 +442,8 @@ internal sealed class HtmlDomRoot : PresentationSource
             {
                 DomInterop.AppendChild(_rootElement, element);
                 DomInterop.AppendChild(_container, _rootElement);
-                ScheduleClockTick();
+                _isRendering = true;
+                StartRendering();
             }
         }
         catch
@@ -616,61 +613,6 @@ internal sealed class HtmlDomRoot : PresentationSource
                     element.UpdateRenderedBounds(new Rect(current.X, current.Y, width, height));
                 }
             }
-        }
-    }
-
-    /// <summary>
-    /// Requests the next screen refresh for frame targets. The browser runs CSS animations itself, so this root never
-    /// attaches as a clock driver and style animations stay off.
-    /// </summary>
-    private void OnFrameRequested(UIElement root)
-    {
-        if (ReferenceEquals(root, RootVisual))
-        {
-            ScheduleClockTick();
-        }
-    }
-
-    private void ScheduleClockTick()
-    {
-        if (_disposed || _rootDom is null || RootVisual is null || !AnimationClock.HasActiveAnimations(RootVisual))
-        {
-            CancelClockTick();
-            return;
-        }
-
-        _clockRequestId ??= DomInterop.RequestAnimationFrame(OnClockFrame);
-    }
-
-    private void CancelClockTick()
-    {
-        if (_clockRequestId is int requestId)
-        {
-            DomInterop.CancelAnimationFrame(requestId);
-            _clockRequestId = null;
-        }
-    }
-
-    private void OnVisualInvalidated(object? sender, EventArgs e)
-    {
-        ScheduleClockTick();
-    }
-
-    private void OnClockFrame()
-    {
-        _clockRequestId = null;
-        if (_disposed || _rootDom is null || RootVisual is null)
-        {
-            return;
-        }
-
-        try
-        {
-            AnimationClock.Tick(RootVisual);
-        }
-        finally
-        {
-            ScheduleClockTick();
         }
     }
 
