@@ -72,3 +72,5 @@
 :where(native-ui nui-accordion, native-ui nui-accordionitem) { display: flex; flex-direction: column; }
 :where(native-ui nui-accordionitem [data-nui-part="trigger"]) { cursor: pointer; user-select: none; }
 :where(native-ui nui-accordionitem [data-nui-part="trigger"]:focus) { outline: none; }
+:where(native-ui nui-calendar, native-ui nui-datepicker) { width: fit-content; display: block; }
+:where(native-ui nui-calendar [data-nui-part="day"]) { cursor: pointer; user-select: none; text-align: center; }

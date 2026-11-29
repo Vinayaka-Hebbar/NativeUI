@@ -32,6 +32,16 @@ if (args.Contains("--inlines"))
     ]);
 }
 
+if (args.Contains("--datepicker"))
+{
+    return TestRunner.RunSuite("DatePicker",
+    [
+        ("Calendar supports single, multiple, and range selection with bounds", CalendarAndDatePickerTests.VerifyCalendarSelectionModesAndBounds),
+        ("Calendar keyboard navigation moves days and months", CalendarAndDatePickerTests.VerifyCalendarKeyboardNavigation),
+        ("DatePicker parses culture dates, syncs popup calendar, and validates", CalendarAndDatePickerTests.VerifyDatePickerParsingPopupAndValidation)
+    ]);
+}
+
 if (args.Contains("--outline-and-selectors"))
 {
     return TestRunner.RunSuite("OutlineAndSelectors",
@@ -239,6 +249,9 @@ int exitCode = TestRunner.RunSuite("NativeUI.Controls.Tests",
     ("MediaContext runs nested render callbacks in the same frame and enforces the loop limit", MediaContextTests.VerifyReentrantRenderCallbackAndLoopLimit),
     ("CSS outline properties resolve across normal and suppressed states", OutlineAndSelectorTests.VerifyCssOutlineAndStyleProperties),
     ("StyleSheet bucketed selector resolution reflects rule additions", OutlineAndSelectorTests.VerifyBucketedStyleSheetResolution),
+    ("Calendar supports single, multiple, and range selection with bounds", CalendarAndDatePickerTests.VerifyCalendarSelectionModesAndBounds),
+    ("Calendar keyboard navigation moves days and months", CalendarAndDatePickerTests.VerifyCalendarKeyboardNavigation),
+    ("DatePicker parses culture dates, syncs popup calendar, and validates", CalendarAndDatePickerTests.VerifyDatePickerParsingPopupAndValidation),
     ("Forms validate, submit, gate commands, and reset through bindings", FormTests.VerifySubmissionAndReset),
     ("Fieldsets preserve the first legend exemption and ancestor restrictions", FormTests.VerifyFieldsetLegendSemantics),
     ("Binding errors work outside forms and unsubscribe when sources change", FormTests.VerifyIndependentBindingErrors),

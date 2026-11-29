@@ -1,0 +1,15 @@
+<View xmlns="urn:nativeui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      x:Class="NativeUI.Sample.DatePickerSampleView"
+      Class="datepicker-page">
+    <StackPanel Orientation="Vertical" Spacing="12">
+        <Text Class="datepicker-title" Value="DatePicker &amp; Calendar" />
+        <Text Class="datepicker-description" Value="Culture-formatted date input paired with a popover calendar, plus standalone calendar selection." />
+
+        <Text Class="datepicker-heading" Value="DatePicker" />
+        <DatePicker Placeholder="YYYY-MM-DD" Format="yyyy-MM-dd" />
+
+        <Text Class="datepicker-heading" Value="Calendar" />
+        <Calendar SelectionMode="Single" />
+    </StackPanel>
+</View>

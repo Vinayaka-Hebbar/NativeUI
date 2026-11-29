@@ -213,6 +213,8 @@ public partial class HtmlDomElement : IElementHandler, IDisposable
             TabControl tabs => new HtmlDomTabControl(tabs, element, tagName),
             TabItem tab => new HtmlDomTabItem(tab, element, tagName),
             AccordionItem accordionItem => new HtmlDomAccordionItem(accordionItem, element, tagName),
+            Calendar calendar => new HtmlDomCalendar(calendar, element, tagName),
+            DatePicker datePicker => new HtmlDomDatePicker(datePicker, element, tagName),
             Select select => new HtmlDomSelect(select, element, tagName),
             Selector selector => new HtmlDomSelector(selector, element, tagName),
             ListItem listItem => new HtmlDomListItem(listItem, element, tagName),

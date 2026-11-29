@@ -66,6 +66,23 @@ internal static class Icons
         }
     ]);
 
+    internal static readonly PathGeometry ChevronLeft = new(
+    [
+        new PathFigure
+        {
+            StartPoint = new Point(10, 3),
+            IsClosed = true,
+            Segments =
+            [
+                new LineSegment(new Point(5, 8)),
+                new LineSegment(new Point(10, 13)),
+                new LineSegment(new Point(11.25, 11.75)),
+                new LineSegment(new Point(7.5, 8)),
+                new LineSegment(new Point(11.25, 4.25))
+            ]
+        }
+    ]);
+
     internal static readonly PathGeometry ChevronRight = new(
     [
         new PathFigure
@@ -79,6 +96,39 @@ internal static class Icons
                 new LineSegment(new Point(4.75, 11.75)),
                 new LineSegment(new Point(8.5, 8)),
                 new LineSegment(new Point(4.75, 4.25))
+            ]
+        }
+    ]);
+
+    /// <summary>
+    /// Gets the calendar icon geometry used by date pickers.
+    /// </summary>
+    internal static readonly PathGeometry Calendar = new(
+    [
+        new PathFigure
+        {
+            StartPoint = new Point(5, 1.5),
+            Segments = [new LineSegment(new Point(5, 4))]
+        },
+        new PathFigure
+        {
+            StartPoint = new Point(11, 1.5),
+            Segments = [new LineSegment(new Point(11, 4))]
+        },
+        new PathFigure
+        {
+            StartPoint = new Point(2.5, 6.5),
+            Segments = [new LineSegment(new Point(13.5, 6.5))]
+        },
+        new PathFigure
+        {
+            StartPoint = new Point(2.5, 3),
+            IsClosed = true,
+            Segments =
+            [
+                new LineSegment(new Point(13.5, 3)),
+                new LineSegment(new Point(13.5, 13.5)),
+                new LineSegment(new Point(2.5, 13.5))
             ]
         }
     ]);

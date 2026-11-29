@@ -1,0 +1,101 @@
+.datepicker-page {
+    --background: #ffffff;
+    --foreground: #0a0a0a;
+    --muted: #f5f5f5;
+    --muted-foreground: #737373;
+    --border: #e5e5e5;
+    --primary: #2563eb;
+    --primary-foreground: #ffffff;
+    padding: 24px;
+    gap: 16px;
+    color: var(--foreground);
+}
+
+@media (prefers-color-scheme: dark) {
+    .datepicker-page {
+        --background: #0a0a0a;
+        --foreground: #fafafa;
+        --muted: #262626;
+        --muted-foreground: #a3a3a3;
+        --border: #404040;
+        --primary: #60a5fa;
+        --primary-foreground: #0a0a0a;
+    }
+}
+
+.datepicker-title {
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.datepicker-description {
+    color: var(--muted-foreground);
+}
+
+.datepicker-heading {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+datepicker::part(field) {
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: 6px;
+    background-color: var(--background);
+}
+
+datepicker::part(input) {
+    min-width: 140px;
+    padding: 8px 12px 8px 0;
+    background-color: transparent;
+    color: var(--foreground);
+}
+
+datepicker::part(trigger) {
+    padding: 8px 10px;
+    background-color: transparent;
+    color: var(--foreground);
+}
+
+calendar {
+    padding: 12px;
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: 8px;
+    background-color: var(--background);
+    width: 280px;
+}
+
+calendar::part(header) {
+    font-weight: 600;
+    text-align: center;
+}
+
+calendar::part(previous),
+calendar::part(next) {
+    padding: 4px 10px;
+    border-radius: 6px;
+}
+
+calendar::part(previous):hover,
+calendar::part(next):hover {
+    background-color: var(--muted);
+}
+
+calendar::part(day) {
+    padding: 6px;
+    border-radius: 6px;
+}
+
+calendar::part(day):hover {
+    background-color: var(--muted);
+}
+
+calendar::part(day):selected {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+
+calendar::part(day)[data-outside-month] {
+    color: var(--muted-foreground);
+}

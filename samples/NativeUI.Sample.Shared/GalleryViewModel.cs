@@ -157,6 +157,12 @@ public partial class GalleryViewModel : ObservableObject
                 Name = "Accordion",
                 Tag = "Accordion",
                 IconData = Geometry.Parse("M4 6h16v3H4V6zm0 5h16v3H4v-3zm0 5h16v3H4v-3z")
+            },
+            new NavigationItemViewModel
+            {
+                Name = "DatePicker",
+                Tag = "DatePicker",
+                IconData = Geometry.Parse("M7 2v2M17 2v2M3 8h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z")
             }
         ];
 
@@ -232,6 +238,7 @@ public partial class GalleryViewModel : ObservableObject
             "Popups" => new PopupSampleView(),
             "Tabs" => new TabSampleView(),
             "Accordion" => new AccordionSampleView(),
+            "DatePicker" => new DatePickerSampleView(),
             "Collections" => new CollectionSampleView(),
             "Dialog" => new DialogSampleView(),
             "Animation" => new AnimationSampleView(),
