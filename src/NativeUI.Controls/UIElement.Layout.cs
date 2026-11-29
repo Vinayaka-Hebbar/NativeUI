@@ -46,6 +46,7 @@ public abstract partial class UIElement : ILayoutNode
             if (state.IsRelayoutBoundary || element._parent is null)
             {
                 PresentationSource.FromVisual(this)?.LayoutManager.InvalidateMeasure(element);
+                MarkAncestorsDirtyDescendant(element._parent);
                 break;
             }
         }
@@ -70,11 +71,28 @@ public abstract partial class UIElement : ILayoutNode
             if (state.IsRelayoutBoundary || element._parent is null)
             {
                 PresentationSource.FromVisual(this)?.LayoutManager.InvalidateArrange(element);
+                MarkAncestorsDirtyDescendant(element._parent);
                 break;
             }
         }
 
         InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Marks <see cref="LayoutState.HasDirtyDescendant"/> up the ancestor chain when invalidation stops at a relayout boundary.
+    /// </summary>
+    private static void MarkAncestorsDirtyDescendant(UIElement? ancestor)
+    {
+        for (UIElement? current = ancestor; current is not null; current = current._parent)
+        {
+            if (current._layoutState is not { HasDirtyDescendant: false } state)
+            {
+                break;
+            }
+
+            state.HasDirtyDescendant = true;
+        }
     }
 
     /// <summary>

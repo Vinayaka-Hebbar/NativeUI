@@ -1343,13 +1343,14 @@ public abstract partial class UIElement : BindableObject, IUIElement
 
         PresentationSource? source = root.PresentationSource;
         InputManager.Current.ReleasePointerCaptures(this);
-        VisualRoot = null;
         InputManager.Current.PrimaryKeyboardDevice.ClearFocus(this);
-        if (VisualRoot is null)
+        if (!ReferenceEquals(VisualRoot, root))
         {
-            OnDetachedFromVisualTree();
+            return;
         }
 
+        VisualRoot = null;
+        OnDetachedFromVisualTree();
         source?.ReleaseNodeId(this);
     }
 
@@ -1428,6 +1429,8 @@ public abstract partial class UIElement : BindableObject, IUIElement
 
             _animator?.Cancel();
             _animator = null;
+            Handler?.Dispose();
+            Handler = null;
             ReleaseLayoutText();
             _routedHandlers?.Dispose();
             _routedHandlers = null;

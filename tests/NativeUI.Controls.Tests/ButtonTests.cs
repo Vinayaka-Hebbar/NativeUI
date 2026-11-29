@@ -116,7 +116,7 @@ internal static class ButtonTests
             CommandParameter = "TestParam"
         };
 
-        Assert.True(button.IsEnabled);
+        Assert.True(button.IsEffectivelyEnabled);
         Assert.False(button.States.HasFlag(ElementStates.Disabled));
 
         button.PerformClick();
@@ -125,7 +125,7 @@ internal static class ButtonTests
 
         // Disable command and verify IsEnabled updates
         command.SetCanExecute(false);
-        Assert.False(button.IsEnabled);
+        Assert.False(button.IsEffectivelyEnabled);
         Assert.True(button.States.HasFlag(ElementStates.Disabled));
 
         command.Executed = false;

@@ -92,9 +92,9 @@ static void TestXamlEmitterCleanSyntaxFactoryOutput()
     Assert.Contains("namespace NativeUI.Sample.Shared;", emittedCSharp);
     Assert.Contains("public partial class HelloView : View", emittedCSharp);
     Assert.Contains("partial void AttachStyles();", emittedCSharp);
-    Assert.Contains("Class = [\"card\"];", emittedCSharp);
+    Assert.Contains("Class = \"card\";", emittedCSharp);
     Assert.Contains("AttachStyles();", emittedCSharp);
-    Assert.Contains("TitleText.Class = [\"title\"];", emittedCSharp);
+    Assert.Contains("TitleText.Class = \"title\";", emittedCSharp);
     Assert.Contains("public Text TitleText { get; private set; } = null!;", emittedCSharp);
     Assert.Contains("CompiledBinding.Create(\"Title\", static (HelloViewModel source) => source.Title, null, BindingMode.OneWay)", emittedCSharp);
     Assert.False(emittedCSharp.Contains("global::", StringComparison.Ordinal), "Generated C# must not contain global:: clutter.");
@@ -110,10 +110,10 @@ static void TestXamlEmitterClassCollectionExpressions()
 
     string emittedCSharp = XamlEmitter.Emit(doc);
 
-    Assert.Contains("Class = [\"card\"];", emittedCSharp);
-    Assert.Contains("SingleClassText.Class = [\"badge\"];", emittedCSharp);
-    Assert.Contains("MultiClassText.Class = [\"badge\", \"test\"];", emittedCSharp);
-    Assert.Contains("EmptyClassText.Class = [];", emittedCSharp);
+    Assert.Contains("Class = \"card\";", emittedCSharp);
+    Assert.Contains("SingleClassText.Class = \"badge\";", emittedCSharp);
+    Assert.Contains("MultiClassText.Class = \"badge test\";", emittedCSharp);
+    Assert.Contains("EmptyClassText.Class = \"\";", emittedCSharp);
 }
 
 static void TestXamlEmitterLiteralsUsePropertyTypes()
@@ -128,7 +128,7 @@ static void TestXamlEmitterLiteralsUsePropertyTypes()
     Assert.Contains("Id = \"true\";", emittedCSharp);
     Assert.Contains("IsVisible = false;", emittedCSharp);
     Assert.Contains("ClipToBounds = true;", emittedCSharp);
-    Assert.Contains("Class = [\"first\", \"second\", \"third\"];", emittedCSharp);
+    Assert.Contains("Class = \"first\\tsecond\\nthird\";", emittedCSharp);
     Assert.Contains("BooleanLikeText.Value = \"true\";", emittedCSharp);
     Assert.Contains("BooleanLikeText.AriaLabel = \"False\";", emittedCSharp);
     Assert.Contains("BooleanLikeButton.Text = \"false\";", emittedCSharp);

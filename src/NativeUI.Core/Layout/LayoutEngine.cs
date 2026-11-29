@@ -93,8 +93,7 @@ public sealed partial class LayoutEngine
         Size size = new(Math.Max(0, viewport.Width), Math.Max(0, viewport.Height));
         LayoutConstraints constraints = new(size);
         LayoutState state = GetState(root);
-        if (precedingTrees.Count == 0 && root is not IPortalLayoutNode && state.IsMeasureValid && state.IsArrangeValid &&
-            state.PreviousConstraints == constraints)
+        if (precedingTrees.Count == 0 && root is not IPortalLayoutNode && state.CanReuseLayout(constraints))
         {
             return;
         }
@@ -113,7 +112,7 @@ public sealed partial class LayoutEngine
                 Thickness margin = state.Margin;
                 state.VisualOffset = new Point(margin.Left, margin.Top);
                 state.Bounds = new Rect(state.VisualOffset.X, state.VisualOffset.Y, state.RenderSize.Width, state.RenderSize.Height);
-                if (!state.IsArrangeValid)
+                if (!state.IsArrangeValid || state.HasDirtyDescendant)
                 {
                     Rect viewportBounds = new(0, 0, constraints.Viewport.Width, constraints.Viewport.Height);
                     Arrange(root, state.VisualOffset, viewportBounds, constraints.Viewport);
@@ -143,7 +142,7 @@ public sealed partial class LayoutEngine
     private Size Measure(ILayoutNode node, LayoutConstraints constraints)
     {
         LayoutState state = GetState(node);
-        if (state.IsMeasureValid && state.PreviousConstraints == constraints)
+        if (state.CanReuseMeasure(constraints))
         {
             return state.DesiredSize;
         }
@@ -178,18 +177,17 @@ public sealed partial class LayoutEngine
     private Size Measure(ILayoutNode node, LayoutConstraints constraints, BoxConstraints box)
     {
         LayoutState state = GetState(node);
-        if (state.IsMeasureValid && state.PreviousConstraints == constraints && state.PreviousBoxConstraints == box)
+        if (state.CanReuseMeasure(constraints, box))
         {
             return state.DesiredSize;
         }
 
+        ComputedStyle style = node.ComputedStyle;
         state.IsMeasureValid = false;
-        state.IsRelayoutBoundary = constraints.IsFixedWidth && constraints.IsFixedHeight;
+        state.IsRelayoutBoundary = (constraints.IsFixedWidth || style.Width.IsPixels) && (constraints.IsFixedHeight || style.Height.IsPixels);
         state.InvalidateArrange();
         state.PreviousConstraints = constraints;
         state.PreviousBoxConstraints = box;
-
-        ComputedStyle style = node.ComputedStyle;
         Thickness margin = box.Margin;
         Thickness insets = style.GetContentInsets(constraints.AvailableSize.Width);
         state.Margin = margin;
@@ -249,6 +247,7 @@ public sealed partial class LayoutEngine
         state.DesiredSize = size;
         state.RenderSize = size;
         state.IsMeasureValid = true;
+        state.HasDirtyDescendant = false;
         return size;
     }
 
@@ -279,6 +278,7 @@ public sealed partial class LayoutEngine
         state.ArrangeOrigin = origin;
         state.ContainingBlock = containingBlock;
         state.IsArrangeValid = true;
+        state.HasDirtyDescendant = false;
         _anchorLayout?.Record(node, new Rect(origin.X, origin.Y, state.RenderSize.Width, state.RenderSize.Height));
         if (!LaysOutChildren(node))
         {

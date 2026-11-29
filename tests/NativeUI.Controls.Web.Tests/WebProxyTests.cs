@@ -180,7 +180,7 @@ static void TestRadios()
     using HtmlDomRoot host = new();
     host.MountHeadless(root);
     Assert.True(GetElement(root) is HtmlDomStackPanel);
-    Assert.Equal("div", GetElement(root).TagName);
+    Assert.Equal("nui-stackpanel", GetElement(root).TagName);
     root.Orientation = Orientation.Horizontal;
     HtmlDomElement proxy = GetElement(first);
     Assert.True(proxy is HtmlDomRadioButton);
@@ -662,7 +662,7 @@ static void TestPointerEventRouting()
     host.DispatchPointerEvent(new PointerEventData { Kind = PointerEventKind.Move, NodeId = childNode, PointerId = 7, Position = position });
     Assert.Equal("enter root,enter child,move child,move root", string.Join(',', order));
     Assert.Equal(ElementStates.Hover, root.States);
-    Assert.Equal(ElementStates.Hover, child.States);
+    Assert.Equal(ElementStates.Hover | ElementStates.FirstChild | ElementStates.LastChild, child.States);
 
     order.Clear();
     host.DispatchPointerEvent(new PointerEventData
@@ -712,7 +712,7 @@ static void TestPointerCleanup()
     host.Unmount();
 
     Assert.Null(HtmlDomElement.FindByNodeId(childNode));
-    Assert.Equal(ElementStates.None, child.States);
+    Assert.Equal(ElementStates.FirstChild | ElementStates.LastChild, child.States);
 
     int moves = 0;
     child.PointerMoved += (_, _) => moves++;
@@ -888,42 +888,24 @@ static void TestViewScopedStyleSheetLifecycle()
 
 static void TestBaseStyleSheetCss()
 {
-    string[] lines = StyleSheetCss.BaseStyleSheet.RawCss.TrimEnd().Split('\n');
+    string css = StyleSheetCss.BaseStyleSheet.RawCss;
+    string[] lines = css.TrimEnd().Split('\n');
 
-    Assert.Equal(35, lines.Length);
-    Assert.True(lines[0].StartsWith(":where(native-ui, native-ui *) { "));
-    Assert.Contains("box-sizing: border-box;", lines[0]);
-    Assert.Contains("border: 0 solid;", lines[0]);
-    Assert.Equal(":where(native-ui) { line-height: 1.25; }", lines[1]);
-    Assert.Equal(":where(native-ui, native-ui span, native-ui button, native-ui img, native-ui svg) { display: block; }", lines[2]);
-    Assert.True(lines[3].StartsWith(":where(native-ui button) { "));
-    Assert.Contains("margin: 0;", lines[3]);
-    Assert.Contains("padding: 0;", lines[3]);
-    Assert.Contains("background: none;", lines[3]);
-    Assert.Contains("color: inherit;", lines[3]);
-    Assert.Contains("font: inherit;", lines[3]);
-    Assert.Contains("user-select: none;", lines[3]);
-    Assert.Contains("width: fit-content;", lines[3]);
-    Assert.True(lines[5].StartsWith(":where(native-ui canvas) { "));
-    Assert.Contains("display: block;", lines[5]);
-    Assert.Contains("width: 100%;", lines[5]);
-    Assert.Contains("height: 0;", lines[5]);
-    Assert.Equal(":where([data-nui-scroll-view]) { overflow: auto; }", lines[9]);
-    Assert.True(lines[10].StartsWith(":where(native-ui, native-ui *)::-webkit-scrollbar { "));
-    Assert.Contains("width: 10px;", lines[10]);
-    Assert.Contains("height: 10px;", lines[10]);
-    Assert.Equal(":where(native-ui[data-theme=\"dark\"], native-ui[data-theme=\"dark\"] *)::-webkit-scrollbar-thumb { background-color: rgb(255 255 255 / 0.35); }", lines[15]);
-    Assert.Equal(":where(native-ui[data-theme=\"dark\"]) { color-scheme: dark; }", lines[17]);
-    Assert.True(lines[19].StartsWith(":where(native-ui nui-switch, native-ui nui-toggle) { "));
-    Assert.Contains("display: block;", lines[19]);
-    Assert.True(lines[20].StartsWith(":where(native-ui nui-checkbox) { "));
-    Assert.Contains("display: flex;", lines[20]);
-    Assert.True(lines[21].StartsWith(":where(native-ui nui-togglegroup) { "));
-    Assert.Contains("flex-direction: row;", lines[21]);
-    Assert.True(lines[22].StartsWith(":where(native-ui nui-list) { "));
-    Assert.Contains("overflow-y: auto;", lines[22]);
-    Assert.True(lines[23].StartsWith(":where(native-ui nui-virtualizedlist) { "));
-    Assert.Contains("overflow-y: auto;", lines[23]);
+    Assert.Equal(80, lines.Length);
+    Assert.Contains(":where(native-ui, native-ui *) { border: 0 solid; box-sizing: border-box; }", css);
+    Assert.Contains(":where(native-ui) { line-height: 1.25; }", css);
+    Assert.Contains(":where(native-ui, native-ui span, native-ui button, native-ui img, native-ui svg) { display: block; }", css);
+    Assert.Contains(":where(native-ui button) { width: fit-content; font: inherit; margin: 0; user-select: none; background: none; padding: 0; color: inherit; cursor: pointer; }", css);
+    Assert.Contains(":where(native-ui canvas) { width: 100%; display: block; height: 0; }", css);
+    Assert.Contains(":where([data-nui-scroll-view]) { overflow: auto; min-height: 0; min-width: 0; }", css);
+    Assert.Contains(":where(native-ui, native-ui *)::-webkit-scrollbar { width: 10px; height: 10px; }", css);
+    Assert.Contains(":where(native-ui[data-theme=\"dark\"], native-ui[data-theme=\"dark\"] *)::-webkit-scrollbar-thumb { background-color: rgb(255 255 255 / 0.35); }", css);
+    Assert.Contains(":where(html:has(native-ui[data-theme=\"dark\"]), native-ui[data-theme=\"dark\"]) { color-scheme: dark; }", css);
+    Assert.Contains(":where(native-ui nui-switch, native-ui nui-toggle) { width: fit-content; user-select: none; cursor: pointer; display: block; }", css);
+    Assert.Contains(":where(native-ui nui-checkbox) { width: fit-content; align-items: flex-start; user-select: none; flex-direction: row; cursor: pointer; display: flex; }", css);
+    Assert.Contains(":where(native-ui nui-togglegroup) { width: fit-content; align-items: flex-start; flex-direction: row; display: flex; }", css);
+    Assert.Contains(":where(native-ui nui-list) { flex-direction: column; display: flex; overflow-y: auto; }", css);
+    Assert.Contains(":where(native-ui nui-virtualizedlist) { display: block; overflow-y: auto; }", css);
 }
 
 static void TestViewStyleSheetTransitions()
@@ -1130,7 +1112,7 @@ static void TestPresentationSourceAndNodeId()
 
 static void TestWebGpuLayoutsAndViewport()
 {
-    Assert.Equal(336, Unsafe.SizeOf<SceneFrame>());
+    Assert.Equal(368, Unsafe.SizeOf<SceneFrame>());
     Assert.Equal(32, Unsafe.SizeOf<SceneLight>());
     Assert.Equal(176, Unsafe.SizeOf<MeshInstance>());
     Assert.Equal(40, Unsafe.SizeOf<SceneVertex>());
@@ -1139,8 +1121,8 @@ static void TestWebGpuLayoutsAndViewport()
     Assert.Equal((nint)0, Marshal.OffsetOf<SceneFrame>(nameof(SceneFrame.ViewProjection)));
     Assert.Equal((nint)64, Marshal.OffsetOf<SceneFrame>(nameof(SceneFrame.InverseViewProjection)));
     Assert.Equal((nint)128, Marshal.OffsetOf<SceneFrame>(nameof(SceneFrame.SkyTopColor)));
-    Assert.Equal((nint)320, Marshal.OffsetOf<SceneFrame>(nameof(SceneFrame.AmbientLight)));
-    Assert.Equal((nint)324, Marshal.OffsetOf<SceneFrame>(nameof(SceneFrame.LightCount)));
+    Assert.Equal((nint)352, Marshal.OffsetOf<SceneFrame>(nameof(SceneFrame.AmbientLight)));
+    Assert.Equal((nint)356, Marshal.OffsetOf<SceneFrame>(nameof(SceneFrame.LightCount)));
 
     Assert.Equal((nint)0, Marshal.OffsetOf<MeshInstance>(nameof(MeshInstance.World)));
     Assert.Equal((nint)64, Marshal.OffsetOf<MeshInstance>(nameof(MeshInstance.NormalTransform)));

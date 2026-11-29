@@ -185,6 +185,11 @@ internal sealed class HtmlDomRoot : PresentationSource
         try
         {
             _keyboard = InputManager.Current.PrimaryKeyboardDevice;
+            if (ReferenceEquals(root.VisualRoot, root))
+            {
+                throw new InvalidOperationException("The element is already a hosted visual root.");
+            }
+
             _overlayManager = new OverlayManager(root);
             RootVisual = root;
             _animationRoot = AnimationClock.AttachRoot(root);
@@ -412,6 +417,11 @@ internal sealed class HtmlDomRoot : PresentationSource
         try
         {
             _keyboard = InputManager.Current.PrimaryKeyboardDevice;
+            if (ReferenceEquals(root.VisualRoot, root))
+            {
+                throw new InvalidOperationException("The element is already a hosted visual root.");
+            }
+
             _overlayManager = new OverlayManager(root);
             RootVisual = root;
             _animationRoot = AnimationClock.AttachRoot(root);

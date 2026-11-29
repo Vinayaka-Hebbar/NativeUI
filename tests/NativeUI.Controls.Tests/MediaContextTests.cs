@@ -191,6 +191,7 @@ internal static class MediaContextTests
         public void Stop()
         {
             _isActive = false;
+            AnimationClock.Remove(this);
         }
 
         public void Tick(double now)

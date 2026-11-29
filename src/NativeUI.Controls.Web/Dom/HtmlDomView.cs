@@ -334,6 +334,7 @@ public class HtmlDomView : HtmlDomElement
 
     private void ClearViewScope()
     {
+        _instanceScopeId = null;
         if (_viewScopeId is not null)
         {
             SetAttribute(StyleSheetCss.ViewScopeAttribute, null);

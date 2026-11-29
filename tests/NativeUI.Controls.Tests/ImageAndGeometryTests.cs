@@ -134,7 +134,7 @@ internal static class ImageAndGeometryTests
         Assert.Equal(0, failed);
         preview.Source = "resource://NativeUI.Sample.Shared/Assets/logo.png";
         Pump(dispatcher, () => opened == 2 || failed > 0);
-        Assert.Equal(new Size(96, 64), preview.GetIntrinsicSize());
+        Assert.Equal(new Size(512, 512), preview.GetIntrinsicSize());
         preview.Source = "resource://NativeUI.Sample.Shared/Assets/missing.png";
         Pump(dispatcher, () => failed == 1);
         Assert.Null(preview.DecodedImage);
@@ -154,19 +154,23 @@ internal static class ImageAndGeometryTests
             ?? throw new InvalidOperationException("The sample SVG must be compiled.");
         using Svg svg = source.Factory();
         SvgNode definition = svg.Definition ?? throw new InvalidOperationException("Compiled definition is missing.");
-        SvgNode gradient = definition.Children[0].Children[0];
+        Assert.Equal(3, definition.Children.Length);
+        Assert.Equal(Color.FromRgbBytes(0x25, 0x63, 0xeb), definition.Children[0].Fill);
+        SvgNode gradientDoc = SvgParser.Parse(TestRunner.ReadFixture("Images/logo.svg"));
+        SvgNode gradient = gradientDoc.Children[0].Children[0];
         Assert.Equal(Color.FromRgbBytes(0x25, 0x63, 0xeb), gradient.Children[0].StopColor);
-        using SKBitmap compiled = new(96, 64);
-        using SKBitmap runtime = new(96, 64);
+        using SKBitmap compiled = new(96, 96);
+        using SKBitmap runtime = new(96, 96);
         using SKCanvas compiledCanvas = new(compiled);
         using SKCanvas runtimeCanvas = new(runtime);
         using SkiaDrawingContext compiledContext = new(compiledCanvas);
         using SkiaDrawingContext runtimeContext = new(runtimeCanvas);
         compiledCanvas.Clear(SKColors.Transparent);
         runtimeCanvas.Clear(SKColors.Transparent);
-        compiledContext.DrawSvg(definition, new Rect(0, 0, 96, 64));
-        runtimeContext.DrawSvg(SvgParser.Parse(TestRunner.ReadFixture("Images/logo.svg")), new Rect(0, 0, 96, 64));
-        for (int y = 0; y < 64; y++)
+        compiledContext.DrawSvg(definition, new Rect(0, 0, 96, 96));
+        string sampleSvgPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "samples", "NativeUI.Sample.Shared", "Assets", "logo.svg"));
+        runtimeContext.DrawSvg(SvgParser.Parse(File.ReadAllText(sampleSvgPath)), new Rect(0, 0, 96, 96));
+        for (int y = 0; y < 96; y++)
         {
             for (int x = 0; x < 96; x++) Assert.Equal(runtime.GetPixel(x, y), compiled.GetPixel(x, y));
         }

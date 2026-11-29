@@ -271,7 +271,7 @@ internal static class PointerRoutingTests
 
         window.Content = null;
         Assert.False(window.IsTextCursorActive);
-        Assert.Equal(ElementStates.None, second.States);
+        Assert.Equal(ElementStates.LastChild, second.States);
     }
 
     internal static void VerifyCursorAndSelectionDrag()
@@ -298,7 +298,7 @@ internal static class PointerRoutingTests
 
         window.HandlePointerMoved(outside, isPressed: true);
         Assert.True(selectable.HasSelection);
-        Assert.Equal(ElementStates.None, selectable.States);
+        Assert.Equal(ElementStates.FirstChild, selectable.States);
         Assert.True(window.IsTextCursorActive);
 
         window.HandlePointerExited();
@@ -310,7 +310,7 @@ internal static class PointerRoutingTests
         window.HandlePointerPressed(onSelectable);
         window.HandlePointerCancelled();
         Assert.False(window.IsTextCursorActive);
-        Assert.Equal(ElementStates.None, selectable.States);
+        Assert.Equal(ElementStates.FirstChild, selectable.States);
 
         int selectionLength = selectable.SelectionLength;
         window.HandlePointerMoved(outside, isPressed: true);

@@ -142,6 +142,35 @@ internal sealed class LayoutState
     public bool IsArrangeValid { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether a descendant relayout boundary has a pending measure or arrange invalidation.
+    /// </summary>
+    public bool HasDirtyDescendant { get; set; }
+
+    /// <summary>
+    /// Returns whether both measurement and arrangement can be reused for <paramref name="constraints"/>.
+    /// </summary>
+    internal bool CanReuseLayout(LayoutConstraints constraints)
+    {
+        return IsMeasureValid && IsArrangeValid && !HasDirtyDescendant && PreviousConstraints == constraints;
+    }
+
+    /// <summary>
+    /// Returns whether the previous measurement can be reused for <paramref name="constraints"/>.
+    /// </summary>
+    internal bool CanReuseMeasure(LayoutConstraints constraints)
+    {
+        return IsMeasureValid && !HasDirtyDescendant && PreviousConstraints == constraints;
+    }
+
+    /// <summary>
+    /// Returns whether the previous measurement can be reused for <paramref name="constraints"/> and <paramref name="box"/>.
+    /// </summary>
+    internal bool CanReuseMeasure(LayoutConstraints constraints, BoxConstraints box)
+    {
+        return IsMeasureValid && !HasDirtyDescendant && PreviousConstraints == constraints && PreviousBoxConstraints == box;
+    }
+
+    /// <summary>
     /// Marks the measurement invalid. An invalid measurement also invalidates the arrangement.
     /// </summary>
     public void InvalidateMeasure()

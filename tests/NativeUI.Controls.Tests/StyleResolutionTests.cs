@@ -254,6 +254,7 @@ internal static class StyleResolutionTests
             ]);
             CssStyleRegistry.Register(sheet);
             using RootRuleView root = new();
+            root.InvalidateStyle();
             View parent = new() { Class = "parent" };
             Text child = new() { Class = "child" };
             root.Children.Add(parent);
@@ -318,6 +319,7 @@ internal static class StyleResolutionTests
         ]);
         CssStyleRegistry.Register(sheet);
         using RootRuleView root = new();
+        root.InvalidateStyle();
         View parent = new() { Class = "parent" };
         Text child = new() { Class = "child" };
         root.Children.Add(parent);

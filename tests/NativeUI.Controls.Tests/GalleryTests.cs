@@ -30,7 +30,11 @@ internal static class GalleryTests
             ("Dialog", typeof(DialogSampleView)),
             ("Animation", typeof(AnimationSampleView)),
             ("Scene3D", typeof(Scene3DSampleView)),
-            ("ResizeObserver", typeof(ResizeSampleView))
+            ("Underwater", typeof(UnderwaterSampleView)),
+            ("ResizeObserver", typeof(ResizeSampleView)),
+            ("Accordion", typeof(AccordionSampleView)),
+            ("DatePicker", typeof(DatePickerSampleView)),
+            ("RichText", typeof(RichTextSampleView))
         ];
         Assert.Equal(examples.Length, model.NavigationItems.Count);
         foreach ((string tag, Type pageType) in examples)
