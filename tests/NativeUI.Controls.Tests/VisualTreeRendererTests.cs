@@ -390,7 +390,7 @@ public static class VisualTreeRendererTests
         public override void StrokeRoundedRectangle(Rect rect, double radius, double strokeWidth, Paint paint) { }
         public override void FillPolygon(IReadOnlyList<Point> points, Paint paint) { }
         public override void FillLinearGradient(Rect rect, Point start, Point end, IReadOnlyList<GradientStop> stops) { }
-        public override void DrawTextLayout(ITextLayout layout, Point origin, Paint paint)
+        public override void DrawTextLayout(ITextLayout layout, Point origin, Paint paint, IReadOnlyList<TextRun>? textRuns = null)
         {
             LastTextLayout = layout;
         }

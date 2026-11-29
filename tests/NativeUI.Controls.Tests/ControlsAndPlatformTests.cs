@@ -28,7 +28,9 @@ if (args.Contains("--inlines"))
         ("Formatted shaping preserves bidi text and grapheme selection", TextInlineTests.VerifyShapingAndUnicodeSelection),
         ("Mixed font metrics and styled glyph colors render through Skia", TextInlineTests.VerifyMixedFontMetricsAndDrawing),
         ("Hyperlinks handle keyboard and pointer activation without selection clicks", TextInlineTests.VerifyHyperlinkInput),
-        ("Hyperlink hover underlines wrapped text and clears on exit", TextInlineTests.VerifyHyperlinkHoverUnderline)
+        ("Hyperlink hover underlines wrapped text and clears on exit", TextInlineTests.VerifyHyperlinkHoverUnderline),
+        ("Theme color change updates inline rendering without remeasure", TextInlineTests.VerifyThemeColorChangeUpdatesInlineRenderingWithoutRemeasure),
+        ("Inline font change on style invalidation triggers measure", TextInlineTests.VerifyInlineFontChangeOnStyleInvalidationTriggersMeasure)
     ]);
 }
 

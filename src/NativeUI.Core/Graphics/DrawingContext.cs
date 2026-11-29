@@ -214,7 +214,12 @@ public abstract class DrawingContext : IDisposable
     /// <param name="layout">The shaped text layout to render.</param>
     /// <param name="origin">The top-left origin coordinates.</param>
     /// <param name="paint">The painting parameters including text color and opacity.</param>
-    public abstract void DrawTextLayout(ITextLayout layout, Point origin, Paint paint);
+    /// <param name="textRuns">Optional current formatted text runs whose appearance overrides the runs captured at layout time.</param>
+    public abstract void DrawTextLayout(
+        ITextLayout layout,
+        Point origin,
+        Paint paint,
+        IReadOnlyList<TextRun>? textRuns = null);
 
     /// <summary>
     /// Draws text with an explicit foreground overriding formatted-run colors, as for selected text.

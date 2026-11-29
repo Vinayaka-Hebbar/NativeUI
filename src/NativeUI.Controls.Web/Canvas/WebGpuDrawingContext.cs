@@ -87,7 +87,7 @@ internal sealed class WebGpuDrawingContext : DrawingContext, ISceneDrawingContex
     {
     }
 
-    public override void DrawTextLayout(ITextLayout layout, Point origin, Paint paint)
+    public override void DrawTextLayout(ITextLayout layout, Point origin, Paint paint, IReadOnlyList<TextRun>? textRuns = null)
     {
     }
 }

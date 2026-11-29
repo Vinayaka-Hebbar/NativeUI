@@ -162,7 +162,7 @@ internal static class CanvasViewTests
             RoundedRectangles.Add((rect, radius, paint));
         }
 
-        public override void DrawTextLayout(ITextLayout layout, Point origin, Paint paint)
+        public override void DrawTextLayout(ITextLayout layout, Point origin, Paint paint, IReadOnlyList<TextRun>? textRuns = null)
         {
             Operations.Add($"DrawTextLayout {origin}");
         }

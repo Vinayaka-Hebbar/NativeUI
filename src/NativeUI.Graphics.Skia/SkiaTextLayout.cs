@@ -243,7 +243,13 @@ public sealed class SkiaTextLayout : ITextLayout, IDisposable
     /// <summary>
     /// Draws the HarfBuzz-shaped <see cref="SKTextBlob"/> runs onto <paramref name="canvas"/> at <paramref name="origin"/>.
     /// </summary>
-    public void Draw(SKCanvas canvas, Point origin, Color color, double opacity = 1.0, Color? foreground = null)
+    public void Draw(
+        SKCanvas canvas,
+        Point origin,
+        Color color,
+        double opacity = 1.0,
+        Color? foreground = null,
+        IReadOnlyList<TextRun>? textRuns = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(canvas);
@@ -259,13 +265,14 @@ public sealed class SkiaTextLayout : ITextLayout, IDisposable
             IsAntialias = true
         };
 
-        if (_textRuns.Count == 0)
+        IReadOnlyList<TextRun> runs = textRuns ?? _textRuns;
+        if (runs.Count == 0)
         {
             DrawBlobs(canvas, origin, paint);
             return;
         }
 
-        foreach (TextRun run in _textRuns)
+        foreach (TextRun run in runs)
         {
             ImmutableArray<Rect> rectangles = HitTestTextRange(run.Range.Start, run.Range.Length);
             using SKPath clip = new();

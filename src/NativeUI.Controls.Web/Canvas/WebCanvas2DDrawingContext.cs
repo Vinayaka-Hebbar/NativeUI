@@ -225,7 +225,7 @@ public sealed class WebCanvas2DDrawingContext : DrawingContext
     }
 
     /// <inheritdoc />
-    public override void DrawTextLayout(ITextLayout layout, Point origin, Paint paint)
+    public override void DrawTextLayout(ITextLayout layout, Point origin, Paint paint, IReadOnlyList<TextRun>? textRuns = null)
     {
         ArgumentNullException.ThrowIfNull(layout);
         if (_context is not null && OperatingSystem.IsBrowser())

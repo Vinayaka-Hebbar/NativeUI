@@ -253,15 +253,65 @@ public class Text : UIElement, ITextSource
     /// <inheritdoc />
     public override void InvalidateStyle()
     {
+        IReadOnlyList<TextRun>? previousRuns = _textRuns;
         _textRuns = null;
-        _textLayout = null;
         base.InvalidateStyle();
-        if (HasInlines)
+        if (previousRuns is null)
         {
-            InvalidateMeasure();
+            return;
         }
 
-        InlinesChanged?.Invoke(this, EventArgs.Empty);
+        switch (GetInlineStyleChange(previousRuns, GetTextRuns()))
+        {
+            case InlineStyleChange.Measure:
+                InvalidateMeasure();
+                break;
+            case InlineStyleChange.Visual:
+                InvalidateVisual();
+                break;
+        }
+    }
+
+    private enum InlineStyleChange
+    {
+        None,
+        Visual,
+        Measure
+    }
+
+    private static InlineStyleChange GetInlineStyleChange(
+        IReadOnlyList<TextRun> previousRuns,
+        IReadOnlyList<TextRun> currentRuns)
+    {
+        if (previousRuns.Count != currentRuns.Count)
+        {
+            return InlineStyleChange.Measure;
+        }
+
+        bool visualChanged = false;
+        for (int i = 0; i < previousRuns.Count; i++)
+        {
+            TextRun previous = previousRuns[i];
+            TextRun current = currentRuns[i];
+            if (previous.Range != current.Range)
+            {
+                return InlineStyleChange.Measure;
+            }
+
+            if (previous.Style == current.Style)
+            {
+                continue;
+            }
+
+            if (!LayoutEqualityComparer.Instance.Equals(previous.Style, current.Style))
+            {
+                return InlineStyleChange.Measure;
+            }
+
+            visualChanged = true;
+        }
+
+        return visualChanged ? InlineStyleChange.Visual : InlineStyleChange.None;
     }
 
     string? ITextSource.Text => TextContent;

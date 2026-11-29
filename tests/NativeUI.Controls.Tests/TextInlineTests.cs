@@ -1,9 +1,11 @@
 using NativeUI.Controls.MacOS;
 using NativeUI.Core;
+using NativeUI.Graphics;
 using NativeUI.Graphics.Skia;
 using NativeUI.Layout;
 using NativeUI.Media;
 using NativeUI.Sample;
+using NativeUI.Styling;
 using NativeUI.Tests;
 using SkiaSharp;
 
@@ -193,6 +195,144 @@ internal static class TextInlineTests
         window.HandlePointerMoved(new Point(150, 200), isPressed: false);
         using SKImage exited = window.RenderFrame()!;
         Assert.Equal(before, CountBluePixels(exited));
+    }
+
+    public static void VerifyThemeColorChangeUpdatesInlineRenderingWithoutRemeasure()
+    {
+        Theme previousTheme = Application.Current.RequestedTheme;
+        try
+        {
+            Application.Current.RequestedTheme = Theme.Light;
+            using TextSampleView sample = new();
+            sample.StyleResolver = NativeUI.Css.CssStyleResolver.Instance;
+            using VisualTreeRenderer renderer = new(SkiaTextShaper.Shared);
+            Size viewport = new(500, 500);
+
+            using SkiaSurface lightSurface = new(500, 500);
+            lightSurface.Canvas.Clear(SKColors.White);
+            RecordingSkiaDrawingContext lightContext = new(lightSurface.Canvas);
+            renderer.Render(lightContext, sample, viewport);
+            ITextLayout lightLayout = lightContext.LastLayoutFor(sample.FormattedText.TextContent!);
+
+            using SKImage lightImage = lightSurface.Snapshot();
+            using SKBitmap lightBitmap = SKBitmap.FromImage(lightImage);
+            Assert.True(CountPixels(lightBitmap, static p => p.Blue > 200 && p.Red < 80 && p.Green < 120) > 10,
+                "Light theme must render light-mode accent (#2563eb) pixels.");
+
+            int visualInvalidations = 0;
+            sample.FormattedText.VisualInvalidated += (_, _) => visualInvalidations++;
+
+            Application.Current.RequestedTheme = Theme.Dark;
+            sample.InvalidateStyle();
+            Assert.True(visualInvalidations > 0, "Theme color change must schedule visual invalidation.");
+
+            using SkiaSurface darkSurface = new(500, 500);
+            darkSurface.Canvas.Clear(SKColors.Black);
+            RecordingSkiaDrawingContext darkContext = new(darkSurface.Canvas);
+            renderer.Render(darkContext, sample, viewport);
+            ITextLayout darkLayout = darkContext.LastLayoutFor(sample.FormattedText.TextContent!);
+
+            Assert.Same(lightLayout, darkLayout);
+
+            using SKImage darkImage = darkSurface.Snapshot();
+            using SKBitmap darkBitmap = SKBitmap.FromImage(darkImage);
+            Assert.True(CountPixels(darkBitmap, static p => p.Red > 220 && p.Green > 220 && p.Blue > 220) > 50,
+                "Dark theme must render light foreground (#fafafa) pixels.");
+            Assert.True(CountPixels(darkBitmap, static p => p.Blue > 200 && p.Green > 140 && p.Red > 70) > 10,
+                "Dark theme must render dark-mode accent (#60a5fa) pixels.");
+        }
+        finally
+        {
+            Application.Current.RequestedTheme = previousTheme;
+        }
+    }
+
+    public static void VerifyInlineFontChangeOnStyleInvalidationTriggersMeasure()
+    {
+        Color pureRed = Color.FromRgbBytes(255, 0, 0);
+        Color pureBlue = Color.FromRgbBytes(0, 0, 255);
+        StyleSheet initialSheet = new()
+        {
+            Rules = { StyleRule.Selector(".accent").Style(new Style { FontSize = 16, Color = pureRed }) }
+        };
+        StyleSheet colorOnlySheet = new()
+        {
+            Rules = { StyleRule.Selector(".accent").Style(new Style { FontSize = 16, Color = pureBlue }) }
+        };
+        StyleSheet fontChangedSheet = new()
+        {
+            Rules = { StyleRule.Selector(".accent").Style(new Style { FontSize = 32, Color = pureBlue }) }
+        };
+
+        using Text text = new();
+        Span accent = new() { Class = "accent" };
+        accent.Inlines.Add(new Run { Value = "Hello" });
+        text.Inlines.Add(accent);
+
+        using View view = new() { StyleSheet = initialSheet };
+        view.Children.Add(text);
+
+        using VisualTreeRenderer renderer = new(SkiaTextShaper.Shared);
+        Size viewport = new(400, 200);
+
+        using SkiaSurface initialSurface = new(400, 200);
+        initialSurface.Canvas.Clear(SKColors.White);
+        RecordingSkiaDrawingContext initialContext = new(initialSurface.Canvas);
+        renderer.Render(initialContext, view, viewport);
+        ITextLayout initialLayout = initialContext.LastLayoutFor("Hello");
+        double initialHeight = text.ActualHeight;
+        using SKImage initialImage = initialSurface.Snapshot();
+        using SKBitmap initialBitmap = SKBitmap.FromImage(initialImage);
+        Assert.True(CountPixels(initialBitmap, static p => p.Red > 180 && p.Green < 80 && p.Blue < 80) > 10,
+            "Initial frame must render red inline text.");
+
+        int visualInvalidations = 0;
+        text.VisualInvalidated += (_, _) => visualInvalidations++;
+
+        view.StyleSheet = colorOnlySheet;
+        Assert.True(visualInvalidations > 0, "Inline-only color change must invalidate visual even when parent Text.ComputedStyle is unchanged.");
+
+        using SkiaSurface colorSurface = new(400, 200);
+        colorSurface.Canvas.Clear(SKColors.White);
+        RecordingSkiaDrawingContext colorContext = new(colorSurface.Canvas);
+        renderer.Render(colorContext, view, viewport);
+        ITextLayout colorOnlyLayout = colorContext.LastLayoutFor("Hello");
+        Assert.Same(initialLayout, colorOnlyLayout);
+        using SKImage colorImage = colorSurface.Snapshot();
+        using SKBitmap colorBitmap = SKBitmap.FromImage(colorImage);
+        Assert.Equal(0, CountPixels(colorBitmap, static p => p.Red > 180 && p.Green < 80 && p.Blue < 80));
+        Assert.True(CountPixels(colorBitmap, static p => p.Blue > 180 && p.Red < 80 && p.Green < 80) > 10,
+            "Color-only update must render blue inline text.");
+
+        view.StyleSheet = fontChangedSheet;
+        using SkiaSurface fontSurface = new(400, 200);
+        fontSurface.Canvas.Clear(SKColors.White);
+        RecordingSkiaDrawingContext fontContext = new(fontSurface.Canvas);
+        renderer.Render(fontContext, view, viewport);
+        ITextLayout fontChangedLayout = fontContext.LastLayoutFor("Hello");
+        Assert.False(ReferenceEquals(colorOnlyLayout, fontChangedLayout), "Inline font size change must rebuild ITextLayout.");
+        Assert.True(text.ActualHeight > initialHeight, "Inline font size change must re-measure Text height.");
+    }
+
+    private static int CountPixels(SKBitmap bitmap, Func<SKColor, bool> predicate)
+    {
+        return bitmap.Pixels.Count(predicate);
+    }
+
+    private sealed class RecordingSkiaDrawingContext(SKCanvas canvas) : SkiaDrawingContext(canvas)
+    {
+        private readonly List<ITextLayout> _layouts = [];
+
+        public ITextLayout LastLayoutFor(string text)
+        {
+            return _layouts.Last(layout => string.Equals(layout.Text, text, StringComparison.Ordinal));
+        }
+
+        public override void DrawTextLayout(ITextLayout layout, Point origin, Paint paint, IReadOnlyList<TextRun>? textRuns = null)
+        {
+            _layouts.Add(layout);
+            base.DrawTextLayout(layout, origin, paint, textRuns);
+        }
     }
 
     private static int CountBluePixels(SKImage image)

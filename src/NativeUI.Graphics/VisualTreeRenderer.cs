@@ -848,10 +848,11 @@ public sealed class VisualTreeRenderer : IDisposable
         Paint textPaint)
     {
         Point origin = new(contentBox.X, contentBox.Y);
+        IReadOnlyList<TextRun>? textRuns = textControl.HasInlines ? ((ITextSource)textControl).TextRuns : null;
         Rect[] region = GetSelectionRegion(contentBox, textControl, textLayout);
         if (region.Length == 0)
         {
-            context.DrawTextLayout(textLayout, origin, textPaint);
+            context.DrawTextLayout(textLayout, origin, textPaint, textRuns);
             return;
         }
 
@@ -873,7 +874,7 @@ public sealed class VisualTreeRenderer : IDisposable
 
         if (selectionStyle.TextColor is not Color selectedTextColor || selectedTextColor == textPaint.Color)
         {
-            context.DrawTextLayout(textLayout, origin, textPaint);
+            context.DrawTextLayout(textLayout, origin, textPaint, textRuns);
             return;
         }
 
@@ -881,7 +882,7 @@ public sealed class VisualTreeRenderer : IDisposable
         try
         {
             context.ClipRegion(region, ClipMode.Exclude);
-            context.DrawTextLayout(textLayout, origin, textPaint);
+            context.DrawTextLayout(textLayout, origin, textPaint, textRuns);
         }
         finally
         {

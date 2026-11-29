@@ -258,7 +258,7 @@ internal static class SelectionStyleTests
             Commands.Add("RoundedRect");
         }
 
-        public override void DrawTextLayout(ITextLayout layout, Point origin, Paint paint)
+        public override void DrawTextLayout(ITextLayout layout, Point origin, Paint paint, IReadOnlyList<TextRun>? textRuns = null)
         {
             Commands.Add("Text");
             TextDraws.Add((layout, origin, paint.Color));

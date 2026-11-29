@@ -322,12 +322,13 @@ public partial class SkiaDrawingContext : DrawingContext
     public override void DrawTextLayout(
         ITextLayout layout,
         Point origin,
-        Paint paint)
+        Paint paint,
+        IReadOnlyList<TextRun>? textRuns = null)
     {
         ArgumentNullException.ThrowIfNull(layout);
         if (layout is SkiaTextLayout skiaLayout)
         {
-            skiaLayout.Draw(_canvas, origin, paint.Color, paint.Opacity);
+            skiaLayout.Draw(_canvas, origin, paint.Color, paint.Opacity, textRuns: textRuns);
         }
     }
 
