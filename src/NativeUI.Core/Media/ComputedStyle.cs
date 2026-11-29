@@ -101,6 +101,21 @@ public sealed record ComputedStyle
     public Color? BorderColor { get; init; }
 
     /// <summary>
+    /// Gets the resolved outline width in logical pixels.
+    /// </summary>
+    public double OutlineWidth { get; init; }
+
+    /// <summary>
+    /// Gets the resolved outline color, or <see langword="null"/> to use <see cref="TextColor"/>.
+    /// </summary>
+    public Color? OutlineColor { get; init; }
+
+    /// <summary>
+    /// Gets the resolved distance between the border edge and the outline in logical pixels.
+    /// </summary>
+    public double OutlineOffset { get; init; }
+
+    /// <summary>
     /// Gets the shadows of the box from top to bottom, which are not inherited.
     /// </summary>
     public ImmutableArray<BoxShadow> BoxShadows { get; init; } = [];
@@ -347,6 +362,9 @@ public sealed record ComputedStyle
             BorderRadius = inlineStyle.BorderRadius ?? BorderRadius,
             BorderWidth = inlineStyle.BorderWidth ?? BorderWidth,
             BorderColor = ResolveColor(inlineStyle.BorderColor, BorderColor, resolver, element),
+            OutlineWidth = inlineStyle.OutlineWidth ?? OutlineWidth,
+            OutlineColor = ResolveColor(inlineStyle.OutlineColor, OutlineColor, resolver, element),
+            OutlineOffset = inlineStyle.OutlineOffset ?? OutlineOffset,
             BoxShadows = inlineStyle.BoxShadows ?? BoxShadows,
             Opacity = inlineStyle.Opacity is double opacity ? Math.Clamp(opacity, 0.0, 1.0) : Opacity,
             Width = inlineStyle.Width ?? Width,

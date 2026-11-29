@@ -75,12 +75,14 @@ internal static class CssValueSyntaxBuilder
 
         return propertyName switch
         {
-            "color" or "background-color" or "background" or "border-color" => TryBuildColorSyntax(valueNode, out expression, out colorLiteral),
+            "color" or "background-color" or "background" or "border-color" or "outline-color" => TryBuildColorSyntax(valueNode, out expression, out colorLiteral),
             "width" => TryBuildWidthSyntax(valueNode, out expression),
             "height" => TryBuildAutoOrLengthSyntax(valueNode, out expression),
             "min-width" or "min-height" => TryBuildAutoOrLengthSyntax(valueNode, out expression),
             "max-width" or "max-height" => TryBuildNoneOrLengthSyntax(valueNode, out expression),
-            "font-size" or "gap" or "border-width" => TryBuildLengthSyntax(valueNode, out expression),
+            "font-size" or "gap" or "border-width" or "outline-width" or "outline-offset" => TryBuildLengthSyntax(valueNode, out expression),
+            "outline" => TryBuildOutlineSyntax(valueNode, out expression),
+            "outline-style" => TryBuildOutlineStyleSyntax(valueNode, out expression),
             "border-top-left-radius" or "border-top-right-radius" or "border-bottom-right-radius" or "border-bottom-left-radius" => TryBuildLengthSyntax(valueNode, out expression),
             "border-radius" => TryBuildBorderRadiusSyntax(valueNode, out expression),
             "padding" or "margin" => TryBuildThicknessSyntax(valueNode, out expression),
@@ -1347,6 +1349,108 @@ internal static class CssValueSyntaxBuilder
 
         expression = null;
         return false;
+    }
+
+    private static bool TryBuildOutlineStyleSyntax(CssValueSyntaxNode node, out ExpressionSyntax? expression)
+    {
+        expression = null;
+        if (node is not CssKeywordValueNode keyword)
+        {
+            return false;
+        }
+
+        if (string.Equals(keyword.Keyword, "none", StringComparison.OrdinalIgnoreCase))
+        {
+            ExpressionSyntax nullLiteral = LiteralExpression(SyntaxKind.NullLiteralExpression);
+            expression = BuildNewCssValue("CssOutlineValue", LiteralExpression(SyntaxKind.TrueLiteralExpression), nullLiteral, nullLiteral);
+            return true;
+        }
+
+        if (string.Equals(keyword.Keyword, "solid", StringComparison.OrdinalIgnoreCase))
+        {
+            ExpressionSyntax nullLiteral = LiteralExpression(SyntaxKind.NullLiteralExpression);
+            expression = BuildNewCssValue("CssOutlineValue", LiteralExpression(SyntaxKind.FalseLiteralExpression), nullLiteral, nullLiteral);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryBuildOutlineSyntax(CssValueSyntaxNode node, out ExpressionSyntax? expression)
+    {
+        expression = null;
+        if (node is CssNumberValueNode { Value: 0 })
+        {
+            ExpressionSyntax nullLiteral = LiteralExpression(SyntaxKind.NullLiteralExpression);
+            expression = BuildNewCssValue("CssOutlineValue", LiteralExpression(SyntaxKind.TrueLiteralExpression), nullLiteral, nullLiteral);
+            return true;
+        }
+
+        IReadOnlyList<CssValueSyntaxNode> items = node is CssValueListNode { Separator: CssValueSeparator.Space } list
+            ? list.Items
+            : [node];
+
+        if (items.Count is < 1 or > 3)
+        {
+            return false;
+        }
+
+        bool isNone = false;
+        ExpressionSyntax? width = null;
+        ExpressionSyntax? color = null;
+        bool hasStyle = false;
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            CssValueSyntaxNode item = items[i];
+            if (item is CssKeywordValueNode kw)
+            {
+                if (string.Equals(kw.Keyword, "none", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (hasStyle)
+                    {
+                        return false;
+                    }
+
+                    isNone = true;
+                    hasStyle = true;
+                    continue;
+                }
+
+                if (string.Equals(kw.Keyword, "solid", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (hasStyle)
+                    {
+                        return false;
+                    }
+
+                    hasStyle = true;
+                    continue;
+                }
+            }
+
+            if (width is null && TryBuildValueExpression("outline-width", item, out ExpressionSyntax? w, out _) && w is not null)
+            {
+                width = w;
+                continue;
+            }
+
+            if (color is null && TryBuildValueExpression("outline-color", item, out ExpressionSyntax? c, out _) && c is not null)
+            {
+                color = c;
+                continue;
+            }
+
+            return false;
+        }
+
+        ExpressionSyntax nullExpr = LiteralExpression(SyntaxKind.NullLiteralExpression);
+        expression = BuildNewCssValue(
+            "CssOutlineValue",
+            LiteralExpression(isNone ? SyntaxKind.TrueLiteralExpression : SyntaxKind.FalseLiteralExpression),
+            width ?? nullExpr,
+            color ?? nullExpr);
+        return true;
     }
 
     private static bool TryBuildScrollbarColorSyntax(CssValueSyntaxNode node, out ExpressionSyntax? expression)

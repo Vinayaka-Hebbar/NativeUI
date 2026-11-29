@@ -54,6 +54,15 @@ public interface IStyle
     /// <summary>Gets the specified border color or theme token.</summary>
     ThemeValue<Color>? BorderColor { get; }
 
+    /// <summary>Gets the specified outline width on all four edges.</summary>
+    double? OutlineWidth => null;
+
+    /// <summary>Gets the specified outline color or theme token.</summary>
+    ThemeValue<Color>? OutlineColor => null;
+
+    /// <summary>Gets the specified distance between the border edge and the outline.</summary>
+    double? OutlineOffset => null;
+
     /// <summary>Gets the specified element opacity.</summary>
     double? Opacity { get; }
 

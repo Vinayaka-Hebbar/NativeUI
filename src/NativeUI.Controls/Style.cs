@@ -104,6 +104,24 @@ public sealed class Style : BindableObject, IStyle
         BindableProperty.Create<Style, ThemeValue<Color>?>(nameof(BorderColor));
 
     /// <summary>
+    /// Identifies the <see cref="OutlineWidth"/> bindable property.
+    /// </summary>
+    public static readonly BindableProperty<double?> OutlineWidthProperty =
+        BindableProperty.Create<Style, double?>(nameof(OutlineWidth));
+
+    /// <summary>
+    /// Identifies the <see cref="OutlineColor"/> bindable property.
+    /// </summary>
+    public static readonly BindableProperty<ThemeValue<Color>?> OutlineColorProperty =
+        BindableProperty.Create<Style, ThemeValue<Color>?>(nameof(OutlineColor));
+
+    /// <summary>
+    /// Identifies the <see cref="OutlineOffset"/> bindable property.
+    /// </summary>
+    public static readonly BindableProperty<double?> OutlineOffsetProperty =
+        BindableProperty.Create<Style, double?>(nameof(OutlineOffset));
+
+    /// <summary>
     /// Identifies the <see cref="Opacity"/> bindable property.
     /// </summary>
     public static readonly BindableProperty<double?> OpacityProperty =
@@ -387,6 +405,33 @@ public sealed class Style : BindableObject, IStyle
     {
         get => GetValue(BorderColorProperty);
         set => SetValue(BorderColorProperty, value);
+    }
+
+    /// <summary>
+    /// Gets or sets the outline width in logical pixels.
+    /// </summary>
+    public double? OutlineWidth
+    {
+        get => GetValue(OutlineWidthProperty);
+        set => SetValue(OutlineWidthProperty, value);
+    }
+
+    /// <summary>
+    /// Gets or sets the outline color or theme token.
+    /// </summary>
+    public ThemeValue<Color>? OutlineColor
+    {
+        get => GetValue(OutlineColorProperty);
+        set => SetValue(OutlineColorProperty, value);
+    }
+
+    /// <summary>
+    /// Gets or sets the distance between the border edge and the outline in logical pixels.
+    /// </summary>
+    public double? OutlineOffset
+    {
+        get => GetValue(OutlineOffsetProperty);
+        set => SetValue(OutlineOffsetProperty, value);
     }
 
     /// <summary>

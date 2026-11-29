@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Collections.ObjectModel;
 using NativeUI.Core;
 using NativeUI.Media;
 using NativeUI.Media.Animation;
@@ -208,13 +209,20 @@ public sealed class StyleRule
 /// </summary>
 public class StyleSheet : IStyleResolver
 {
+    private readonly RuleCollection _rules = [];
+    private int _indexedVersion = -1;
+    private Dictionary<string, List<IndexedRule>>? _partBuckets;
+    private Dictionary<string, List<IndexedRule>>? _classBuckets;
+    private Dictionary<string, List<IndexedRule>>? _typeBuckets;
+    private List<IndexedRule>? _universalRules;
+
     /// <summary>
     /// Gets the rules in this stylesheet.
     /// </summary>
-    public IList<StyleRule> Rules { get; } = [];
+    public IList<StyleRule> Rules => _rules;
 
     /// <summary>Gets whether this stylesheet contains rules, including rules stored by derived implementations.</summary>
-    public virtual bool HasRules => Rules.Count > 0;
+    public virtual bool HasRules => _rules.Count > 0;
 
     /// <inheritdoc />
     public virtual ComputedStyle ResolveStyle(IUIElement element)
@@ -222,15 +230,173 @@ public class StyleSheet : IStyleResolver
         ArgumentNullException.ThrowIfNull(element);
 
         ComputedStyle computed = ComputedStyle.CreateInitial(element);
-        IEnumerable<StyleRule> matching = Rules
-            .Where(rule => rule.Target.Matches(element))
-            .OrderBy(static rule => rule.Target.Specificity);
-        foreach (StyleRule rule in matching)
+        if (_rules.Count == 0)
         {
-            computed = computed.ApplyInline(rule.Style);
+            return computed;
+        }
+
+        List<MatchedStyleRule> matched = GetMatchingRules(element);
+        if (matched.Count == 0)
+        {
+            return computed;
+        }
+
+        matched.Sort(static (a, b) =>
+        {
+            int specificity = a.Specificity.CompareTo(b.Specificity);
+            return specificity != 0 ? specificity : a.RuleIndex.CompareTo(b.RuleIndex);
+        });
+
+        for (int i = 0; i < matched.Count; i++)
+        {
+            computed = computed.ApplyInline(matched[i].Rule.Style);
         }
 
         return computed;
+    }
+
+    internal List<MatchedStyleRule> GetMatchingRules(IUIElement element, IUIElement? container = null, int sheetIndex = 0)
+    {
+        EnsureIndex();
+        List<MatchedStyleRule> matched = [];
+
+        if (_partBuckets is not null &&
+            element.PartName is string partName &&
+            _partBuckets.TryGetValue(partName, out List<IndexedRule>? partRules))
+        {
+            MatchBucket(partRules, element, container, sheetIndex, matched);
+        }
+
+        if (_classBuckets is not null)
+        {
+            IReadOnlyList<string> classes = element.Classes;
+            for (int i = 0; i < classes.Count; i++)
+            {
+                if (_classBuckets.TryGetValue(classes[i], out List<IndexedRule>? classRules))
+                {
+                    MatchBucket(classRules, element, container, sheetIndex, matched);
+                }
+            }
+        }
+
+        if (_typeBuckets is not null &&
+            _typeBuckets.TryGetValue(element.TagName, out List<IndexedRule>? typeRules))
+        {
+            MatchBucket(typeRules, element, container, sheetIndex, matched);
+        }
+
+        if (_universalRules is not null)
+        {
+            MatchBucket(_universalRules, element, container, sheetIndex, matched);
+        }
+
+        return matched;
+    }
+
+    private static void MatchBucket(
+        List<IndexedRule> bucket,
+        IUIElement element,
+        IUIElement? container,
+        int sheetIndex,
+        List<MatchedStyleRule> matched)
+    {
+        for (int i = 0; i < bucket.Count; i++)
+        {
+            IndexedRule entry = bucket[i];
+            if (entry.Rule.Target.Matches(element, container))
+            {
+                matched.Add(new MatchedStyleRule(entry.Rule, entry.Rule.Target.Specificity, sheetIndex, entry.Index));
+            }
+        }
+    }
+
+    private void EnsureIndex()
+    {
+        if (_indexedVersion == _rules.Version)
+        {
+            return;
+        }
+
+        _partBuckets?.Clear();
+        _classBuckets?.Clear();
+        _typeBuckets?.Clear();
+        _universalRules?.Clear();
+
+        for (int i = 0; i < _rules.Count; i++)
+        {
+            StyleRule rule = _rules[i];
+            StyleSelector selector = rule.Target;
+            IndexedRule entry = new(rule, i);
+
+            if (!selector.IsWhere && selector.PartName is string partName)
+            {
+                _partBuckets ??= new Dictionary<string, List<IndexedRule>>(StringComparer.Ordinal);
+                AddToBucket(_partBuckets, partName, entry);
+            }
+            else if (!selector.IsWhere && !selector.Subject.Classes.IsDefaultOrEmpty)
+            {
+                _classBuckets ??= new Dictionary<string, List<IndexedRule>>(StringComparer.Ordinal);
+                AddToBucket(_classBuckets, selector.Subject.Classes[0], entry);
+            }
+            else if (!selector.IsWhere &&
+                selector.Subject.ElementType is string elementType &&
+                elementType != "*")
+            {
+                _typeBuckets ??= new Dictionary<string, List<IndexedRule>>(StringComparer.OrdinalIgnoreCase);
+                AddToBucket(_typeBuckets, elementType, entry);
+            }
+            else
+            {
+                _universalRules ??= [];
+                _universalRules.Add(entry);
+            }
+        }
+
+        _indexedVersion = _rules.Version;
+    }
+
+    private static void AddToBucket(Dictionary<string, List<IndexedRule>> buckets, string key, IndexedRule entry)
+    {
+        if (!buckets.TryGetValue(key, out List<IndexedRule>? list))
+        {
+            list = [];
+            buckets[key] = list;
+        }
+
+        list.Add(entry);
+    }
+
+    private readonly record struct IndexedRule(StyleRule Rule, int Index);
+
+    internal readonly record struct MatchedStyleRule(StyleRule Rule, SelectorSpecificity Specificity, int SheetIndex, int RuleIndex);
+
+    private sealed class RuleCollection : Collection<StyleRule>
+    {
+        public int Version { get; private set; }
+
+        protected override void InsertItem(int index, StyleRule item)
+        {
+            base.InsertItem(index, item);
+            Version++;
+        }
+
+        protected override void SetItem(int index, StyleRule item)
+        {
+            base.SetItem(index, item);
+            Version++;
+        }
+
+        protected override void RemoveItem(int index)
+        {
+            base.RemoveItem(index);
+            Version++;
+        }
+
+        protected override void ClearItems()
+        {
+            base.ClearItems();
+            Version++;
+        }
     }
 
     /// <inheritdoc />

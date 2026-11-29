@@ -178,6 +178,36 @@ public class CssStyleSheet : StyleSheet
         return style;
     }
 
+    private static ComputedStyle ApplyOutline(
+        ComputedStyle style,
+        CssOutlineValue outline,
+        double fontSize,
+        CssVariables variables)
+    {
+        if (outline.IsNone)
+        {
+            return style with { OutlineWidth = 0 };
+        }
+
+        double width = style.OutlineWidth;
+        if (outline.Width is not null && variables.Resolve(outline.Width) is CssLengthValue length)
+        {
+            width = length.ToLogicalPixels(fontSize);
+        }
+        else if (width <= 0)
+        {
+            width = 2;
+        }
+
+        Color? color = style.OutlineColor;
+        if (outline.Color is not null && variables.Resolve(outline.Color) is CssColorValue colorValue)
+        {
+            color = colorValue.Color;
+        }
+
+        return style with { OutlineWidth = width, OutlineColor = color };
+    }
+
     /// <summary>
     /// Computes the element's selected-text colors from <c>::selection</c> rules. Unspecified colors inherit from the
     /// parent's selection style, and variables resolve against the originating element.
@@ -418,6 +448,14 @@ public class CssStyleSheet : StyleSheet
                 return style with { BorderWidth = borderWidth.ToLogicalPixels(fontSize) };
             case ("border-color", CssColorValue borderColor):
                 return style with { BorderColor = borderColor.Color };
+            case ("outline-width", CssLengthValue outlineWidth):
+                return style with { OutlineWidth = outlineWidth.ToLogicalPixels(fontSize) };
+            case ("outline-color", CssColorValue outlineColor):
+                return style with { OutlineColor = outlineColor.Color };
+            case ("outline-offset", CssLengthValue outlineOffset):
+                return style with { OutlineOffset = outlineOffset.ToLogicalPixels(fontSize) };
+            case ("outline" or "outline-style", CssOutlineValue outline):
+                return ApplyOutline(style, outline, fontSize, variables);
             case ("box-shadow", CssBoxShadowValue boxShadow):
                 return style with { BoxShadows = ResolveBoxShadows(boxShadow, fontSize, variables) };
             case ("z-index", CssNumberValue zIndex):

@@ -29,7 +29,7 @@ internal static class ViewStyleResolver
         sheets.Reverse();
 
         ComputedStyle computed = baseStyle;
-        List<(StyleRule Rule, SelectorSpecificity Specificity, int SheetIndex, int RuleIndex)>? matched = null;
+        List<StyleSheet.MatchedStyleRule>? matched = null;
         for (int s = 0; s < sheets.Count; s++)
         {
             (View container, StyleSheet sheet) = sheets[s];
@@ -39,18 +39,21 @@ internal static class ViewStyleResolver
                 continue;
             }
 
-            for (int r = 0; r < sheet.Rules.Count; r++)
+            List<StyleSheet.MatchedStyleRule> sheetMatches = sheet.GetMatchingRules(element, container, s);
+            if (sheetMatches.Count > 0)
             {
-                StyleRule rule = sheet.Rules[r];
-                if (rule.Target.Matches(element, container))
+                if (matched is null)
                 {
-                    matched ??= [];
-                    matched.Add((rule, rule.Target.Specificity, s, r));
+                    matched = sheetMatches;
+                }
+                else
+                {
+                    matched.AddRange(sheetMatches);
                 }
             }
         }
 
-        if (matched is null)
+        if (matched is null || matched.Count == 0)
         {
             return computed;
         }
@@ -72,9 +75,9 @@ internal static class ViewStyleResolver
             return a.RuleIndex.CompareTo(b.RuleIndex);
         });
 
-        foreach ((StyleRule rule, _, _, _) in matched)
+        for (int i = 0; i < matched.Count; i++)
         {
-            computed = computed.ApplyInline(rule.Style, resolver, element);
+            computed = computed.ApplyInline(matched[i].Rule.Style, resolver, element);
         }
 
         return computed;

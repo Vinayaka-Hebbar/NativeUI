@@ -52,4 +52,17 @@ public readonly record struct CornerRadius(double TopLeft, double TopRight, doub
             Math.Max(0, BottomRight - amount),
             Math.Max(0, BottomLeft - amount));
     }
+
+    /// <summary>
+    /// Returns the radii expanded by <paramref name="amount"/>, each no smaller than zero.
+    /// </summary>
+    /// <param name="amount">The distance to expand every radius by.</param>
+    public CornerRadius Expand(double amount)
+    {
+        return new CornerRadius(
+            Math.Max(0, TopLeft + amount),
+            Math.Max(0, TopRight + amount),
+            Math.Max(0, BottomRight + amount),
+            Math.Max(0, BottomLeft + amount));
+    }
 }

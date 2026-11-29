@@ -495,6 +495,8 @@ public sealed class VisualTreeRenderer : IDisposable
                 context.Restore();
             }
         }
+
+        DrawOutline(context, style, borderBox, style.Opacity);
     }
 
     private void ClipToPaddingBox(DrawingContext context, ComputedStyle style, Rect borderBox)
@@ -525,6 +527,27 @@ public sealed class VisualTreeRenderer : IDisposable
         Rect outline = outer.Deflate(new Thickness(inset));
         Paint paint = new(style.BorderColor ?? style.TextColor ?? Colors.Black, opacity);
         context.StrokeRoundedRectangle(outline, style.BorderRadius.Resolve(borderBox.Size).Deflate(inset), width, paint);
+    }
+
+    private void DrawOutline(DrawingContext context, ComputedStyle style, Rect borderBox, double opacity)
+    {
+        if (style.OutlineWidth <= 0)
+        {
+            return;
+        }
+
+        double width = Math.Max(1 / _pixelScale, style.OutlineWidth);
+        double expand = style.OutlineOffset + (width / 2.0);
+        Rect outer = SnapToPixels(borderBox);
+        Rect outline = outer.Inflate(new Thickness(expand));
+        CornerRadius radius = style.BorderRadius.Resolve(borderBox.Size);
+        if (!radius.IsZero)
+        {
+            radius = radius.Expand(expand);
+        }
+
+        Paint paint = new(style.OutlineColor ?? style.TextColor ?? Colors.Black, opacity);
+        context.StrokeRoundedRectangle(outline, radius, width, paint);
     }
 
     private void DrawBoxShadows(DrawingContext context, ComputedStyle style, Rect borderBox, bool isInset, double opacity)
