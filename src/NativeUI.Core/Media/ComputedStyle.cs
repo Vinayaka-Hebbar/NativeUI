@@ -69,6 +69,11 @@ public sealed record ComputedStyle
     public Alignment AlignItems { get; init; } = Alignment.Start;
 
     /// <summary>
+    /// Gets how children are distributed along the main axis of a stack or view.
+    /// </summary>
+    public JustifyContent JustifyContent { get; init; } = JustifyContent.Start;
+
+    /// <summary>
     /// Gets the resolved inner padding thickness, each edge in logical pixels or as a percentage of the width of the
     /// containing block.
     /// </summary>
@@ -356,6 +361,7 @@ public sealed record ComputedStyle
             WhiteSpace = inlineStyle.WhiteSpace ?? WhiteSpace,
             TextOverflow = inlineStyle.TextOverflow ?? TextOverflow,
             AlignItems = inlineStyle.AlignItems ?? AlignItems,
+            JustifyContent = inlineStyle.JustifyContent ?? JustifyContent,
             Padding = inlineStyle.Padding ?? Padding,
             Margin = inlineStyle.Margin ?? Margin,
             Gap = inlineStyle.Gap ?? Gap,

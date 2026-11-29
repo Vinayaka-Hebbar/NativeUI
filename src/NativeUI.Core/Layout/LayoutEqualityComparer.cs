@@ -38,6 +38,7 @@ internal sealed class LayoutEqualityComparer : IEqualityComparer<ComputedStyle>
             && x.WhiteSpace == y.WhiteSpace
             && x.TextOverflow == y.TextOverflow
             && x.AlignItems == y.AlignItems
+            && x.JustifyContent == y.JustifyContent
             && x.Padding == y.Padding
             && x.Margin == y.Margin
             && x.Gap == y.Gap
@@ -77,6 +78,7 @@ internal sealed class LayoutEqualityComparer : IEqualityComparer<ComputedStyle>
         hash.Add(obj.WhiteSpace);
         hash.Add(obj.TextOverflow);
         hash.Add(obj.AlignItems);
+        hash.Add(obj.JustifyContent);
         hash.Add(obj.Padding);
         hash.Add(obj.Margin);
         hash.Add(obj.Gap);

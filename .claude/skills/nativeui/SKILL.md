@@ -59,7 +59,7 @@ Pair `MyView.xaml` + `MyView.xaml.cs` + `MyView.xaml.css`:
 ## 3. CSS Styling (`*.xaml.css`)
 
 - Stylesheets paired as `MyView.xaml.css` are compiled at build time into generated C# (`AttachStyles`) and scoped per view.
-- Standard CSS layout & visual rules work (`display: flex`, `display: grid`, `gap`, `padding`, `margin`, `background-color`, `color`, `border`, `border-radius`, `:hover`, `:focus`, `:disabled`).
+- Standard CSS layout & visual rules work (`display: flex`, `display: grid`, `gap`, `padding`, `margin`, `background-color`, `color`, `border-width`, `border-color`, `border-radius`, `align-items`, `justify-content`, `:hover`, `:focus`, `:disabled`). Use `border-width` + `border-color` (the `border:` shorthand is not supported).
 - Theme variables use `@media (prefers-color-scheme: dark)` and CSS custom properties (`var(--...)`).
 - Style inner control parts with `::part(...)` and state attributes (`[data-selected]`, `[data-open]`, `[data-streaming]`, `[data-status="..."]`).
 

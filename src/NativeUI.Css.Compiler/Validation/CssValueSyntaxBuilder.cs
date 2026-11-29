@@ -89,6 +89,7 @@ internal static class CssValueSyntaxBuilder
             "font-weight" => TryBuildFontWeightSyntax(valueNode, out expression),
             "text-align" => TryBuildTextAlignSyntax(valueNode, out expression),
             "align-items" => TryBuildAlignItemsSyntax(valueNode, out expression),
+            "justify-content" => TryBuildJustifyContentSyntax(valueNode, out expression),
             "white-space" => TryBuildWhiteSpaceSyntax(valueNode, out expression),
             "text-overflow" => TryBuildTextOverflowSyntax(valueNode, out expression),
             "line-height" => TryBuildLineHeightSyntax(valueNode, out expression),
@@ -1343,6 +1344,33 @@ internal static class CssValueSyntaxBuilder
                 expression = BuildNewCssValue(
                     "CssAlignItemsValue",
                     BuildEnumMember("Alignment", alignment));
+                return true;
+            }
+        }
+
+        expression = null;
+        return false;
+    }
+
+    private static bool TryBuildJustifyContentSyntax(CssValueSyntaxNode node, out ExpressionSyntax? expression)
+    {
+        if (node is CssKeywordValueNode kw)
+        {
+            string? justify = kw.Keyword.ToLowerInvariant() switch
+            {
+                "start" or "flex-start" => "Start",
+                "center" => "Center",
+                "end" or "flex-end" => "End",
+                "space-between" => "SpaceBetween",
+                "space-around" => "SpaceAround",
+                "space-evenly" => "SpaceEvenly",
+                _ => null
+            };
+            if (justify is not null)
+            {
+                expression = BuildNewCssValue(
+                    "CssJustifyContentValue",
+                    BuildEnumMember("JustifyContent", justify));
                 return true;
             }
         }

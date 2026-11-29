@@ -68,6 +68,7 @@ public sealed class CssValidator : CssSyntaxVisitor
         "text-align",
         "line-height",
         "align-items",
+        "justify-content",
         "white-space",
         "text-overflow",
         "padding",

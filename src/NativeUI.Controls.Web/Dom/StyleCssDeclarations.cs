@@ -28,6 +28,7 @@ internal static class StyleCssDeclarations
             ("white-space", style?.WhiteSpace switch { WhiteSpace.NoWrap => "nowrap", WhiteSpace.Pre => "pre", WhiteSpace.Normal => "normal", _ => null }),
             ("text-overflow", style?.TextOverflow switch { TextOverflow.Ellipsis => "ellipsis", TextOverflow.Clip => "clip", _ => null }),
             ("align-items", FormatAlignItems(style?.AlignItems)),
+            ("justify-content", FormatJustifyContent(style?.JustifyContent)),
             ("padding", FormatThickness(style?.Padding)),
             ("margin", FormatThickness(style?.Margin)),
             ("gap", FormatLength(style?.Gap)),
@@ -355,6 +356,20 @@ internal static class StyleCssDeclarations
             Alignment.Start => "flex-start",
             Alignment.Center => "center",
             Alignment.End => "flex-end",
+            _ => null
+        };
+    }
+
+    private static string? FormatJustifyContent(JustifyContent? value)
+    {
+        return value switch
+        {
+            JustifyContent.Start => "flex-start",
+            JustifyContent.Center => "center",
+            JustifyContent.End => "flex-end",
+            JustifyContent.SpaceBetween => "space-between",
+            JustifyContent.SpaceAround => "space-around",
+            JustifyContent.SpaceEvenly => "space-evenly",
             _ => null
         };
     }

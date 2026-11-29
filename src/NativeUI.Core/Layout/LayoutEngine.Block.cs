@@ -41,6 +41,46 @@ public sealed partial class LayoutEngine
             count++;
         }
 
-        return new Size(maxWidth, Math.Max(0, currentY - contentOrigin.Y));
+        double usedHeight = Math.Max(0, currentY - contentOrigin.Y);
+        JustifyContent justify = node.ComputedStyle.JustifyContent;
+        Alignment alignItems = node.ComputedStyle.AlignItems;
+        if (count == 0 || (justify == JustifyContent.Start && alignItems == Alignment.Start))
+        {
+            return new Size(maxWidth, usedHeight);
+        }
+
+        double contentHeight = constraints.GetContentHeight(usedHeight);
+        double freeHeight = Math.Max(0, contentHeight - usedHeight);
+        int itemIndex = 0;
+        for (int i = 0; i < children.Count; i++)
+        {
+            if (!IsInFlow(children[i]))
+            {
+                continue;
+            }
+
+            LayoutState childState = GetState(children[i]);
+            double shiftY = ComputeMainAxisOffset(justify, freeHeight, itemIndex, count);
+            double shiftX = 0;
+            if (double.IsFinite(width) && width > 0)
+            {
+                double freeWidth = Math.Max(0, width - childState.RenderSize.Width - childState.Margin.Horizontal);
+                shiftX = alignItems switch
+                {
+                    Alignment.Center => freeWidth / 2.0,
+                    Alignment.End => freeWidth,
+                    _ => 0
+                };
+            }
+
+            if (shiftX > 0 || shiftY > 0)
+            {
+                childState.VisualOffset = new Point(childState.VisualOffset.X + shiftX, childState.VisualOffset.Y + shiftY);
+            }
+
+            itemIndex++;
+        }
+
+        return new Size(maxWidth, usedHeight);
     }
 }

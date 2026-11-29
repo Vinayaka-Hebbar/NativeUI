@@ -401,3 +401,80 @@ static void TestCompileStyleGenerator()
     Assert.Equal(Overflow.Hidden, resolved.OverflowX);
     Assert.Equal(Overflow.Hidden, resolved.OverflowY);
 }
+
+[Fact]
+public void CompileStyle_SupportsJustifyContentValues()
+{
+    const string source = """
+        using NativeUI.Controls;
+        using NativeUI.Css;
+
+        namespace CompileStyleTests;
+
+        public static partial class JustifyStyleHost
+        {
+            [CompileStyle(typeof(View))]
+            private static partial void ApplyStart(View target, string css = "justify-content: flex-start;");
+
+            [CompileStyle(typeof(View))]
+            private static partial void ApplyCenter(View target, string css = "justify-content: center;");
+
+            [CompileStyle(typeof(View))]
+            private static partial void ApplyEnd(View target, string css = "justify-content: flex-end;");
+
+            [CompileStyle(typeof(View))]
+            private static partial void ApplyBetween(View target, string css = "justify-content: space-between;");
+
+            [CompileStyle(typeof(View))]
+            private static partial void ApplyAround(View target, string css = "justify-content: space-around;");
+
+            [CompileStyle(typeof(View))]
+            private static partial void ApplyEvenly(View target, string css = "justify-content: space-evenly;");
+        }
+        """;
+
+    IReadOnlyList<string> platformAssemblies = (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string ?? string.Empty)
+        .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+    IEnumerable<string> assemblies = platformAssemblies.Concat(new[]
+    {
+        typeof(View).Assembly.Location,
+        typeof(CssStyleSheet).Assembly.Location,
+        typeof(JustifyContent).Assembly.Location
+    }).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    CSharpCompilation compilation = CSharpCompilation.Create(
+        "JustifyStyleTestAsm",
+        [CSharpSyntaxTree.ParseText(source)],
+        assemblies.Select(static path => MetadataReference.CreateFromFile(path)),
+        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+    CompileStyleGenerator generator = new();
+    GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
+    driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out System.Collections.Immutable.ImmutableArray<Diagnostic> diagnostics);
+    Assert.True(diagnostics.IsEmpty, string.Join(Environment.NewLine, diagnostics));
+
+    using MemoryStream ms = new();
+    Microsoft.CodeAnalysis.Emit.EmitResult emit = outputCompilation.Emit(ms);
+    Assert.True(emit.Success, string.Join(Environment.NewLine, emit.Diagnostics));
+
+    Assembly loaded = Assembly.Load(ms.ToArray());
+    Type hostType = loaded.GetType("CompileStyleTests.JustifyStyleHost", throwOnError: true) ?? throw new InvalidOperationException();
+
+    (string Method, JustifyContent Expected)[] cases =
+    [
+        ("ApplyStart", JustifyContent.Start),
+        ("ApplyCenter", JustifyContent.Center),
+        ("ApplyEnd", JustifyContent.End),
+        ("ApplyBetween", JustifyContent.SpaceBetween),
+        ("ApplyAround", JustifyContent.SpaceAround),
+        ("ApplyEvenly", JustifyContent.SpaceEvenly)
+    ];
+
+    foreach ((string methodName, JustifyContent expected) in cases)
+    {
+        View view = new();
+        MethodInfo method = hostType.GetMethod(methodName, BindingFlags.NonPublic | BindingFlags.Static) ?? throw new InvalidOperationException();
+        method.Invoke(null, [view]);
+        Assert.Equal(expected, CssStyleResolver.Instance.ResolveStyle(view).JustifyContent);
+    }
+}

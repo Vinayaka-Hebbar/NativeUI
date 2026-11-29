@@ -58,23 +58,26 @@ public sealed partial class LayoutEngine
         }
 
         double usedWidth = Math.Max(0, currentX - contentOrigin.X);
-        double shift = stack.HorizontalAlignment switch
-        {
-            Alignment.End => Math.Max(0, width - usedWidth),
-            Alignment.Center => Math.Max(0, width - usedWidth) / 2.0,
-            _ => 0
-        };
-
+        double freeWidth = Math.Max(0, width - usedWidth);
+        JustifyContent justify = stack.ComputedStyle.JustifyContent;
         Alignment alignItems = stack.ComputedStyle.AlignItems;
         double contentHeight = constraints.GetContentHeight(maxHeight);
-        if (shift > 0 || (alignItems != Alignment.Start && contentHeight > 0))
+        if (stack.HorizontalAlignment != Alignment.Start || justify != JustifyContent.Start || (alignItems != Alignment.Start && contentHeight > 0))
         {
+            int itemIndex = 0;
             for (int i = 0; i < children.Count; i++)
             {
                 if (!IsInFlow(children[i]))
                 {
                     continue;
                 }
+
+                double shiftX = stack.HorizontalAlignment switch
+                {
+                    Alignment.End => freeWidth,
+                    Alignment.Center => freeWidth / 2.0,
+                    _ => ComputeMainAxisOffset(justify, freeWidth, itemIndex, count)
+                };
 
                 LayoutState childState = GetState(children[i]);
                 double freeHeight = Math.Max(0, contentHeight - childState.RenderSize.Height - childState.Margin.Vertical);
@@ -85,10 +88,29 @@ public sealed partial class LayoutEngine
                     _ => 0
                 };
 
-                childState.VisualOffset = new Point(childState.VisualOffset.X + shift, childState.VisualOffset.Y + shiftY);
+                childState.VisualOffset = new Point(childState.VisualOffset.X + shiftX, childState.VisualOffset.Y + shiftY);
+                itemIndex++;
             }
         }
 
         return new Size(usedWidth, maxHeight);
+    }
+
+    private static double ComputeMainAxisOffset(JustifyContent justify, double freeSpace, int index, int count)
+    {
+        if (freeSpace <= 0 || count <= 0)
+        {
+            return 0;
+        }
+
+        return justify switch
+        {
+            JustifyContent.Center => freeSpace / 2.0,
+            JustifyContent.End => freeSpace,
+            JustifyContent.SpaceBetween => count > 1 ? freeSpace * index / (count - 1) : 0,
+            JustifyContent.SpaceAround => freeSpace * (index + 0.5) / count,
+            JustifyContent.SpaceEvenly => freeSpace * (index + 1) / (count + 1),
+            _ => 0
+        };
     }
 }

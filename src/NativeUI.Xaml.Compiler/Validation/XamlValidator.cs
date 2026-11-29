@@ -777,7 +777,9 @@ public sealed class XamlValidator : XamlSyntaxVisitor
                         _fullClassName = attr.Value.Trim();
                         break;
                     case "DataType" when isRoot:
-                        _dataType = attr.Value.Trim();
+                        string rawDataType = attr.Value.Trim();
+                        _dataType = ResolveTypeReference(element, rawDataType)?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                            ?? rawDataType;
                         break;
                     case "Name" when _templateDepth > 0:
                         _diagnostics.Add(Diagnostic.Create(

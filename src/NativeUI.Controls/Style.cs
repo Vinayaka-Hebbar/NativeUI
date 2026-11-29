@@ -68,6 +68,12 @@ public sealed class Style : BindableObject, IStyle
         BindableProperty.Create<Style, Alignment?>(nameof(AlignItems));
 
     /// <summary>
+    /// Identifies the <see cref="JustifyContent"/> bindable property.
+    /// </summary>
+    public static readonly BindableProperty<JustifyContent?> JustifyContentProperty =
+        BindableProperty.Create<Style, JustifyContent?>(nameof(JustifyContent));
+
+    /// <summary>
     /// Identifies the <see cref="Padding"/> bindable property.
     /// </summary>
     public static readonly BindableProperty<ThicknessValue?> PaddingProperty =
@@ -348,6 +354,15 @@ public sealed class Style : BindableObject, IStyle
     {
         get => GetValue(AlignItemsProperty);
         set => SetValue(AlignItemsProperty, value);
+    }
+
+    /// <summary>
+    /// Gets or sets how children are distributed along the main axis.
+    /// </summary>
+    public JustifyContent? JustifyContent
+    {
+        get => GetValue(JustifyContentProperty);
+        set => SetValue(JustifyContentProperty, value);
     }
 
     /// <summary>

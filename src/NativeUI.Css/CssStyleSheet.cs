@@ -410,6 +410,8 @@ public class CssStyleSheet : StyleSheet
                 return style with { TextOverflow = textOverflow.Overflow };
             case ("align-items", CssAlignItemsValue alignItems):
                 return style with { AlignItems = alignItems.Align };
+            case ("justify-content", CssJustifyContentValue justifyContent):
+                return style with { JustifyContent = justifyContent.Justify };
             case ("line-height", CssNumberValue multiple):
                 return style with { LineHeight = LineHeight.Multiple(multiple.Value) };
             case ("line-height", CssLengthValue length):
