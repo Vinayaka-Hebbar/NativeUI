@@ -74,6 +74,7 @@ internal static class AccordionTests
         Assert.True(first.Trigger.IsFocused);
 
         first.Trigger.RaiseEvent(UIElement.KeyDownEvent, new KeyEventArgs(Key.Space));
+        first.Trigger.RaiseEvent(UIElement.KeyUpEvent, new KeyEventArgs(Key.Space));
         Assert.True(first.IsExpanded);
         Assert.False(last.IsExpanded);
 

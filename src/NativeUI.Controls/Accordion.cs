@@ -1,4 +1,5 @@
 using NativeUI.Core;
+using NativeUI.Layout;
 
 namespace NativeUI.Controls;
 
@@ -40,6 +41,12 @@ public class Accordion : ItemsControl
 
     /// <inheritdoc />
     public override string TagName => "accordion";
+
+    /// <inheritdoc />
+    protected override void BuildTemplate()
+    {
+        Children.Add(DefinePart(ItemsPartName, new StackPanel { Orientation = Orientation.Vertical }));
+    }
 
     /// <summary>
     /// Gets or sets whether one or multiple items can remain expanded at once.

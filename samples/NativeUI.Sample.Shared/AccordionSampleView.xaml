@@ -2,29 +2,31 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       x:Class="NativeUI.Sample.AccordionSampleView"
       Class="accordion-page">
-    <Text Class="accordion-title" Value="Accordion" />
-    <Text Class="accordion-description" Value="Expandable disclosure sections with single or multiple expansion modes." />
+    <StackPanel Orientation="Vertical" Spacing="12">
+        <Text Class="accordion-title" Value="Accordion" />
+        <Text Class="accordion-description" Value="Expandable disclosure sections with single or multiple expansion modes." />
 
-    <Text Class="accordion-heading" Value="Single (collapsible)" />
-    <Accordion Class="accordion-list" ExpandMode="Single" IsCollapsible="true">
-        <AccordionItem Header="Is it accessible?" IsExpanded="true">
-            <Text Value="Yes. It follows WAI-ARIA disclosure attributes and keyboard navigation." />
-        </AccordionItem>
-        <AccordionItem Header="Is it styled with CSS?">
-            <Text Value="Yes. Style trigger and content parts with ::part(trigger), ::part(content), [data-open], and [data-closed]." />
-        </AccordionItem>
-        <AccordionItem Header="Can items be disabled?" IsEnabled="false">
-            <Text Value="Disabled items cannot be toggled and are skipped by keyboard navigation." />
-        </AccordionItem>
-    </Accordion>
+        <Text Class="accordion-heading" Value="Single (collapsible)" />
+        <Accordion Class="accordion-list" ExpandMode="Single" IsCollapsible="true">
+            <AccordionItem Header="Is it accessible?" IsExpanded="true">
+                <Text Value="Yes. It follows WAI-ARIA disclosure attributes and keyboard navigation." />
+            </AccordionItem>
+            <AccordionItem Header="Is it styled with CSS?">
+                <Text Value="Yes. Style trigger and content parts with ::part(trigger), ::part(content), [data-open], and [data-closed]." />
+            </AccordionItem>
+            <AccordionItem Header="Can items be disabled?" IsEnabled="false">
+                <Text Value="Disabled items cannot be toggled and are skipped by keyboard navigation." />
+            </AccordionItem>
+        </Accordion>
 
-    <Text Class="accordion-heading" Value="Multiple" />
-    <Accordion Class="accordion-list" ExpandMode="Multiple">
-        <AccordionItem Header="Section A" IsExpanded="true">
-            <Text Value="Multiple sections can stay open at the same time." />
-        </AccordionItem>
-        <AccordionItem Header="Section B" IsExpanded="true">
-            <Text Value="Expanding another section keeps Section A open." />
-        </AccordionItem>
-    </Accordion>
+        <Text Class="accordion-heading" Value="Multiple" />
+        <Accordion Class="accordion-list" ExpandMode="Multiple">
+            <AccordionItem Header="Section A" IsExpanded="true">
+                <Text Value="Multiple sections can stay open at the same time." />
+            </AccordionItem>
+            <AccordionItem Header="Section B" IsExpanded="true">
+                <Text Value="Expanding another section keeps Section A open." />
+            </AccordionItem>
+        </Accordion>
+    </StackPanel>
 </View>

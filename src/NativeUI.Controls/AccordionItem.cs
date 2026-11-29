@@ -1,6 +1,8 @@
 using System.Globalization;
 using NativeUI.Core;
 using NativeUI.Layout;
+using NativeUI.Media;
+using Path = NativeUI.Controls.Shapes.Path;
 
 namespace NativeUI.Controls;
 
@@ -47,8 +49,7 @@ public class AccordionItem : ContentControl
     {
         if (Trigger is View trigger)
         {
-            trigger.PointerPressed += OnTriggerPointerPressed;
-            trigger.KeyDown += OnTriggerKeyDown;
+            ClickGesture.Attach(trigger, OnTriggerClick);
         }
 
         UpdateExpandedPresentation(IsExpanded);
@@ -98,6 +99,10 @@ public class AccordionItem : ContentControl
 
     internal View? Trigger => GetTemplateChild<View>("trigger");
 
+    internal View? HeaderHost => GetTemplateChild<View>("header");
+
+    internal Path? IconPart => GetTemplateChild<Path>("icon");
+
     internal View? ContentHost => GetTemplateChild<View>("content");
 
     /// <summary>
@@ -142,10 +147,26 @@ public class AccordionItem : ContentControl
     /// <inheritdoc />
     protected override void BuildTemplate()
     {
-        View trigger = DefinePart("trigger", new View
+        Grid trigger = DefinePart("trigger", new Grid
         {
-            Focusable = true
+            Focusable = true,
+            Columns = [GridLength.Star(), GridLength.Auto],
+            Rows = [GridLength.Auto]
         });
+        View header = DefinePart("header", new View());
+        Grid.SetColumn(header, 0);
+        Path icon = DefinePart("icon", new Path
+        {
+            Data = Icons.ChevronRight,
+            Fill = SvgCurrentColorBrush.Instance,
+            Stretch = Stretch.None,
+            Width = 16,
+            Height = 16
+        });
+        Grid.SetColumn(icon, 1);
+        trigger.Children.Add(header);
+        trigger.Children.Add(icon);
+
         View content = DefinePart("content", new View
         {
             IsVisible = false
@@ -165,30 +186,15 @@ public class AccordionItem : ContentControl
         Trigger?.Focus(focusState);
     }
 
-    private void OnTriggerPointerPressed(object? sender, PointerEventArgs args)
+    private void OnTriggerClick()
     {
-        if (args.Handled || !IsEffectivelyEnabled)
+        if (!IsEffectivelyEnabled)
         {
             return;
         }
 
         FocusTrigger(FocusState.Pointer);
         Toggle();
-        args.Handled = true;
-    }
-
-    private void OnTriggerKeyDown(object? sender, KeyEventArgs args)
-    {
-        if (args.Handled || !IsEffectivelyEnabled)
-        {
-            return;
-        }
-
-        if (args.Key is Key.Enter or Key.Space)
-        {
-            Toggle();
-            args.Handled = true;
-        }
     }
 
     private void OnIsExpandedChanged(bool expanded)
@@ -214,12 +220,17 @@ public class AccordionItem : ContentControl
             content.IsVisible = expanded;
         }
 
+        if (IconPart is Path icon)
+        {
+            icon.Data = expanded ? Icons.ChevronDown : Icons.ChevronRight;
+        }
+
         InvalidateStyle();
     }
 
     private void UpdateHeader(object? previousHeader)
     {
-        View? host = Trigger;
+        View? host = HeaderHost;
         if (host is null)
         {
             return;
