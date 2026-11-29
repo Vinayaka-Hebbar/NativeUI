@@ -83,10 +83,12 @@ internal static class CssValueSyntaxBuilder
             "font-size" or "gap" or "border-width" or "outline-width" or "outline-offset" => TryBuildLengthSyntax(valueNode, out expression),
             "outline" => TryBuildLineShorthandSyntax(valueNode, "CssOutlineValue", "outline-width", "outline-color", out expression),
             "outline-style" => TryBuildOutlineStyleSyntax(valueNode, out expression),
-            "border" => TryBuildLineShorthandSyntax(valueNode, "CssBorderValue", "border-width", "border-color", out expression),
+            "border" or "border-top" or "border-right" or "border-bottom" or "border-left" => TryBuildLineShorthandSyntax(valueNode, "CssBorderValue", "border-width", "border-color", out expression),
             "border-top-left-radius" or "border-top-right-radius" or "border-bottom-right-radius" or "border-bottom-left-radius" => TryBuildLengthSyntax(valueNode, out expression),
             "border-radius" => TryBuildBorderRadiusSyntax(valueNode, out expression),
             "padding" or "margin" => TryBuildThicknessSyntax(valueNode, out expression),
+            "padding-top" or "padding-right" or "padding-bottom" or "padding-left"
+                or "margin-top" or "margin-right" or "margin-bottom" or "margin-left" => TryBuildEdgeSyntax(valueNode, out expression),
             "font-weight" => TryBuildFontWeightSyntax(valueNode, out expression),
             "text-align" => TryBuildTextAlignSyntax(valueNode, out expression),
             "align-items" => TryBuildAlignItemsSyntax(valueNode, out expression),

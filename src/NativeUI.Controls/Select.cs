@@ -12,9 +12,9 @@ namespace NativeUI.Controls;
 /// <remarks>
 /// <para>
 /// The template has a <c>trigger</c> part that shows the <c>value</c> part and an <c>icon</c> part, a <c>popup</c> part
-/// that is the popover, and the <c>items</c> part inside it that hosts the item elements. Each item element is hosted by a
-/// <see cref="ListItem"/>, the <c>item</c> part, as in <see cref="List"/>. The control has <c>data-open</c> or
-/// <c>data-closed</c> with the drop-down, and <c>data-placeholder</c> while no item is selected.
+/// that is the <see cref="Popover"/> positioning/state host, and the <c>items</c> part inside the popover's portal that
+/// hosts the item elements and serves as the styled drop-down surface (background, border, padding). The control has
+/// <c>data-open</c> or <c>data-closed</c> with the drop-down, and <c>data-placeholder</c> while no item is selected.
 /// </para>
 /// <para>
 /// A click on the trigger, Enter, Space, F4, or Alt with the Down arrow opens the drop-down. A click on an item selects

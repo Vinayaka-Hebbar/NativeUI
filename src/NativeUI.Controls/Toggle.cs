@@ -19,6 +19,12 @@ public class Toggle : ContentControl
     }
 
     /// <summary>
+    /// Identifies the <see cref="Click"/> routed event.
+    /// </summary>
+    public static readonly RoutedEvent<RoutedEventArgs> ClickEvent =
+        RoutedEvent.Register<Toggle, RoutedEventArgs>(nameof(Click), RoutingStrategy.Bubble);
+
+    /// <summary>
     /// Identifies the <see cref="IsPressed"/> bindable property.
     /// </summary>
     public static readonly BindableProperty<bool> IsPressedProperty =
@@ -43,6 +49,15 @@ public class Toggle : ContentControl
     {
         ClickGesture.Attach(this, OnClicked);
         UpdatePressedState();
+    }
+
+    /// <summary>
+    /// Occurs when the toggle is clicked.
+    /// </summary>
+    public event EventHandler<RoutedEventArgs> Click
+    {
+        add => AddHandler(ClickEvent, value);
+        remove => RemoveHandler(ClickEvent, value);
     }
 
     /// <inheritdoc />
@@ -87,6 +102,7 @@ public class Toggle : ContentControl
         }
 
         IsPressed = !IsPressed;
+        RaiseEvent(new RoutedEventArgs(ClickEvent, this));
     }
 
     private void OnIsPressedChanged()

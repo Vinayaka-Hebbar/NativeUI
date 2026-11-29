@@ -25,7 +25,8 @@ public abstract record XamlSyntaxNode(XamlSourcePosition Position)
 public sealed record BindingExpressionNode(
     string Path,
     string Mode,
-    XamlSourcePosition Position) : XamlSyntaxNode(Position)
+    XamlSourcePosition Position,
+    bool IsNegated = false) : XamlSyntaxNode(Position)
 {
     /// <inheritdoc />
     public override void Accept(IXamlSyntaxVisitor visitor) => visitor.VisitBindingExpression(this);

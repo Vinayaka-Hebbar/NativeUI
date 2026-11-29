@@ -601,9 +601,10 @@ public static class XamlEmitter
         ParameterSyntax sourceParam = Parameter(Identifier("source"))
             .WithType(ParseTypeName(shortDataType));
 
+        string getterBody = binding.IsNegated ? $"!source.{binding.Path}" : $"source.{binding.Path}";
         LambdaExpressionSyntax getterLambda = ParenthesizedLambdaExpression(
             ParameterList(SingletonSeparatedList(sourceParam)),
-            ParseExpression($"source.{binding.Path}"))
+            ParseExpression(getterBody))
             .WithModifiers(TokenList(Token(SyntaxKind.StaticKeyword)));
 
         ExpressionSyntax setterArg = binding.Mode == "TwoWay"

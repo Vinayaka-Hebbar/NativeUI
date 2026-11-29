@@ -18,16 +18,16 @@ export class FormElement extends HTMLFormElement {
       const action = FormElement.#handleEvent(event, element);
       if (action) dispatch(action.kind, action.submitter ? NativeUIRoot.getNodeId(action.submitter) : 0);
     };
-    element.addEventListener("submit", handleEvent);
-    element.addEventListener("reset", handleEvent);
-    element.addEventListener("click", handleEvent);
+    element.addEventListener("submit", handleEvent, true);
+    element.addEventListener("reset", handleEvent, true);
+    element.addEventListener("click", handleEvent, true);
     return {
       disconnect() {
         if (!active) return;
         active = false;
-        element.removeEventListener("submit", handleEvent);
-        element.removeEventListener("reset", handleEvent);
-        element.removeEventListener("click", handleEvent);
+        element.removeEventListener("submit", handleEvent, true);
+        element.removeEventListener("reset", handleEvent, true);
+        element.removeEventListener("click", handleEvent, true);
       },
     };
   }

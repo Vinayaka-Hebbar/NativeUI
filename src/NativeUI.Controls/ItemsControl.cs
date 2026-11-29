@@ -19,8 +19,10 @@ namespace NativeUI.Controls;
 /// control subscribes to a source that implements <see cref="INotifyCollectionChanged"/> until the source is replaced.
 /// </remarks>
 [ContentProperty(nameof(Items))]
-public abstract class ItemsControl : Control
+public class ItemsControl : Control
 {
+    /// <inheritdoc />
+    public override string TagName => "itemscontrol";
     /// <summary>
     /// The name of the template part that hosts the item elements.
     /// </summary>

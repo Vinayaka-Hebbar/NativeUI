@@ -283,7 +283,9 @@ internal static class ServerViewMetadata
         Dictionary<string, TypeSpec> viewProperties,
         ViewBuildContext ctx)
     {
-        string[] segments = path.Split('.');
+        bool isNegated = path.StartsWith('!');
+        string cleanPath = isNegated ? path.Substring(1).TrimStart() : path;
+        string[] segments = cleanPath.Split('.');
         ITypeSymbol? currentType = dataContextType;
 
         if (scopeVar == "this")
@@ -292,23 +294,28 @@ internal static class ServerViewMetadata
             ITypeSymbol? rootPropType = FindMemberType(currentType, rootProp, ctx);
             viewProperties[rootProp] = MapOrRegisterType(rootPropType, ctx);
 
+            string expr;
             if (segments.Length == 1)
             {
-                return rootProp;
+                expr = rootProp;
             }
-
-            currentType = rootPropType;
-            List<string> chain = [rootProp];
-            for (int i = 1; i < segments.Length; i++)
+            else
             {
-                string seg = segments[i];
-                ITypeSymbol? segType = FindMemberType(currentType, seg, ctx);
-                RegisterModelProperty(currentType as INamedTypeSymbol, seg, segType, ctx);
-                chain.Add(seg);
-                currentType = segType;
+                currentType = rootPropType;
+                List<string> chain = [rootProp];
+                for (int i = 1; i < segments.Length; i++)
+                {
+                    string seg = segments[i];
+                    ITypeSymbol? segType = FindMemberType(currentType, seg, ctx);
+                    RegisterModelProperty(currentType as INamedTypeSymbol, seg, segType, ctx);
+                    chain.Add(seg);
+                    currentType = segType;
+                }
+
+                expr = string.Join("?.", chain);
             }
 
-            return string.Join("?.", chain);
+            return isNegated ? $"!({expr})" : expr;
         }
 
         List<string> scopedChain = [];
@@ -321,7 +328,8 @@ internal static class ServerViewMetadata
             currentType = segType;
         }
 
-        return scopeVar + "." + string.Join("?.", scopedChain);
+        string scopedExpr = scopeVar + "." + string.Join("?.", scopedChain);
+        return isNegated ? $"!({scopedExpr})" : scopedExpr;
     }
 
     public static ITypeSymbol? ResolveCollectionElementType(string path, INamedTypeSymbol? dataContextType)

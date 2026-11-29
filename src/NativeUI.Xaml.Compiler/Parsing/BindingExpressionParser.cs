@@ -93,13 +93,26 @@ public static class BindingExpressionParser
             }
         }
 
+        bool isNegated = false;
+        if (!string.IsNullOrWhiteSpace(path) && path.StartsWith('!'))
+        {
+            isNegated = true;
+            path = path[1..].TrimStart();
+        }
+
         if (string.IsNullOrWhiteSpace(path) || !IsValidPropertyPath(path))
         {
             errorMessage = $"Invalid binding property path '{path}'.";
             return false;
         }
 
-        expression = new BindingExpressionNode(path, mode, position);
+        if (isNegated && mode == "TwoWay")
+        {
+            errorMessage = "Negated binding expressions do not support TwoWay mode.";
+            return false;
+        }
+
+        expression = new BindingExpressionNode(path, mode, position, isNegated);
         return true;
     }
 

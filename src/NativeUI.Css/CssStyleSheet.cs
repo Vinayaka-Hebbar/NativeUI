@@ -454,12 +454,28 @@ public class CssStyleSheet : StyleSheet
                 return style with { Padding = new ThicknessValue(ToEdge(padding, fontSize)) };
             case ("padding", CssEdgesValue padding) when TryResolveLengths(padding, variables, out CssLengthValue[] edges):
                 return style with { Padding = ToThickness(edges, fontSize) };
+            case ("padding-top", CssLengthValue paddingTop):
+                return style with { Padding = style.Padding with { Top = ToEdge(paddingTop, fontSize) } };
+            case ("padding-right", CssLengthValue paddingRight):
+                return style with { Padding = style.Padding with { Right = ToEdge(paddingRight, fontSize) } };
+            case ("padding-bottom", CssLengthValue paddingBottom):
+                return style with { Padding = style.Padding with { Bottom = ToEdge(paddingBottom, fontSize) } };
+            case ("padding-left", CssLengthValue paddingLeft):
+                return style with { Padding = style.Padding with { Left = ToEdge(paddingLeft, fontSize) } };
             case ("margin", CssThicknessValue margin):
                 return style with { Margin = margin.Thickness };
             case ("margin", CssLengthValue margin):
                 return style with { Margin = new ThicknessValue(ToEdge(margin, fontSize)) };
             case ("margin", CssEdgesValue margin) when TryResolveLengths(margin, variables, out CssLengthValue[] edges):
                 return style with { Margin = ToThickness(edges, fontSize) };
+            case ("margin-top", CssLengthValue marginTop):
+                return style with { Margin = style.Margin with { Top = ToEdge(marginTop, fontSize) } };
+            case ("margin-right", CssLengthValue marginRight):
+                return style with { Margin = style.Margin with { Right = ToEdge(marginRight, fontSize) } };
+            case ("margin-bottom", CssLengthValue marginBottom):
+                return style with { Margin = style.Margin with { Bottom = ToEdge(marginBottom, fontSize) } };
+            case ("margin-left", CssLengthValue marginLeft):
+                return style with { Margin = style.Margin with { Left = ToEdge(marginLeft, fontSize) } };
             case ("gap", CssLengthValue gap):
                 return style with { Gap = gap.ToLogicalPixels(fontSize) };
             case ("border-radius", CssLengthValue borderRadius):
@@ -480,7 +496,7 @@ public class CssStyleSheet : StyleSheet
                 return style with { BorderWidth = borderWidth.ToLogicalPixels(fontSize) };
             case ("border-color", CssColorValue borderColor):
                 return style with { BorderColor = borderColor.Color };
-            case ("border", CssBorderValue border):
+            case ("border" or "border-top" or "border-right" or "border-bottom" or "border-left", CssBorderValue border):
                 return ApplyBorder(style, fontSize, border, variables);
             case ("outline-width", CssLengthValue outlineWidth):
                 return style with { OutlineWidth = outlineWidth.ToLogicalPixels(fontSize) };
