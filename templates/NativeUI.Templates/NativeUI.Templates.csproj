@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackageType>Template</PackageType>
+    <PackageId>NativeUI.Templates</PackageId>
+    <Title>NativeUI Templates</Title>
+    <Description>Project templates for cross-platform .NET 10 NativeUI apps targeting Desktop (SkiaSharp) and Web (HTML DOM + SSR).</Description>
+    <Authors>Vinayaka Hebbar</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/Vinayaka-Hebbar/NativeUI</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/Vinayaka-Hebbar/NativeUI</PackageProjectUrl>
+    <PackageTags>dotnet-new;templates;nativeui;cross-platform;ui;wasm;desktop</PackageTags>
+    <IncludeContentInPack>true</IncludeContentInPack>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <IncludeSymbols>false</IncludeSymbols>
+    <ContentTargetFolders>content</ContentTargetFolders>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="content\**\*" Exclude="content\**\bin\**;content\**\obj\**" />
+  </ItemGroup>
+
+</Project>

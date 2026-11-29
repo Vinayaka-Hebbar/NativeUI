@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NativeUIApp.MacOS/NativeUIApp.MacOS.csproj" />
+    <Project Path="src/NativeUIApp.Shared/NativeUIApp.Shared.csproj" />
+    <Project Path="src/NativeUIApp.Web.Server/NativeUIApp.Web.Server.csproj" />
+    <Project Path="src/NativeUIApp.Web/NativeUIApp.Web.csproj" />
+  </Folder>
+</Solution>

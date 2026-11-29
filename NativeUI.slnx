@@ -33,6 +33,9 @@
     <Project Path="tests/NativeUI.Css.Compiler.Tests/NativeUI.Css.Compiler.Tests.csproj" />
     <Project Path="tests/NativeUI.Xaml.Compiler.Tests/NativeUI.Xaml.Compiler.Tests.csproj" />
   </Folder>
+  <Folder Name="/templates/">
+    <Project Path="templates/NativeUI.Templates/NativeUI.Templates.csproj" />
+  </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/NativeUI.UnicodeGenerator/NativeUI.UnicodeGenerator.csproj" />
   </Folder>

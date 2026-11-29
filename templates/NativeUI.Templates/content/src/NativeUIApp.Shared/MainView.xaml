@@ -1,0 +1,13 @@
+<View xmlns="urn:nativeui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="clr-namespace:NativeUIApp"
+      x:Class="NativeUIApp.MainView"
+      x:DataType="local:MainViewModel"
+      Class="page">
+    <StackPanel Class="card" Spacing="16">
+        <Text Class="title" Value="NativeUI App" />
+        <Text Class="subtitle" Value="{Binding Greeting}" />
+        <Input Value="{Binding Name, Mode=TwoWay}" Placeholder="Enter your name..." />
+        <Button Class="primary-btn" Text="Reset" Command="{Binding ResetCommand}" />
+    </StackPanel>
+</View>

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ViewsReference Include="..\NativeUIApp.Shared\NativeUIApp.Shared.csproj" />
+    <ProjectReference Include="..\NativeUIApp.Web\NativeUIApp.Web.csproj" ReferenceOutputAssembly="false" />
+    <PackageReference Include="NativeUI.Build" PrivateAssets="all" />
+    <PackageReference Include="NativeUI.Controls.Web.Server" />
+  </ItemGroup>
+
+</Project>

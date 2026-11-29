@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="NativeUI.Build" Version="0.0.0-nativeui-version" />
+    <PackageVersion Include="NativeUI.Controls" Version="0.0.0-nativeui-version" />
+    <PackageVersion Include="NativeUI.Controls.MacOS" Version="0.0.0-nativeui-version" />
+    <PackageVersion Include="NativeUI.Controls.Web" Version="0.0.0-nativeui-version" />
+    <PackageVersion Include="NativeUI.Controls.Web.Server" Version="0.0.0-nativeui-version" />
+    <PackageVersion Include="NativeUI.Core" Version="0.0.0-nativeui-version" />
+    <PackageVersion Include="NativeUI.Css" Version="0.0.0-nativeui-version" />
+    <PackageVersion Include="NativeUI.Css.Compiler" Version="0.0.0-nativeui-version" />
+    <PackageVersion Include="NativeUI.Xaml" Version="0.0.0-nativeui-version" />
+    <PackageVersion Include="NativeUI.Xaml.Compiler" Version="0.0.0-nativeui-version" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Vinayaka Hebbar",
+  "classifications": [
+    "UI",
+    "Desktop",
+    "Web",
+    "Cross-Platform"
+  ],
+  "identity": "NativeUI.App.Template",
+  "name": "NativeUI Cross-Platform App",
+  "shortName": "nativeui-app",
+  "sourceName": "NativeUIApp",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "solution"
+  },
+  "symbols": {
+    "NativeUIVersion": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "*-*",
+      "replaces": "0.0.0-nativeui-version",
+      "description": "Version of the NativeUI.* NuGet packages to reference."
+    }
+  }
+}
