@@ -9,6 +9,7 @@
   <ItemGroup>
     <ViewsReference Include="..\NativeUIApp.Shared\NativeUIApp.Shared.csproj" />
     <ProjectReference Include="..\NativeUIApp.Web\NativeUIApp.Web.csproj" ReferenceOutputAssembly="false" />
+    <PackageReference Include="NativeUI.Controls.Web" ExcludeAssets="compile;runtime" />
     <PackageReference Include="NativeUI.Controls.Web.Server" />
     <PackageReference Include="NativeUI.Web.Compiler" PrivateAssets="all" />
   </ItemGroup>
