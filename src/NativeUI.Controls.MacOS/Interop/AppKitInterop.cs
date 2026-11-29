@@ -335,6 +335,8 @@ internal static partial class AppKitInterop
     [LibraryImport(ObjCLib, EntryPoint = "objc_msgSendSuper")]
     public static partial byte SendSuperMessage(ref ObjCSuper super, nint selector);
 
+    private static nint s_editMenuItem;
+
     /// <summary>
     /// Installs the application menu and the standard Edit menu. AppKit delivers the clipboard, selection, and undo
     /// shortcuts of a text field only through menu items that target the first responder.
@@ -342,8 +344,8 @@ internal static partial class AppKitInterop
     public static void InstallMainMenu(nint nsApp)
     {
         nint mainMenu = CreateMenu(string.Empty);
-        AddSubmenu(mainMenu, CreateMenu(string.Empty, ("Quit", "terminate:", "q")));
-        AddSubmenu(
+        _ = AddSubmenu(mainMenu, CreateMenu(string.Empty, ("Quit", "terminate:", "q")));
+        s_editMenuItem = AddSubmenu(
             mainMenu,
             CreateMenu(
                 "Edit",
@@ -353,7 +355,19 @@ internal static partial class AppKitInterop
                 ("Copy", "copy:", "c"),
                 ("Paste", "paste:", "v"),
                 ("Select All", "selectAll:", "a")));
+        SetEditMenuVisible(false);
         SendMessageVoid(nsApp, GetSelector("setMainMenu:"), mainMenu);
+    }
+
+    /// <summary>
+    /// Shows or hides the top-level Edit menu item so editing items appear only while a text input is focused.
+    /// </summary>
+    public static void SetEditMenuVisible(bool visible)
+    {
+        if (s_editMenuItem != nint.Zero)
+        {
+            SendMessageVoid(s_editMenuItem, GetSelector("setHidden:"), !visible);
+        }
     }
 
     /// <summary>
@@ -453,11 +467,12 @@ internal static partial class AppKitInterop
         return menu;
     }
 
-    private static void AddSubmenu(nint parent, nint submenu)
+    private static nint AddSubmenu(nint parent, nint submenu)
     {
         nint item = SendMessage(SendMessage(GetClass("NSMenuItem"), GetSelector("alloc")), GetSelector("init"));
         SendMessageVoid(item, GetSelector("setSubmenu:"), submenu);
         SendMessageVoid(parent, GetSelector("addItem:"), item);
+        return item;
     }
 
     /// <summary>

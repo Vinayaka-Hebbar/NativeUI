@@ -964,7 +964,9 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             return;
         }
 
-        if (!IsNativeTextInputFocused() && _nsWindow != nint.Zero && _nsView != nint.Zero)
+        bool isEditing = IsNativeTextInputFocused();
+        AppKitInterop.SetEditMenuVisible(isEditing);
+        if (!isEditing && _nsWindow != nint.Zero && _nsView != nint.Zero)
         {
             _ = AppKitInterop.SendMessage(_nsWindow, AppKitInterop.GetSelector("makeFirstResponder:"), _nsView);
         }
@@ -982,6 +984,8 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             _keyboard.FocusChanged -= OnFocusChanged;
             _keyboard = null;
         }
+
+        AppKitInterop.SetEditMenuVisible(false);
     }
 
     /// <summary>

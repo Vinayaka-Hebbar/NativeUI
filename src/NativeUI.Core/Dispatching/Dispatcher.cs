@@ -3,7 +3,7 @@ namespace NativeUI.Core;
 /// <summary>
 /// Provides services for managing work on the UI thread.
 /// </summary>
-public sealed class Dispatcher
+public sealed class Dispatcher : IDispatcher
 {
     private readonly IDispatcherImpl _impl;
 
