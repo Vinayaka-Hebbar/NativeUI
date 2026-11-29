@@ -3,6 +3,7 @@
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
     <Authors>Vinayaka Hebbar</Authors>
     <Company>Vinayaka Hebbar</Company>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
