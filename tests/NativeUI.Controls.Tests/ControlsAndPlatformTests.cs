@@ -32,6 +32,24 @@ if (args.Contains("--inlines"))
     ]);
 }
 
+if (args.Contains("--textarea"))
+{
+    return TestRunner.RunSuite("Textarea",
+    [
+        ("Textarea validates required state, rows, wrapping, and read-only rules", TextareaTests.VerifyPropertiesAndValidation),
+        ("Textarea resets initial values, measures rows, and lays out in Window", TextareaTests.VerifyFormResetAndMacOSWindowPlacement)
+    ]);
+}
+
+if (args.Contains("--accordion"))
+{
+    return TestRunner.RunSuite("Accordion",
+    [
+        ("Accordion enforces Single/Multiple expand modes, IsCollapsible, and data attributes", AccordionTests.VerifyExpandModesAndCollapsible),
+        ("Accordion keyboard navigation skips disabled items and toggles with Enter/Space", AccordionTests.VerifyKeyboardNavigation)
+    ]);
+}
+
 if (args.Contains("--tabs"))
 {
     return TestRunner.RunSuite("Tabs",
@@ -41,6 +59,10 @@ if (args.Contains("--tabs"))
         ("Data templates and observable collection changes preserve unaffected pages", TabControlTests.VerifyTemplatesAndCollectionChanges),
         ("The separate indicator follows header bounds and strip placement", TabControlTests.VerifyIndicatorAndPlacement),
         ("The indicator follows header row insets inside the strip", TabControlTests.VerifyIndicatorWithInsetHeaderRow),
+    ("Accordion enforces Single/Multiple expand modes, IsCollapsible, and data attributes", AccordionTests.VerifyExpandModesAndCollapsible),
+    ("Accordion keyboard navigation skips disabled items and toggles with Enter/Space", AccordionTests.VerifyKeyboardNavigation),
+    ("Textarea validates required state, rows, wrapping, and read-only rules", TextareaTests.VerifyPropertiesAndValidation),
+    ("Textarea resets initial values, measures rows, and lays out in Window", TextareaTests.VerifyFormResetAndMacOSWindowPlacement),
         ("Compiled tab templates bind editor values and use vector close buttons", TabControlTests.VerifyCompiledSample),
         ("Editor close icons align and vertical indicators animate through the shared clock", TabControlTests.VerifyAlignmentAndAnimatedVerticalTabs)
     ]);
@@ -189,6 +211,10 @@ int exitCode = TestRunner.RunSuite("NativeUI.Controls.Tests",
     ("TranslatePoint converts across ancestors and siblings", TranslatePointTests.VerifyAncestorsAndSiblings),
     ("TranslatePoint rejects elements without a common root", TranslatePointTests.VerifySeparateTreesThrow),
     ("The indicator follows header row insets inside the strip", TabControlTests.VerifyIndicatorWithInsetHeaderRow),
+    ("Accordion enforces Single/Multiple expand modes, IsCollapsible, and data attributes", AccordionTests.VerifyExpandModesAndCollapsible),
+    ("Accordion keyboard navigation skips disabled items and toggles with Enter/Space", AccordionTests.VerifyKeyboardNavigation),
+    ("Textarea validates required state, rows, wrapping, and read-only rules", TextareaTests.VerifyPropertiesAndValidation),
+    ("Textarea resets initial values, measures rows, and lays out in Window", TextareaTests.VerifyFormResetAndMacOSWindowPlacement),
     ("Forms validate, submit, gate commands, and reset through bindings", FormTests.VerifySubmissionAndReset),
     ("Fieldsets preserve the first legend exemption and ancestor restrictions", FormTests.VerifyFieldsetLegendSemantics),
     ("Binding errors work outside forms and unsubscribe when sources change", FormTests.VerifyIndependentBindingErrors),

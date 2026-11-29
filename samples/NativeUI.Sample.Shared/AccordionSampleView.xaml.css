@@ -1,0 +1,67 @@
+.accordion-page {
+    --background: #ffffff;
+    --foreground: #0a0a0a;
+    --muted: #f5f5f5;
+    --muted-foreground: #737373;
+    --border: #e5e5e5;
+    --ring: #737373;
+    padding: 24px;
+    gap: 16px;
+    color: var(--foreground);
+}
+
+@media (prefers-color-scheme: dark) {
+    .accordion-page {
+        --background: #0a0a0a;
+        --foreground: #fafafa;
+        --muted: #262626;
+        --muted-foreground: #a3a3a3;
+        --border: #404040;
+        --ring: #a3a3a3;
+    }
+}
+
+.accordion-title {
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.accordion-description {
+    color: var(--muted-foreground);
+}
+
+.accordion-heading {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 8px 0 0 0;
+}
+
+.accordion-list {
+    gap: 8px;
+}
+
+accordionitem {
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: 8px;
+    background-color: var(--background);
+}
+
+accordionitem::part(trigger) {
+    padding: 12px 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+accordionitem::part(trigger):hover {
+    background-color: var(--muted);
+}
+
+accordionitem::part(trigger):focus-visible {
+    box-shadow: 0 0 0 2px var(--ring);
+}
+
+accordionitem::part(content) {
+    padding: 0 16px 14px 16px;
+    color: var(--muted-foreground);
+}

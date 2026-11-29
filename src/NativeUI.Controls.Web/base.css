@@ -69,3 +69,6 @@
 :where(native-ui span) { overflow-wrap: anywhere; flex-shrink: 0; }
 :where(native-ui nui-tabcontrol, native-ui nui-tabitem) { display: block; }
 :where(native-ui nui-tabitem:focus) { outline: none; }
+:where(native-ui nui-accordion, native-ui nui-accordionitem) { display: flex; flex-direction: column; }
+:where(native-ui nui-accordionitem [data-nui-part="trigger"]) { cursor: pointer; user-select: none; }
+:where(native-ui nui-accordionitem [data-nui-part="trigger"]:focus) { outline: none; }

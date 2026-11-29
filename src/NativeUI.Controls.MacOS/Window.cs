@@ -33,7 +33,10 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     private readonly VisualTreeRenderer _renderer = new(SkiaTextShaper.Shared);
     private readonly PointerInputRouter _pointerRouter = new();
     private readonly IClipboard _clipboard;
+
+    // TODO: Remove this dictionary fields and find better way
     private readonly Dictionary<Input, NativeTextField> _textFields = [];
+    private readonly Dictionary<Textarea, NativeTextView> _textViews = [];
     private readonly Dictionary<Dialog, DialogWindow> _dialogWindows = [];
     private SkiaSurface? _surface;
     private SkiaMetalLayer? _metalLayer;
@@ -176,6 +179,12 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
             return true;
         }
 
+        if (element is Textarea textarea && _textViews.TryGetValue(textarea, out NativeTextView? textView))
+        {
+            textView.Focus();
+            return true;
+        }
+
         return false;
     }
 
@@ -185,6 +194,10 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
         if (element is Input input && _textFields.TryGetValue(input, out NativeTextField? field))
         {
             field.Blur();
+        }
+        else if (element is Textarea textarea && _textViews.TryGetValue(textarea, out NativeTextView? textView))
+        {
+            textView.Blur();
         }
     }
 
@@ -1321,7 +1334,7 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
     /// </summary>
     private void SyncTextFields(UIElement root)
     {
-        HashSet<Input> placed = [];
+        HashSet<UIElement> placed = [];
         Rect windowArea = new(0, 0, Width, Height);
         List<UIElement> covers = [.. _renderer.Portals];
         CollectPositionedElements(root, covers);
@@ -1341,13 +1354,22 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
                 field?.Dispose();
             }
         }
+
+        foreach (Textarea textarea in _textViews.Keys.ToArray())
+        {
+            if (!placed.Contains(textarea))
+            {
+                _textViews.Remove(textarea, out NativeTextView? textView);
+                textView?.Dispose();
+            }
+        }
     }
 
     /// <summary>
     /// Positions the fields under <paramref name="element"/>. A native field sits above everything Skia draws, so a field that
     /// touches one of <paramref name="covers"/> is hidden instead of showing through it.
     /// </summary>
-    private void PlaceTextFields(UIElement element, Rect clip, double opacity, HashSet<Input> placed, IReadOnlyList<UIElement> covers)
+    private void PlaceTextFields(UIElement element, Rect clip, double opacity, HashSet<UIElement> placed, IReadOnlyList<UIElement> covers)
     {
         if (!element.IsVisible || ((ILayoutNode)element).LayoutState is not LayoutState state)
         {
@@ -1377,17 +1399,23 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
                 _textFields[input] = field;
             }
 
-            Rect visible = clip.Intersect(borderBox);
-            if (covers.Any(cover =>
-                !cover.IsAncestorOf(input) &&
-                ((ILayoutNode)cover).LayoutState is LayoutState coverState &&
-                coverState.BorderBox.Intersect(visible).Width > 0))
-            {
-                visible = default;
-            }
-
+            Rect visible = ComputeNativeTextVisibleRect(input, clip, borderBox, covers);
             field.Place(visible, state.ContentBox, style, boxOpacity, Height);
             placed.Add(input);
+            return;
+        }
+
+        if (element is Textarea textarea)
+        {
+            if (!_textViews.TryGetValue(textarea, out NativeTextView? textView))
+            {
+                textView = new NativeTextView(textarea, _nsView, this);
+                _textViews[textarea] = textView;
+            }
+
+            Rect visible = ComputeNativeTextVisibleRect(textarea, clip, borderBox, covers);
+            textView.Place(visible, state.ContentBox, style, boxOpacity, Height);
+            placed.Add(textarea);
             return;
         }
 
@@ -1401,6 +1429,20 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
                 PlaceTextFields(child, childClip, boxOpacity, placed, covers);
             }
         }
+    }
+
+    private static Rect ComputeNativeTextVisibleRect(UIElement element, Rect clip, Rect borderBox, IReadOnlyList<UIElement> covers)
+    {
+        Rect visible = clip.Intersect(borderBox);
+        if (covers.Any(cover =>
+            !cover.IsAncestorOf(element) &&
+            ((ILayoutNode)cover).LayoutState is LayoutState coverState &&
+            coverState.BorderBox.Intersect(visible).Width > 0))
+        {
+            return default;
+        }
+
+        return visible;
     }
 
     private static void CollectPositionedElements(UIElement element, List<UIElement> covers)
@@ -1649,6 +1691,13 @@ public sealed class Window : PresentationSource, IRenderHost, IWindow
         }
 
         _textFields.Clear();
+
+        foreach (NativeTextView textView in _textViews.Values)
+        {
+            textView.Dispose();
+        }
+
+        _textViews.Clear();
     }
 
     private void SyncContentStyle()

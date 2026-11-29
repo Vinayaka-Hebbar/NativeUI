@@ -151,6 +151,12 @@ public partial class GalleryViewModel : ObservableObject
                 Name = "Forms",
                 Tag = "Forms",
                 IconData = Geometry.Parse("M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm3 5h10V6H7v2zm0 5h10v-2H7v2zm0 5h6v-2H7v2z")
+            },
+            new NavigationItemViewModel
+            {
+                Name = "Accordion",
+                Tag = "Accordion",
+                IconData = Geometry.Parse("M4 6h16v3H4V6zm0 5h16v3H4v-3zm0 5h16v3H4v-3z")
             }
         ];
 
@@ -225,6 +231,7 @@ public partial class GalleryViewModel : ObservableObject
             "Display" => new DisplaySampleView(),
             "Popups" => new PopupSampleView(),
             "Tabs" => new TabSampleView(),
+            "Accordion" => new AccordionSampleView(),
             "Collections" => new CollectionSampleView(),
             "Dialog" => new DialogSampleView(),
             "Animation" => new AnimationSampleView(),

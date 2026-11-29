@@ -19,4 +19,9 @@
 
     <Text Class="section" Value="Disabled" />
     <Input Class="field" IsEnabled="false" Value="This field does not respond" />
+
+    <Text Class="section" Value="Textarea (multi-line)" />
+    <Textarea Class="field"
+              Rows="4"
+              Placeholder="Write multi-line notes..." />
 </View>
