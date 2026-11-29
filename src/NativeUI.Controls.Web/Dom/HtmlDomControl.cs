@@ -11,6 +11,8 @@ namespace NativeUI.Controls.Web;
 [SupportedOSPlatform("browser")]
 public abstract class HtmlDomControl : HtmlDomView
 {
+    private Label? _label;
+
     internal HtmlDomControl(Control control, JSObject? element, string tagName)
         : base(control, element, tagName)
     {
@@ -27,6 +29,18 @@ public abstract class HtmlDomControl : HtmlDomView
         base.Initialize();
         SetAttribute("role", Role);
         UpdateEnabledState();
+        HtmlLabeledBy.UpdateLabeledBy(this, ref _label, OnLabelPropertyChanged);
+        if (Source is IFormControl control)
+        {
+            HtmlValidation.UpdateValidation(this, control);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnDisposing()
+    {
+        HtmlLabeledBy.ClearLabeledBy(ref _label, OnLabelPropertyChanged);
+        base.OnDisposing();
     }
 
     /// <inheritdoc />
@@ -36,6 +50,22 @@ public abstract class HtmlDomControl : HtmlDomView
         if (ReferenceEquals(args.Property, UIElement.IsEffectivelyEnabledProperty))
         {
             UpdateEnabledState();
+        }
+        else if (ReferenceEquals(args.Property, Label.LabeledByProperty))
+        {
+            HtmlLabeledBy.UpdateLabeledBy(this, ref _label, OnLabelPropertyChanged);
+        }
+        else if (Source is IFormControl control && HtmlValidation.IsValidationProperty(args.Property))
+        {
+            HtmlValidation.UpdateValidation(this, control);
+        }
+    }
+
+    private void OnLabelPropertyChanged(object? sender, BindablePropertyChangedEventArgs args)
+    {
+        if (ReferenceEquals(args.Property, UIElement.IdProperty))
+        {
+            HtmlLabeledBy.UpdateLabeledBy(this, ref _label, OnLabelPropertyChanged);
         }
     }
 

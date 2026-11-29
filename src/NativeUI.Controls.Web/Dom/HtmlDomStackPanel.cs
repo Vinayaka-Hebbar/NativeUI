@@ -12,7 +12,7 @@ namespace NativeUI.Controls.Web;
 [HtmlElement(typeof(StackPanel), "nui-stackpanel")]
 [HtmlAttribute(nameof(StackPanel.Orientation), "data-orientation", Formatter = typeof(OrientationFormatter))]
 [CssCustomProperty(nameof(StackPanel.Spacing), "--gap", Formatter = typeof(PositivePixelFormatter))]
-public sealed partial class HtmlDomStackPanel : HtmlDomView
+public partial class HtmlDomStackPanel : HtmlDomView
 {
     private readonly StackPanel _panel;
 
@@ -30,10 +30,6 @@ public sealed partial class HtmlDomStackPanel : HtmlDomView
     {
         UpdateStack();
         base.Initialize();
-        if (_panel is RadioGroup)
-        {
-            SetAttribute("role", "radiogroup");
-        }
     }
 
     /// <inheritdoc />
@@ -41,8 +37,7 @@ public sealed partial class HtmlDomStackPanel : HtmlDomView
     {
         base.OnPropertyChanged(args);
         if (ReferenceEquals(args.Property, StackPanel.OrientationProperty) ||
-            ReferenceEquals(args.Property, StackPanel.HorizontalAlignmentProperty) ||
-            ReferenceEquals(args.Property, RadioGroup.RequiredProperty))
+            ReferenceEquals(args.Property, StackPanel.HorizontalAlignmentProperty))
         {
             UpdateStack();
         }
@@ -51,12 +46,6 @@ public sealed partial class HtmlDomStackPanel : HtmlDomView
     private void UpdateStack()
     {
         bool isHorizontal = _panel.Orientation == Orientation.Horizontal;
-        if (_panel is RadioGroup group)
-        {
-            SetAttribute("aria-orientation", isHorizontal ? "horizontal" : "vertical");
-            SetAttribute("aria-required", group.Required ? "true" : null);
-        }
-
         SetStyleProperty("justify-content", isHorizontal ? GetJustifyContent(_panel.HorizontalAlignment) : null);
     }
 

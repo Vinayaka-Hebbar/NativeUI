@@ -15,6 +15,7 @@ public sealed class HtmlDomInput : HtmlDomElement
 {
     private readonly Input _input;
     private JSObject? _events;
+    private Label? _label;
 
     internal HtmlDomInput(Input input, JSObject? element)
         : base(input, element, "input")
@@ -49,11 +50,14 @@ public sealed class HtmlDomInput : HtmlDomElement
         UpdateReadOnly();
         UpdateConstraints();
         UpdateEnabledState();
+        HtmlLabeledBy.UpdateLabeledBy(this, ref _label, OnLabelPropertyChanged);
+        HtmlValidation.UpdateValidation(this, _input);
     }
 
     /// <inheritdoc />
     protected override void OnDisposing()
     {
+        HtmlLabeledBy.ClearLabeledBy(ref _label, OnLabelPropertyChanged);
         using JSObject? events = _events;
         _events = null;
         if (events is not null)
@@ -87,6 +91,22 @@ public sealed class HtmlDomInput : HtmlDomElement
         else if (ReferenceEquals(args.Property, UIElement.IsEffectivelyEnabledProperty))
         {
             UpdateEnabledState();
+        }
+        else if (ReferenceEquals(args.Property, Label.LabeledByProperty))
+        {
+            HtmlLabeledBy.UpdateLabeledBy(this, ref _label, OnLabelPropertyChanged);
+        }
+        else if (HtmlValidation.IsValidationProperty(args.Property))
+        {
+            HtmlValidation.UpdateValidation(this, _input);
+        }
+    }
+
+    private void OnLabelPropertyChanged(object? sender, BindablePropertyChangedEventArgs args)
+    {
+        if (ReferenceEquals(args.Property, UIElement.IdProperty))
+        {
+            HtmlLabeledBy.UpdateLabeledBy(this, ref _label, OnLabelPropertyChanged);
         }
     }
 

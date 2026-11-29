@@ -17,6 +17,7 @@ public sealed class HtmlDomTextarea : HtmlDomElement
 {
     private readonly Textarea _textarea;
     private JSObject? _events;
+    private Label? _label;
 
     internal HtmlDomTextarea(Textarea textarea, JSObject? element)
         : base(textarea, element, "textarea")
@@ -49,11 +50,14 @@ public sealed class HtmlDomTextarea : HtmlDomElement
         UpdateReadOnly();
         UpdateConstraints();
         UpdateEnabledState();
+        HtmlLabeledBy.UpdateLabeledBy(this, ref _label, OnLabelPropertyChanged);
+        HtmlValidation.UpdateValidation(this, _textarea);
     }
 
     /// <inheritdoc />
     protected override void OnDisposing()
     {
+        HtmlLabeledBy.ClearLabeledBy(ref _label, OnLabelPropertyChanged);
         using JSObject? events = _events;
         _events = null;
         if (events is not null)
@@ -95,6 +99,22 @@ public sealed class HtmlDomTextarea : HtmlDomElement
         else if (ReferenceEquals(args.Property, UIElement.IsEffectivelyEnabledProperty))
         {
             UpdateEnabledState();
+        }
+        else if (ReferenceEquals(args.Property, Label.LabeledByProperty))
+        {
+            HtmlLabeledBy.UpdateLabeledBy(this, ref _label, OnLabelPropertyChanged);
+        }
+        else if (HtmlValidation.IsValidationProperty(args.Property))
+        {
+            HtmlValidation.UpdateValidation(this, _textarea);
+        }
+    }
+
+    private void OnLabelPropertyChanged(object? sender, BindablePropertyChangedEventArgs args)
+    {
+        if (ReferenceEquals(args.Property, UIElement.IdProperty))
+        {
+            HtmlLabeledBy.UpdateLabeledBy(this, ref _label, OnLabelPropertyChanged);
         }
     }
 
