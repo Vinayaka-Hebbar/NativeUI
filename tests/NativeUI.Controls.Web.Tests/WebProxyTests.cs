@@ -62,6 +62,7 @@ int exitCode = TestRunner.RunSuite("NativeUI.Controls.Web.Tests",
     ("UIElement SizeChanged event tracks rendered dimensions and notifies peer", TestSizeChangedSubscription),
     ("HtmlDomRoot derives from PresentationSource and shares monotonic NodeIds with elements", TestPresentationSourceAndNodeId),
     ("HtmlDomRoot defers managed style resolution until ComputedStyle is accessed", TestDeferredStyleResolutionOnWebHost),
+    ("WebDispatcher checks UI thread access and marshals cross-thread work via SynchronizationContext", TestWebDispatcher),
     ("WebGPU WGSL structs match Graphics3D buffer layouts and Viewport3D mounts headlessly", TestWebGpuLayoutsAndViewport)
 ]);
 
@@ -1184,6 +1185,36 @@ static void TestDeferredStyleResolutionOnWebHost()
     Assert.Equal(2, resolver.ResolveCount);
 }
 
+static void TestWebDispatcher()
+{
+    int uiThreadId = Environment.CurrentManagedThreadId;
+    RecordingSyncContext syncContext = new(uiThreadId);
+    WebDispatcher impl = new(uiThreadId, syncContext);
+    Dispatcher dispatcher = new(impl);
+
+    Assert.True(dispatcher.CheckAccess());
+    int directRuns = 0;
+    dispatcher.Invoke(() => directRuns++);
+    Assert.Equal(1, directRuns);
+    Assert.Equal(0, syncContext.PostCount);
+
+    bool executed = false;
+    bool posted = false;
+    Task background = Task.Run(async () =>
+    {
+        Assert.False(dispatcher.CheckAccess());
+        dispatcher.Invoke(() => executed = true);
+        await dispatcher.InvokeAsync(() => { });
+        dispatcher.Post(() => posted = true);
+    });
+    background.GetAwaiter().GetResult();
+
+    Assert.Equal(1, syncContext.SendCount);
+    Assert.Equal(2, syncContext.PostCount);
+    Assert.True(executed);
+    Assert.True(posted);
+}
+
 file sealed class CustomText : Text;
 
 file sealed class CustomElement : UIElement
@@ -1227,4 +1258,24 @@ sealed class CountingWebStyleResolver : IStyleResolver
     public Color? ResolveColor(ThemeValue<Color> value, IUIElement element) => null;
 
     public IReadOnlyList<NativeUI.Media.Animation.AnimationKeyframe>? ResolveKeyframes(string name, IUIElement element) => null;
+}
+
+sealed class RecordingSyncContext(int uiThreadId) : SynchronizationContext
+{
+    public int SendCount { get; private set; }
+    public int PostCount { get; private set; }
+
+    public override void Send(SendOrPostCallback d, object? state)
+    {
+        SendCount++;
+        _ = uiThreadId;
+        d(state);
+    }
+
+    public override void Post(SendOrPostCallback d, object? state)
+    {
+        PostCount++;
+        _ = uiThreadId;
+        d(state);
+    }
 }

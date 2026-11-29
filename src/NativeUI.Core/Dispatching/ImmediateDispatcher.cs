@@ -22,4 +22,25 @@ public sealed class ImmediateDispatcher : IDispatcherImpl
         ArgumentNullException.ThrowIfNull(action);
         action();
     }
+
+    /// <inheritdoc />
+    public Task InvokeAsync(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        try
+        {
+            action();
+            return Task.CompletedTask;
+        }
+        catch (Exception exception)
+        {
+            return Task.FromException(exception);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Post(Action action)
+    {
+        Invoke(action);
+    }
 }

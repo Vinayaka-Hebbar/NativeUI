@@ -295,6 +295,29 @@ internal static class ImageAndGeometryTests
         {
             _actions.Enqueue(action);
         }
+
+        public Task InvokeAsync(Action action)
+        {
+            TaskCompletionSource completion = new();
+            _actions.Enqueue(() =>
+            {
+                try
+                {
+                    action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+            });
+            return completion.Task;
+        }
+
+        public void Post(Action action)
+        {
+            _actions.Enqueue(action);
+        }
         public void Drain()
         {
             while (_actions.TryDequeue(out Action? action))

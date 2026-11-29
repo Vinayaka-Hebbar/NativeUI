@@ -54,4 +54,22 @@ public sealed class Dispatcher : IDispatcher
         ArgumentNullException.ThrowIfNull(action);
         _impl.Invoke(action);
     }
+
+    /// <summary>
+    /// Executes <paramref name="action"/> asynchronously on the UI thread.
+    /// </summary>
+    public Task InvokeAsync(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        return _impl.InvokeAsync(action);
+    }
+
+    /// <summary>
+    /// Queues <paramref name="action"/> on the UI thread without waiting for completion.
+    /// </summary>
+    public void Post(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        _impl.Post(action);
+    }
 }

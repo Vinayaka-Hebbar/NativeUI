@@ -19,6 +19,7 @@ public class WebApplication : Application
     {
         DomInterop.ObserveColorScheme(NotifySystemThemeChanged);
         Current = this;
+        Dispatcher = new Dispatcher(new WebDispatcher());
         MediaContext.Instance.RenderTimer ??= new BrowserRenderTimer();
     }
 

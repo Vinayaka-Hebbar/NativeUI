@@ -21,4 +21,16 @@ public interface IDispatcher
     /// </summary>
     /// <param name="action">The work item to execute.</param>
     void Invoke(Action action);
+
+    /// <summary>
+    /// Executes <paramref name="action"/> asynchronously on the UI thread.
+    /// </summary>
+    /// <param name="action">The work item to execute.</param>
+    Task InvokeAsync(Action action);
+
+    /// <summary>
+    /// Queues <paramref name="action"/> on the UI thread without waiting for completion.
+    /// </summary>
+    /// <param name="action">The work item to execute.</param>
+    void Post(Action action);
 }

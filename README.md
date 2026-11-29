@@ -18,6 +18,15 @@ NativeUI shares one C# control model (`UIElement`, `View`, `Control`), layout mo
 - **Incremental Updates:** Observable bindings (`INotifyPropertyChanged`, `INotifyCollectionChanged`, `ICommand`) update only affected properties and controls.
 - **Data & Control Templating:** Supports `DataTemplate` / `DataTemplate<T>` for data items and `Control.BuildTemplate()` + `::part(...)` for reusable controls. See [Templating Guide](docs/templating.md).
 
+### Threading & Dispatching (`IDispatcher`)
+
+All UI tree mutations, bindings, and DOM updates must run on the UI thread. ViewModels can inject `IDispatcher` (using `Dispatcher.UIThread` or `Application.Current.Dispatcher`) with `CheckAccess()`, `VerifyAccess()`, `Invoke(Action)`, `InvokeAsync(Action)`, and `Post(Action)`:
+
+- **macOS (`MacOSDispatcher`):** Marshals background-thread work onto the AppKit main queue (`dispatch_sync_f` / `dispatch_async_f`).
+- **Web (`WebDispatcher`):**
+  - **Default (single-threaded WebAssembly):** Runs on the single browser UI thread. Async I/O (`HttpClient` / `fetch`, `Task.Delay`) is non-blocking via the browser event loop and resumes on the UI thread; `new Thread(...)` throws `PlatformNotSupportedException`.
+  - **Multithreaded WebAssembly (`<WasmEnableThreads>true</WasmEnableThreads>`):** Enables .NET Web Worker threads (requires `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` HTTP headers). `WebDispatcher` marshals worker-thread calls back to the browser UI thread's `SynchronizationContext`.
+
 ---
 
 ## Quick Start (External Apps)

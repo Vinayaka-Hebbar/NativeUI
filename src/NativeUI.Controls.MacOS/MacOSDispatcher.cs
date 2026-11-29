@@ -36,12 +36,102 @@ public sealed unsafe partial class MacOSDispatcher : IDispatcherImpl
         finally { handle.Free(); }
     }
 
+    /// <inheritdoc />
+    public Task InvokeAsync(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (CheckAccess())
+        {
+            try
+            {
+                action();
+                return Task.CompletedTask;
+            }
+            catch (Exception exception)
+            {
+                return Task.FromException(exception);
+            }
+        }
+
+        TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        GCHandle handle = GCHandle.Alloc((action, completion));
+        try
+        {
+            dispatch_async_f(MainQueue, GCHandle.ToIntPtr(handle), &ExecuteAsync);
+        }
+        catch
+        {
+            handle.Free();
+            throw;
+        }
+
+        return completion.Task;
+    }
+
+    /// <inheritdoc />
+    public void Post(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        GCHandle handle = GCHandle.Alloc(action);
+        try
+        {
+            dispatch_async_f(MainQueue, GCHandle.ToIntPtr(handle), &ExecutePosted);
+        }
+        catch
+        {
+            handle.Free();
+            throw;
+        }
+    }
+
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void Execute(nint context)
     {
         if (GCHandle.FromIntPtr(context).Target is not Work work) return;
         try { work.Action(); }
         catch (Exception exception) { work.Failure = ExceptionDispatchInfo.Capture(exception); }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void ExecuteAsync(nint context)
+    {
+        GCHandle handle = GCHandle.FromIntPtr(context);
+        try
+        {
+            if (handle.Target is (Action action, TaskCompletionSource completion))
+            {
+                try
+                {
+                    action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+            }
+        }
+        finally
+        {
+            handle.Free();
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void ExecutePosted(nint context)
+    {
+        GCHandle handle = GCHandle.FromIntPtr(context);
+        try
+        {
+            if (handle.Target is Action action)
+            {
+                action();
+            }
+        }
+        finally
+        {
+            handle.Free();
+        }
     }
 
     private sealed class Work(Action action)
@@ -55,4 +145,7 @@ public sealed unsafe partial class MacOSDispatcher : IDispatcherImpl
 
     [LibraryImport(SystemLibrary)]
     private static partial void dispatch_sync_f(nint queue, nint context, delegate* unmanaged[Cdecl]<nint, void> callback);
+
+    [LibraryImport(SystemLibrary)]
+    private static partial void dispatch_async_f(nint queue, nint context, delegate* unmanaged[Cdecl]<nint, void> callback);
 }

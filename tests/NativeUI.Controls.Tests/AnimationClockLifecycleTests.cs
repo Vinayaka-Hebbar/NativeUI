@@ -357,6 +357,14 @@ internal static class AnimationClockLifecycleTests
         public bool CheckAccess() => HasAccess;
 
         public void Invoke(Action action) => action();
+
+        public Task InvokeAsync(Action action)
+        {
+            action();
+            return Task.CompletedTask;
+        }
+
+        public void Post(Action action) => action();
     }
 
     private sealed class FrameTarget(UIElement target, Action? tick = null) : IFrameTarget
